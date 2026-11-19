@@ -248,8 +248,10 @@
     return parts;
   }
 
+  // The empty aria-label of a field becomes its accessible name once the
+  // whole question is known (see nameFields).
   function scalarFieldHtml(fid, answer, vars, underscoreCount) {
-    var base = ' id="' + fid + '"'
+    var base = ' id="' + fid + '" aria-label=""'
              + ' data-answer="' + escHtml(answer) + '"'
              + ' data-vars="'   + escHtml(vars)   + '"'
              + ' autocomplete="off" autocorrect="off" spellcheck="false"';
@@ -259,7 +261,7 @@
   }
 
   function matrixCellHtml(fid, answer, vars) {
-    return '<input type="text" id="' + fid + '"'
+    return '<input type="text" id="' + fid + '" aria-label=""'
          + ' data-answer="' + escHtml(answer) + '"'
          + ' data-vars="'   + escHtml(vars)   + '"'
          + ' autocomplete="off" autocorrect="off" spellcheck="false"'
@@ -510,7 +512,24 @@
     return inlineMarkdown(escHtml(plain)).replace(//g, function () { return maths[index++]; });
   }
 
-  function renderTaskText(text, exerciseId, vars, vecdir, mode, questionIsHtml) {
+  // The accessible name of each fixed answer field, as nameFields() in
+  // math-exercise.lua: the author's field-labels, else the component or
+  // cell, else "Answer" ("Answer field n" when there are several). ctm-libs
+  // names the cells of a dynamic matrix.
+  function nameFields(html, fieldIds, structuralLabels, fieldLabels) {
+    fieldIds.forEach(function (fid, index) {
+      var supplied = (fieldLabels || [])[index];
+      var name = typeof supplied === 'string' && supplied.trim() ? supplied.trim()
+        : localizeStructuralLabel(structuralLabels[index])
+          || (fieldIds.length === 1 ? L.feedbackFieldSingle : L.feedbackFieldNumbered(index + 1));
+      html = html.replace(' id="' + fid + '" aria-label=""', function () {
+        return ' id="' + fid + '" aria-label="' + escHtml(name) + '"';
+      });
+    });
+    return html;
+  }
+
+  function renderTaskText(text, exerciseId, vars, vecdir, mode, questionIsHtml, fieldLabels) {
     // Generated variants have already been rendered by Pandoc; preserve their
     // markup and source annotations. Ordinary exercise bodies are plain text.
     if (!questionIsHtml) text = normalizeTaskMathDelimiters(text);
@@ -566,7 +585,8 @@
     }
     flush();
     return {
-      html: output.join('').split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML).replace(/\n/g, '<br>\n'),
+      html: nameFields(output.join(''), fieldIds, structuralLabels, fieldLabels)
+        .split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML).replace(/\n/g, '<br>\n'),
       fieldIds: fieldIds,
       structuralLabels: structuralLabels
     };
@@ -1189,7 +1209,7 @@
         idx = nativeVariants ? 0 : Math.floor(Math.random() * poolTasks.length);
         try { sessionStorage.setItem(poolKey, String(idx)); } catch(e) {}
       }
-      var r = renderTaskText(poolTasks[idx], cell.id, vars, vecdir, mode, !!generated && !nativeVariants);
+      var r = renderTaskText(poolTasks[idx], cell.id, vars, vecdir, mode, !!generated && !nativeVariants, configuredFieldLabels);
       var qDiv = cell.querySelector('.math-exercise-question');
       setQuestionContent(qDiv, r);
       cell.dataset.fields = JSON.stringify(r.fieldIds);
@@ -1545,7 +1565,7 @@
       if (feedbackHandle) feedbackHandle.reset();
       idx = next;
       if (!chooser && !catalogReview) { try { sessionStorage.setItem(poolKey, String(next)); } catch(e) {} }
-      var r = renderTaskText(poolTasks[next], cell.id, vars, vecdir, mode, !!generated && !nativeVariants);
+      var r = renderTaskText(poolTasks[next], cell.id, vars, vecdir, mode, !!generated && !nativeVariants, configuredFieldLabels);
       questionDiv.querySelectorAll('.math-dynamic-matrix-wrap').forEach(function (wrap) { if (wrap.matrixInput) wrap.matrixInput.destroy(); });
       setQuestionContent(questionDiv, r);
       cell.dataset.fields = JSON.stringify(r.fieldIds);

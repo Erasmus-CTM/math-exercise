@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Every answer field has an accessible name, which screen readers announce:
+  the exercise's `field-labels`, else the localized component or cell (`Row 1,
+  column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the
+  inputs had none (CTM audit UX-1). The Lua and JS renderers name fields the
+  same way; dynamic matrix cells keep ctm-libs' names, now also in the first
+  (Lua) render, whose size controls are localized too.
 - A restored practice problem's computed key is computed again from its recipe
   before the first check, and is labelled unverified until then. Before, an
   edited saved key kept its computed label and was graded with (CTM audit

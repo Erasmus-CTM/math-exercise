@@ -59,7 +59,10 @@ or braces are preserved, so `vec[atan2(y,x),sqrt(x)]` has two components.
 Vectors are columns by default; add `#| vecdir: row` for a row vector. Each
 component or cell is checked independently, highlighted independently, and
 receives a localized label in feedback. Explicit `field-labels` override those
-generated labels.
+generated labels. The same label is the field's accessible name (its
+`aria-label`), which a screen reader announces: the author's label, else
+`Component 2` or `Row 1, column 2`, else `Answer` or `Answer field 2`. A cell of
+a dynamic matrix is named by ctm-libs, as `A, Rows 1, Columns 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
