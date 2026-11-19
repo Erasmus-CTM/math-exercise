@@ -699,6 +699,37 @@
       }
       return normalizeMatrix(spec);
     }
+    function computeKey(spec, field) {
+      const options = spec.options || o.options();
+      return o.call("compute_key", {
+        recipe: field.recipe,
+        answer: field.answer,
+        mode: custom ? "equivalent" : spec.mode,
+        vars: spec.vars,
+        // A numeric field compares under its own precision.
+        tolerance: options.tolerance || "",
+        decplaces: options.decplaces || "",
+        sigfigs: options.sigfigs || "",
+      });
+    }
+    // A restored key that claims to be computed is not trusted until its
+    // recipe gives it again, before the first check (as givens are bound
+    // again). Until then, and for good if the recipe gives another key, it is
+    // shown as unverified and its Check stays disabled.
+    const unconfirmedKeys = new WeakSet();
+    const unverified = (spec) =>
+      spec.fields.some(
+        (field) => !field.computed || unconfirmedKeys.has(field),
+      );
+    async function confirmKeys(record) {
+      for (const field of record.spec.fields)
+        if (unconfirmedKeys.has(field)) {
+          if ((await computeKey(record.spec, field)).key !== field.key)
+            throw new Error("The saved practice problem does not match its recipe");
+          unconfirmedKeys.delete(field);
+        }
+      updateStatus(record);
+    }
     async function admit(spec, signal) {
       valid(spec);
       spec = clone(spec);
@@ -727,16 +758,7 @@
         // With new givens only the independent solve confirms that the
         // question text and the checker agree, so recipes do not replace it.
         if (field.recipe && !bindsData) {
-          const computed = await o.call("compute_key", {
-            recipe: field.recipe,
-            answer: field.answer,
-            mode: custom ? "equivalent" : spec.mode,
-            vars: spec.vars,
-            // A numeric field compares under its own precision.
-            tolerance: spec.options.tolerance || "",
-            decplaces: spec.options.decplaces || "",
-            sigfigs: spec.options.sigfigs || "",
-          });
+          const computed = await computeKey(spec, field);
           field.key = computed.key;
           field.computed = true;
         } else {
@@ -1059,7 +1081,7 @@
     function verdict(record, ordinary) {
       return record.flag?.recheck?.status === "disagreed"
         ? L.similarUnconfirmed
-        : record.spec.fields.some((field) => !field.computed)
+        : unverified(record.spec)
           ? L.similarMismatch
           : ordinary;
     }
@@ -1069,7 +1091,7 @@
       const disputed = record.flag?.recheck?.status === "disagreed";
       entry.cell.dataset.keyDisputed = String(disputed);
       const labels = [
-        record.spec.fields.some((field) => !field.computed)
+        unverified(record.spec)
           ? L.similarUnverified
           : L.similarGenerated,
       ];
@@ -1278,6 +1300,26 @@
         child._similarContext = bindsData && spec.display
           ? verifiedContexts.get(spec)
           : context(spec);
+      if (spec.fields.some((field) => unconfirmedKeys.has(field))) {
+        const check = child.querySelector(".math-check-btn");
+        check?.addEventListener(
+          "click",
+          async (event) => {
+            if (!spec.fields.some((field) => unconfirmedKeys.has(field)))
+              return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            try {
+              await confirmKeys(record);
+              check.click();
+            } catch (error) {
+              check.disabled = true;
+              saved.textContent = L.outdated;
+            }
+          },
+          true,
+        );
+      }
       // Unchanged givens (no similar-data) reach the practice card's checker.
       if (custom && !child._similarContext && o.options().givens)
         child.dataset.givens = JSON.stringify(o.options().givens);
@@ -1306,7 +1348,7 @@
       child._similarTrust = () =>
         JSON.stringify({
           generated: true,
-          unverified: spec.fields.some((field) => !field.computed),
+          unverified: unverified(spec),
           flag: record.flag,
         });
       mounted.set(record.n, {
@@ -1402,6 +1444,11 @@
             const record = clone(value);
             normalizeMatrix(record.spec);
             valid(record.spec, true);
+            // Only a recipe gives a computed key (and none with new givens).
+            for (const field of record.spec.fields)
+              if (field.computed && field.recipe && !bindsData)
+                unconfirmedKeys.add(field);
+              else field.computed = false;
             records.unshift(record);
             next = Math.max(next, record.n + 1);
             mount(record);
@@ -1432,7 +1479,7 @@
             label: L.similarGenerated,
             text: JSON.stringify({
               direction: record.direction,
-              unverified: record.spec.fields.some((field) => !field.computed),
+              unverified: unverified(record.spec),
               flag: record.flag,
             }),
           },

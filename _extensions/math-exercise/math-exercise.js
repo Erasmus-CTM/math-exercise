@@ -1515,7 +1515,9 @@
         var el = document.getElementById(id);
         if (el && el.tagName === 'INPUT' && el.dataset.mathEnterListener !== 'true') {
           el.dataset.mathEnterListener = 'true';
-          el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runCheck(); } });
+          // Enter clicks Check, so that a check a practice problem guards
+          // (see math-similar.js) runs as from the button.
+          el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); checkBtn.click(); } });
         }
       });
     }

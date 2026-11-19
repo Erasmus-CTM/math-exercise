@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A restored practice problem's computed key is computed again from its recipe
+  before the first check, and is labelled unverified until then. Before, an
+  edited saved key kept its computed label and was graded with (CTM audit
+  GR-4); now Check stays disabled, as for changed givens. Restoring still
+  needs neither AI nor Python. Enter in an answer field clicks Check, so a
+  restored problem's checks before grading also run for Enter.
 - Similar problems accept model output that means the same: a custom-checked
   field keeps its authored checker and variables when the model leaves out
   `checker` or writes `x` for `x, e`; an answer written as `y = x - 1` or

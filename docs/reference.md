@@ -1136,7 +1136,10 @@ implicit matrix `A` contract.
 
 Practice specifications, answers, results and local key flags are nested in the
 original exercise's saved record, with a maximum of ten and a UTF-8 byte budget.
-Reload restores without requesting AI, computing keys or grading. Copy/export
+Reload restores without requesting AI, computing keys or grading. A restored
+key that claims to be computed is labelled unverified until, before the first
+check, its recipe gives the same key again; a key its recipe does not give (a
+changed saved record) is never graded, and Check stays disabled. Copy/export
 include practice questions, answers and report state. “I think the expected answer is wrong” starts one
 independent solve. Disagreement marks the key disputed and suppresses wrong-answer
 verdicts; agreement retains the flag. No reports go to GitHub or a central service.
