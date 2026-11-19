@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CI tests against the commits CTM Assessment ships (H3): ctm-libs 972cae3
+  (was 365eadc) and JSXGraph jsxgraph/jsxgraph-quarto 5cd0d1e (was the tag
+  v1.1.0; the package ships upstream's merge of the fork's fixes).
+
 - Every answer field has an accessible name, which screen readers announce:
   the exercise's `field-labels`, else the localized component or cell (`Row 1,
   column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the

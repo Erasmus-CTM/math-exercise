@@ -20,7 +20,7 @@ inputs:
     description: Erasmus-CTM/ctm-checkers commit (default the review ref, else the pin in .github/pins.json)
     default: ''
   jsxgraph-ref:
-    description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the tested pin v1.1.0)
+    description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the commit CTM Assessment ships, 5cd0d1eeb85817922a75155aef135bec4c243a55)
     default: ''
 outputs:
   ctm-libs:
@@ -59,7 +59,7 @@ runs:
       env:
         LIBS: ${{ inputs.ctm-libs-ref || steps.review.outputs['ctm-libs'] || steps.pins.outputs['ctm-libs'] }}
         CHECKERS: ${{ inputs.ctm-checkers-ref || steps.review.outputs['ctm-checkers'] || steps.pins.outputs['ctm-checkers'] }}
-        JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || 'v1.1.0' }}
+        JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || '5cd0d1eeb85817922a75155aef135bec4c243a55' }}
       run: |
         { echo "ctm-libs=$LIBS"; echo "ctm-checkers=$CHECKERS"; echo "jsxgraph=$JSXGRAPH"; } >> "$GITHUB_OUTPUT"
         echo "ctm-libs $LIBS, ctm-checkers $CHECKERS, JSXGraph $JSXGRAPH"
