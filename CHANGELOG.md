@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A restored practice key is computed again as part of its first Check, with
+  the check's Checking… text and, when slow, its Stop button. Only a recipe
+  that gives another key (or one the saved answer does not match) leaves Check
+  disabled (`Outdated`); an error while computing it (a failed `compute_key`,
+  Python that does not load) is reported as for any check, the key stays
+  unverified and the next Check tries again. Before, any such error disabled
+  Check until reload. A saved practice problem in another mode than the
+  exercise's is outdated, as one whose givens changed. The reference says what
+  a browser-saved record can and cannot guarantee: practice is not scored, and
+  a key counts as computed only after its recipe gives it again.
 - In a question with several vectors or matrices, each field's accessible name
   starts with the number of its answer: `Answer field 2, Component 1`, and
   `Answer field 3` for a scalar field after them. Before, two vectors both had

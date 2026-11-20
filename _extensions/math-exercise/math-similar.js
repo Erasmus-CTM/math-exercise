@@ -699,7 +699,7 @@
       }
       return normalizeMatrix(spec);
     }
-    function computeKey(spec, field) {
+    function computeKey(spec, field, onStart) {
       const options = spec.options || o.options();
       return o.call("compute_key", {
         recipe: field.recipe,
@@ -710,25 +710,37 @@
         tolerance: options.tolerance || "",
         decplaces: options.decplaces || "",
         sigfigs: options.sigfigs || "",
-      });
+      }, onStart);
     }
     // A restored key that claims to be computed is not trusted until its
-    // recipe gives it again, before the first check (as givens are bound
-    // again). Until then, and for good if the recipe gives another key, it is
-    // shown as unverified and its Check stays disabled.
+    // recipe gives it again, at the start of a check (as givens are bound
+    // again). Until then it is shown as unverified and not graded; if the
+    // recipe gives another key, Check stays disabled. A key that could not be
+    // computed (Python failed) stays unconfirmed for the next Check.
     const unconfirmedKeys = new WeakSet();
     const unverified = (spec) =>
       spec.fields.some(
         (field) => !field.computed || unconfirmedKeys.has(field),
       );
-    async function confirmKeys(record) {
-      for (const field of record.spec.fields)
-        if (unconfirmedKeys.has(field)) {
-          if ((await computeKey(record.spec, field)).key !== field.key)
-            throw new Error("The saved practice problem does not match its recipe");
-          unconfirmedKeys.delete(field);
+    async function confirmKeys(record, onStart) {
+      const fields = record.spec.fields.filter((field) =>
+        unconfirmedKeys.has(field),
+      );
+      for (const field of fields) {
+        let computed;
+        try {
+          computed = await computeKey(record.spec, field, onStart);
+        } catch (error) {
+          // The recipe gives a key that is not the saved answer's.
+          if (/Computed key disagrees with model answer/.test(String(error)))
+            return false;
+          throw error;
         }
-      updateStatus(record);
+        if (computed.key !== field.key) return false;
+        unconfirmedKeys.delete(field);
+      }
+      if (fields.length) updateStatus(record);
+      return true;
     }
     async function admit(spec, signal) {
       valid(spec);
@@ -1300,26 +1312,14 @@
         child._similarContext = bindsData && spec.display
           ? verifiedContexts.get(spec)
           : context(spec);
-      if (spec.fields.some((field) => unconfirmedKeys.has(field))) {
-        const check = child.querySelector(".math-check-btn");
-        check?.addEventListener(
-          "click",
-          async (event) => {
-            if (!spec.fields.some((field) => unconfirmedKeys.has(field)))
-              return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            try {
-              await confirmKeys(record);
-              check.click();
-            } catch (error) {
-              check.disabled = true;
-              saved.textContent = L.outdated;
-            }
-          },
-          true,
-        );
-      }
+      // runCheck (math-exercise.js) confirms restored keys first, under its
+      // checking and Stop UI.
+      if (spec.fields.some((field) => unconfirmedKeys.has(field)))
+        child._similarBeforeCheck = async (onStart) => {
+          if (await confirmKeys(record, onStart)) return true;
+          saved.textContent = L.outdated;
+          return false;
+        };
       // Unchanged givens (no similar-data) reach the practice card's checker.
       if (custom && !child._similarContext && o.options().givens)
         child.dataset.givens = JSON.stringify(o.options().givens);
@@ -1365,7 +1365,12 @@
       list.append(child);
       list.prepend(child);
       o.setup(child);
-      if (custom && spec.source !== (cell.dataset.ctmSource || "")) {
+      // A changed checker, or a saved mode that is not the exercise's (as
+      // generation sets it), makes a saved problem outdated.
+      if (
+        (custom && spec.source !== (cell.dataset.ctmSource || "")) ||
+        spec.mode !== o.mode
+      ) {
         child.querySelector(".math-check-btn").disabled = true;
         saved.textContent = L.outdated;
       }

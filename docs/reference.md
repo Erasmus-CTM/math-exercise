@@ -1142,10 +1142,18 @@ implicit matrix `A` contract.
 
 Practice specifications, answers, results and local key flags are nested in the
 original exercise's saved record, with a maximum of ten and a UTF-8 byte budget.
-Reload restores without requesting AI, computing keys or grading. A restored
-key that claims to be computed is labelled unverified until, before the first
-check, its recipe gives the same key again; a key its recipe does not give (a
-changed saved record) is never graded, and Check stays disabled. Copy/export
+Reload restores without requesting AI, computing keys or grading. Practice is
+never scored. A restored key counts as computed only after its recipe gives it
+again: it is labelled unverified until then, and the first Check computes it
+before grading. If the recipe gives another key, or one its saved answer does
+not match, Check stays disabled; if the key cannot be computed (Python fails, or
+is stopped), the check reports it and the next Check tries again. A saved
+problem in another mode than the exercise's is outdated, as one whose givens
+changed. The record is kept in the learner's browser, which cannot bind a key to
+its question: a record edited to claim no computed key, to drop the recipe, or
+to change answer, recipe and key together is graded with the edited key
+(labelled unverified, except in the last case), and a restored problem keeps its
+saved grading options. Copy/export
 include practice questions, answers and report state. “I think the expected answer is wrong” starts one
 independent solve. Disagreement marks the key disputed and suppresses wrong-answer
 verdicts; agreement retains the flag. No reports go to GitHub or a central service.

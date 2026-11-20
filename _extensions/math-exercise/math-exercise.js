@@ -1407,7 +1407,7 @@
       checkedEvidence = null;
       var checkSnapshot = localSnapshot();
       var checkEpoch = globalThis.MathExerciseRuntime.stopCount();
-      var results = [];
+      var results = [], outdated = false;
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
@@ -1454,6 +1454,16 @@
         await prepareRuntime(checkOpts.packages);
         stillLoading = false;
         waitingForPython();
+        // A restored practice problem computes its saved keys again first
+        // (math-similar.js), timed and stopped as a check. False: they are
+        // outdated, and Check stays disabled; an error is reported as any
+        // check's, and the next Check tries again.
+        if (cell._similarBeforeCheck) {
+          var current = await cell._similarBeforeCheck(onRunning);
+          waitingForPython();
+          if (!current) { outdated = true; fbDiv.replaceChildren(); return; }
+          if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
+        }
         var parts = [];
         var fieldElements = fieldIds.map(function (id) { return document.getElementById(id); });
         if (mode === 'custom') {
@@ -1518,7 +1528,7 @@
         cancelSlow();
         // A check abandoned after an edit returns early: its Stop note goes too.
         if (stopNote && stopNote.isConnected) stopNote.remove();
-        checkBtn.disabled = false;
+        checkBtn.disabled = outdated;
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }
@@ -1657,7 +1667,7 @@
       contexts: function () {return resolveContexts(cell);},
       options: function () {return JSON.parse(JSON.stringify(checkOpts));},
       render: renderTaskText, typeset: renderMathInQuestion, setup: setupCell,
-      call: function (name, request) {return runOnCurrentRuntime(async function (py) {return JSON.parse(await callCheckers(py, name, request));});},
+      call: function (name, request, onStart) {return runOnCurrentRuntime(async function (py) {return JSON.parse(await callCheckers(py, name, request, onStart));});},
       changed: function () {if (storedAnswers && storedAnswers.generatedChanged) storedAnswers.generatedChanged();}
     });
     if (window.MathExerciseStore && !catalogReview && !checkOpts.generated) {
