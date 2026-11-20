@@ -1,6 +1,7 @@
 // Every answer field has an accessible name, in the Lua rendering and in the
 // JS one (pools, redraws): the author's field label, else the vector
-// component or matrix cell, else "Answer" / "Answer field n"; ctm-libs names
+// component or matrix cell (after the answer's number when there are several
+// vectors or matrices), else "Answer" / "Answer field n"; ctm-libs names
 // dynamic matrix cells. Both renderers give the same names, in each language.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,6 +21,7 @@ const exercises = [
   ['numbered', '', 'Enter _[1] and the longer __[2] and ___[3].'],
   ['vector', '', 'Enter vec[1,2].'],
   ['matrix', '', 'Enter mat[1,0;0,1].'],
+  ['several', '', 'Enter vec[1,2], mat[1;2] and _[3].'],
   ['dynamic', custom, 'Enter mat{name=B,rows=2,cols=auto,initial-cols=1}.'],
   ['pool', '#| pool: true\n', 'First _[1]\n---\nSecond _[2]'],
 ];
@@ -28,11 +30,15 @@ const expected = {
     numbered: ['Answer field 1', 'Answer field 2', 'Answer field 3'],
     vector: ['Component 1', 'Component 2'],
     matrix: ['Row 1, column 1', 'Row 1, column 2', 'Row 2, column 1', 'Row 2, column 2'],
+    several: ['Answer field 1, Component 1', 'Answer field 1, Component 2',
+      'Answer field 2, Row 1, column 1', 'Answer field 2, Row 2, column 1', 'Answer field 3'],
     dynamic: ['B, Rows 1, Columns 1', 'B, Rows 2, Columns 1'], pool: ['Answer']},
   nb: {single: ['Svar'], labelled: ['Slope', 'Intercept'],
     numbered: ['Svarfelt 1', 'Svarfelt 2', 'Svarfelt 3'],
     vector: ['Komponent 1', 'Komponent 2'],
     matrix: ['Rad 1, kolonne 1', 'Rad 1, kolonne 2', 'Rad 2, kolonne 1', 'Rad 2, kolonne 2'],
+    several: ['Svarfelt 1, Komponent 1', 'Svarfelt 1, Komponent 2',
+      'Svarfelt 2, Rad 1, kolonne 1', 'Svarfelt 2, Rad 2, kolonne 1', 'Svarfelt 3'],
     dynamic: ['B, Rader 1, Kolonner 1', 'B, Rader 2, Kolonner 1'], pool: ['Svar']},
 };
 const names = root => [...root.querySelectorAll('input.math-input, textarea.math-input')]
@@ -66,7 +72,7 @@ test('every answer field has a localized accessible name in the Lua and JS rende
           assert.deepEqual(names(cell), expected[lang][label], lang + ' after setup: ' + label);
         }
         const all = names(page.document);
-        assert.equal(all.length, 15);
+        assert.equal(all.length, 20);
         assert.ok(all.every(name => name && name.trim()), lang + ': ' + JSON.stringify(all));
       } finally { page.window.close(); }
     }

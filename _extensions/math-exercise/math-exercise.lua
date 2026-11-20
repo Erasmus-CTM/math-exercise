@@ -693,20 +693,26 @@ local function proseHtml(text)
   end))
 end
 
--- The accessible name of each fixed answer field, as fieldName() in
+-- The accessible name of each fixed answer field, as nameFields() in
 -- math-exercise.js: the author's field-labels, else the component or cell,
 -- else "Answer" ("Answer field n" when there are several). A dynamic
 -- matrix cell is named as ctm-libs names it (see dynamicMatrixCellHtml).
-local function nameFields(html, fieldIds, structuralLabels, fieldLabels)
+-- With several vectors or matrices, `answers` gives each field the number
+-- of its answer (marker), which its name starts with: "Answer field 2,
+-- Component 1", and "Answer field 3" for a scalar field after them.
+local function nameFields(html, fieldIds, structuralLabels, fieldLabels, answers)
   for index, fid in ipairs(fieldIds) do
     local supplied, token = (fieldLabels or {})[index], structuralLabels[index] or ""
     local component = token:match("^v(%d+)$")
     local row, column = token:match("^m(%d+),(%d+)$")
-    local name = supplied and supplied ~= "" and supplied
-      or component and uiT("vecComponent", component)
+    local number = answers and answers[index] or index
+    local structural = component and uiT("vecComponent", component)
       or row and uiT("matCell", row, column)
+    local name = supplied and supplied ~= "" and supplied
+      or structural and answers and uiT("feedbackFieldNumbered", number) .. ", " .. structural
+      or structural
       or #fieldIds == 1 and uiT("feedbackFieldSingle")
-      or uiT("feedbackFieldNumbered", index)
+      or uiT("feedbackFieldNumbered", number)
     local unnamed = ' id="' .. fid .. '" aria-label=""'
     html = html:gsub((unnamed:gsub("%p", "%%%0")), function()
       return ' id="' .. fid .. '" aria-label="' .. attrEsc(name) .. '"'
@@ -722,7 +728,7 @@ end
 local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtml, fieldLabels)
   if not isHtml then text = normalizeTaskMathDelimiters(text) end
   local count, fieldIds, structuralLabels = 0, {}, {}
-  local dynamicNames = {}
+  local dynamicNames, answers, answerCount, fixedStructures = {}, {}, 0, 0
   local output, position, prose = {}, 1, {}
   local function flush()
     if #prose > 0 then
@@ -768,6 +774,9 @@ local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtm
         html, ids, labels = buildDynamicMatrix(exerciseId, content, vars, mode)
       end
       flush()
+      answerCount = answerCount + 1
+      if vectorHead or matrixHead then fixedStructures = fixedStructures + 1 end
+      for _ in ipairs(ids) do table.insert(answers, answerCount) end
       for _, fid in ipairs(ids) do table.insert(fieldIds, fid) end
       for _, label in ipairs(labels) do table.insert(structuralLabels, label) end
       table.insert(output, html)
@@ -779,7 +788,8 @@ local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtm
   end
   flush()
 
-  local html = nameFields(table.concat(output), fieldIds, structuralLabels, fieldLabels)
+  local html = nameFields(table.concat(output), fieldIds, structuralLabels, fieldLabels,
+    fixedStructures > 1 and answers or nil)
   html = html:gsub(LITERAL_DOLLAR, LITERAL_DOLLAR_HTML)
   -- "{{" before markup would start a Quarto shortcode and swallow the rest.
   html = html:gsub("{{<", "{&#123;<")

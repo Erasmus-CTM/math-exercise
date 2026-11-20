@@ -515,13 +515,18 @@
   // The accessible name of each fixed answer field, as nameFields() in
   // math-exercise.lua: the author's field-labels, else the component or
   // cell, else "Answer" ("Answer field n" when there are several). ctm-libs
-  // names the cells of a dynamic matrix.
-  function nameFields(html, fieldIds, structuralLabels, fieldLabels) {
+  // names the cells of a dynamic matrix. With several vectors or matrices,
+  // `answers` gives each field the number of its answer (marker), which
+  // its name starts with: "Answer field 2, Component 1", and "Answer field
+  // 3" for a scalar field after them.
+  function nameFields(html, fieldIds, structuralLabels, fieldLabels, answers) {
     fieldIds.forEach(function (fid, index) {
       var supplied = (fieldLabels || [])[index];
+      var structural = localizeStructuralLabel(structuralLabels[index]);
+      var number = answers ? answers[index] : index + 1;
       var name = typeof supplied === 'string' && supplied.trim() ? supplied.trim()
-        : localizeStructuralLabel(structuralLabels[index])
-          || (fieldIds.length === 1 ? L.feedbackFieldSingle : L.feedbackFieldNumbered(index + 1));
+        : structural && answers ? L.feedbackFieldNumbered(number) + ', ' + structural
+        : structural || (fieldIds.length === 1 ? L.feedbackFieldSingle : L.feedbackFieldNumbered(number));
       html = html.replace(' id="' + fid + '" aria-label=""', function () {
         return ' id="' + fid + '" aria-label="' + escHtml(name) + '"';
       });
@@ -535,7 +540,7 @@
     if (!questionIsHtml) text = normalizeTaskMathDelimiters(text);
     mode = mode || 'equivalent';
     var count = 0, fieldIds = [], structuralLabels = [], output = [], position = 0, prose = '';
-    var dynamicNames = {};
+    var dynamicNames = {}, answers = [], answerCount = 0, fixedStructures = 0;
     function flush() {
       if (prose) { output.push(questionIsHtml ? prose : proseHtml(prose)); prose = ''; }
     }
@@ -564,6 +569,7 @@
         output.push(scalarFieldHtml(fid, content, vars, scalar[0].length - 1));
         fieldIds.push(fid);
         structuralLabels.push('');
+        answers.push(++answerCount);
       } else if (vector || matrix) {
         rendered = vector
           ? buildVector(exerciseId, count, content, vars, vecdir)
@@ -572,6 +578,8 @@
         fieldIds = fieldIds.concat(rendered.ids);
         structuralLabels = structuralLabels.concat(rendered.labels);
         count = rendered.count;
+        answerCount++; fixedStructures++;
+        rendered.ids.forEach(function () { answers.push(answerCount); });
       } else {
         var spec = parseDynamicMatrixSpec(content);
         if (dynamicNames[spec.name]) throw new Error('math-exercise: duplicate dynamic matrix name ' + spec.name);
@@ -580,12 +588,14 @@
         output.push(rendered.html);
         fieldIds = fieldIds.concat(rendered.ids);
         structuralLabels = structuralLabels.concat(rendered.labels);
+        answerCount++;
+        rendered.ids.forEach(function () { answers.push(answerCount); });
       }
       position += headLength - 1 + balanced.length;
     }
     flush();
     return {
-      html: nameFields(output.join(''), fieldIds, structuralLabels, fieldLabels)
+      html: nameFields(output.join(''), fieldIds, structuralLabels, fieldLabels, fixedStructures > 1 ? answers : null)
         .split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML).replace(/\n/g, '<br>\n'),
       fieldIds: fieldIds,
       structuralLabels: structuralLabels

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In a question with several vectors or matrices, each field's accessible name
+  starts with the number of its answer: `Answer field 2, Component 1`, and
+  `Answer field 3` for a scalar field after them. Before, two vectors both had
+  `Component 1`. Both renderers give the same names.
+
 - CI tests against the commits CTM Assessment ships (H3): ctm-libs 972cae3
   (was 365eadc) and JSXGraph jsxgraph/jsxgraph-quarto 5cd0d1e (was the tag
   v1.1.0; the package ships upstream's merge of the fork's fixes).

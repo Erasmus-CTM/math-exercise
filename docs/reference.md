@@ -61,8 +61,11 @@ component or cell is checked independently, highlighted independently, and
 receives a localized label in feedback. Explicit `field-labels` override those
 generated labels. The same label is the field's accessible name (its
 `aria-label`), which a screen reader announces: the author's label, else
-`Component 2` or `Row 1, column 2`, else `Answer` or `Answer field 2`. A cell of
-a dynamic matrix is named by ctm-libs, as `A, Rows 1, Columns 2`.
+`Component 2` or `Row 1, column 2`, else `Answer` or `Answer field 2`. In a
+question with several vectors or matrices, a name also gives the number of its
+answer (in the order of the markers): `Answer field 2, Component 1`, and
+`Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
+named by ctm-libs, as `A, Rows 1, Columns 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
