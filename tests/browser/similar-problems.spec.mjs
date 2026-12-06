@@ -222,6 +222,158 @@ test("computed key, Check, score isolation, copy and restore without AI/Python",
   expect(await page.evaluate(() => window.__pythonCalls)).toBe(0);
 });
 
+test("a restored computed key is computed again before its first check; an edited one is never graded", async ({
+  page,
+}) => {
+  const { traffic, original } = await open(page, {
+    generate: () =>
+      JSON.stringify({
+        question: "What is $1+2$? _[1]",
+        mode: "equivalent",
+        vars: "",
+        fields: [{ answer: "3", recipe: { op: "value", expr: "3" } }],
+        change: "A sum.",
+      }),
+  });
+  await original.getByRole("button", { name: "Harder", exact: true }).click();
+  const child = original.locator(".math-generated-problem");
+  await expect(child).toHaveCount(1);
+  await expect(child.locator(".math-generated-label")).not.toContainText(/unverified/i);
+  const calls = traffic.length;
+  // Restored, the key is unverified until its recipe gives it again.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  expect(await page.evaluate(() => window.__pythonCalls)).toBe(0);
+  await child.locator(".math-input").fill("3");
+  await child.locator(".math-check-btn").click();
+  await expect(child.locator(".math-feedback-area")).toContainText("Correct");
+  await expect(child.locator(".math-generated-label")).not.toContainText(/unverified/i);
+  // The saved key edited from 3 to 9, still claiming to be computed.
+  const edited = await page.evaluate(() => {
+    let count = 0;
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith("ctm|1|") || key.includes("|~")) continue;
+      const r = JSON.parse(localStorage.getItem(key)),
+        field = r?.inputs?.generated?.[0]?.spec.fields[0];
+      if (field?.key !== "3" || field.computed !== true) continue;
+      field.key = "9";
+      localStorage.setItem(key, JSON.stringify(r));
+      count++;
+    }
+    return count;
+  });
+  expect(edited).toBe(1);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  await child.locator(".math-input").fill("9");
+  await child.locator(".math-input").press("Enter");
+  await expect(child.locator(".math-generated-saved")).toContainText("Outdated");
+  await expect(child.locator(".math-check-btn")).toBeDisabled();
+  await expect(child.locator(".math-feedback-area")).not.toContainText("Correct");
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  expect(await page.evaluate(() => window.__pythonCalls)).toBeGreaterThan(0);
+  expect(traffic.length).toBe(calls);
+});
+
+test("a restored key that could not be computed is reported, keeps Check, and the next Check computes and grades it", async ({
+  page,
+}) => {
+  const { original } = await open(page, {
+    generate: () =>
+      JSON.stringify({
+        question: "What is $1+2$? _[1]",
+        mode: "equivalent",
+        vars: "",
+        fields: [{ answer: "3", recipe: { op: "value", expr: "3" } }],
+        change: "A sum.",
+      }),
+  });
+  await original.getByRole("button", { name: "Harder", exact: true }).click();
+  const child = original.locator(".math-generated-problem");
+  await expect(child).toHaveCount(1);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  await page.evaluate(() => {
+    const runtime = window.MathExerciseRuntime,
+      call = runtime.callCheckers,
+      check = window.__ctmCheck;
+    // A Python call reports its start, and a slow one offers Stop at once.
+    runtime.callCheckers = (py, name, request, retry, options) => {
+      options?.onStart?.();
+      return call(py, name, request);
+    };
+    runtime.whenSlow = (ms, slow) => {
+      const timer = setTimeout(slow, 50);
+      return () => clearTimeout(timer);
+    };
+    // The first compute_key rejects (a worker or Pyodide failure), slowly.
+    let failed = false;
+    window.__ctmCheck = async (name, request) => {
+      if (name.endsWith("compute_key") && !failed) {
+        failed = true;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        throw new Error("transient");
+      }
+      return check(name, request);
+    };
+  });
+  await child.locator(".math-input").fill("3");
+  await child.locator(".math-check-btn").click();
+  // The recompute runs as the check, with its checking text and Stop.
+  await expect(child.locator(".math-feedback-area")).toContainText(/checking/i);
+  await expect(child.locator(".math-stop-btn")).toBeVisible();
+  await expect(child.locator(".math-feedback-area")).toContainText(
+    "could not be processed",
+  );
+  await expect(child.locator(".math-check-btn")).toBeEnabled();
+  await expect(child.locator(".math-generated-saved")).not.toContainText("Outdated");
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  await child.locator(".math-input").press("Enter");
+  await expect(child.locator(".math-feedback-area")).toContainText("Correct");
+  await expect(child.locator(".math-generated-label")).not.toContainText(/unverified/i);
+  await expect(child.locator(".math-check-btn")).toBeEnabled();
+});
+
+test("a saved problem whose mode is not the exercise's is outdated", async ({
+  page,
+}) => {
+  const { original } = await open(page, {
+    generate: () =>
+      JSON.stringify({
+        question: "What is $1+2$? _[1]",
+        mode: "equivalent",
+        vars: "",
+        fields: [{ answer: "3" }],
+        change: "A sum.",
+      }),
+    solve: () => JSON.stringify({ answers: ["3"] }),
+  });
+  await original.getByRole("button", { name: "Harder", exact: true }).click();
+  const child = original.locator(".math-generated-problem");
+  await expect(child).toHaveCount(1);
+  const edited = await page.evaluate(() => {
+    let count = 0;
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith("ctm|1|") || key.includes("|~")) continue;
+      const r = JSON.parse(localStorage.getItem(key)),
+        spec = r?.inputs?.generated?.[0]?.spec;
+      if (!spec) continue;
+      spec.mode = "string_ci";
+      spec.fields[0].key = "anything";
+      localStorage.setItem(key, JSON.stringify(r));
+      count++;
+    }
+    return count;
+  });
+  expect(edited).toBe(1);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(child.locator(".math-generated-saved")).toContainText("Outdated");
+  await expect(child.locator(".math-check-btn")).toBeDisabled();
+  await child.locator(".math-input").fill("ANYTHING");
+  await child.locator(".math-input").press("Enter");
+  await expect(child.locator(".math-feedback-area")).not.toContainText("Correct");
+});
+
 test("independent solve labels an unverified key and preserves author guidance", async ({
   page,
 }) => {

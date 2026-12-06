@@ -146,8 +146,8 @@ local exerciseCount = 0
 local lang = "en"
 
 -- Named uiT (not t) so it does not shadow the local `t` used further below.
-local function uiT(key)
-  return ctm.locale.text("math-exercise", key, lang)
+local function uiT(key, ...)
+  return ctm.locale.text("math-exercise", key, lang, ...)
 end
 
 -- This extension's version (its _extension.yml), for its HTML dependency.
@@ -336,8 +336,10 @@ end
 -- Keep whole recent blocks: slicing a string can split a formula or UTF-8
 -- character. Math is serialized from the AST before any renderer touches it.
 ----
+-- The empty aria-label of a field becomes its accessible name once the
+-- whole question is known (see nameFields).
 local function scalarFieldHtml(fid, answer, vars, underscoreCount)
-  local base = ' id="'          .. fid             .. '"'
+  local base = ' id="'          .. fid             .. '" aria-label=""'
              .. ' data-answer="' .. attrEsc(answer) .. '"'
              .. ' data-vars="'   .. attrEsc(vars)   .. '"'
              .. ' autocomplete="off" autocorrect="off" spellcheck="false"'
@@ -350,7 +352,7 @@ local function scalarFieldHtml(fid, answer, vars, underscoreCount)
 end
 
 local function matrixCellHtml(fid, answer, vars)
-  return '<input type="text" id="' .. fid .. '"'
+  return '<input type="text" id="' .. fid .. '" aria-label=""'
        .. ' data-answer="' .. attrEsc(answer) .. '"'
        .. ' data-vars="'   .. attrEsc(vars)   .. '"'
        .. ' autocomplete="off" autocorrect="off" spellcheck="false"'
@@ -426,6 +428,7 @@ local function dynamicMatrixCellHtml(exerciseId, spec, row, column, vars)
              .. ' data-dynamic-matrix-name="' .. attrEsc(spec.name) .. '"'
              .. ' data-matrix-row="' .. row .. '" data-matrix-column="' .. column .. '"'
              .. ' data-structural-label="' .. attrEsc(label) .. '"'
+             .. ' aria-label="' .. attrEsc(spec.name .. ', ' .. uiT("matrixRows") .. ' ' .. row .. ', ' .. uiT("matrixColumns") .. ' ' .. column) .. '"'
              .. ' autocomplete="off" autocorrect="off" spellcheck="false"'
              .. ' class="math-input math-mat-cell">'
   return html, fid, label
@@ -458,7 +461,7 @@ local function buildDynamicMatrix(exerciseId, content, vars, mode)
                .. ' data-min-cols="' .. spec.cols.min .. '" data-max-cols="' .. spec.cols.max .. '"'
                .. ' data-last-rows="' .. configuredRows .. '" data-last-cols="' .. configuredCols .. '">'
                .. table.concat(cells) .. '</span>'
-  local controls = '<span class="math-dynamic-matrix-controls" aria-label="Matrix size controls">'
+  local controls = '<span class="math-dynamic-matrix-controls" aria-label="' .. attrEsc(uiT("matrixSizeControls")) .. '">'
                  .. '<span class="math-dynamic-axis" data-dynamic-axis="row"><span class="math-dynamic-axis-label"></span>'
                  .. '<button type="button" data-dynamic-action="remove-row">−</button><output></output>'
                  .. '<button type="button" data-dynamic-action="add-row">+</button></span>'
@@ -690,14 +693,42 @@ local function proseHtml(text)
   end))
 end
 
+-- The accessible name of each fixed answer field, as nameFields() in
+-- math-exercise.js: the author's field-labels, else the component or cell,
+-- else "Answer" ("Answer field n" when there are several). A dynamic
+-- matrix cell is named as ctm-libs names it (see dynamicMatrixCellHtml).
+-- With several vectors or matrices, `answers` gives each field the number
+-- of its answer (marker), which its name starts with: "Answer field 2,
+-- Component 1", and "Answer field 3" for a scalar field after them.
+local function nameFields(html, fieldIds, structuralLabels, fieldLabels, answers)
+  for index, fid in ipairs(fieldIds) do
+    local supplied, token = (fieldLabels or {})[index], structuralLabels[index] or ""
+    local component = token:match("^v(%d+)$")
+    local row, column = token:match("^m(%d+),(%d+)$")
+    local number = answers and answers[index] or index
+    local structural = component and uiT("vecComponent", component)
+      or row and uiT("matCell", row, column)
+    local name = supplied and supplied ~= "" and supplied
+      or structural and answers and uiT("feedbackFieldNumbered", number) .. ", " .. structural
+      or structural
+      or #fieldIds == 1 and uiT("feedbackFieldSingle")
+      or uiT("feedbackFieldNumbered", number)
+    local unnamed = ' id="' .. fid .. '" aria-label=""'
+    html = html:gsub((unnamed:gsub("%p", "%%%0")), function()
+      return ' id="' .. fid .. '" aria-label="' .. attrEsc(name) .. '"'
+    end, 1)
+  end
+  return html
+end
+
 -- With `blank`, every marker becomes "…" (an exercise shown as text, without
 -- answer fields). With `isHtml` the text is a generated variant's question,
 -- which Pandoc has already rendered: its prose stays as it is, as in
 -- renderTaskText(..., questionIsHtml) in math-exercise.js.
-local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtml)
+local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtml, fieldLabels)
   if not isHtml then text = normalizeTaskMathDelimiters(text) end
   local count, fieldIds, structuralLabels = 0, {}, {}
-  local dynamicNames = {}
+  local dynamicNames, answers, answerCount, fixedStructures = {}, {}, 0, 0
   local output, position, prose = {}, 1, {}
   local function flush()
     if #prose > 0 then
@@ -743,6 +774,9 @@ local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtm
         html, ids, labels = buildDynamicMatrix(exerciseId, content, vars, mode)
       end
       flush()
+      answerCount = answerCount + 1
+      if vectorHead or matrixHead then fixedStructures = fixedStructures + 1 end
+      for _ in ipairs(ids) do table.insert(answers, answerCount) end
       for _, fid in ipairs(ids) do table.insert(fieldIds, fid) end
       for _, label in ipairs(labels) do table.insert(structuralLabels, label) end
       table.insert(output, html)
@@ -754,7 +788,9 @@ local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtm
   end
   flush()
 
-  local html = table.concat(output):gsub(LITERAL_DOLLAR, LITERAL_DOLLAR_HTML)
+  local html = nameFields(table.concat(output), fieldIds, structuralLabels, fieldLabels,
+    fixedStructures > 1 and answers or nil)
+  html = html:gsub(LITERAL_DOLLAR, LITERAL_DOLLAR_HTML)
   -- "{{" before markup would start a Quarto shortcode and swallow the rest.
   html = html:gsub("{{<", "{&#123;<")
   return html, fieldIds, structuralLabels
@@ -1089,7 +1125,7 @@ local function buildExercise(el, state)
       questionHtml = '<p class="math-variant-unapproved" role="status">' .. attrEsc(uiT(warning)) .. '</p>\n' .. questionHtml
     end
   else
-    local body, fieldIds, structuralLabels = processMarkers(questionText, eid, vars, vecdir, mode)
+    local body, fieldIds, structuralLabels = processMarkers(questionText, eid, vars, vecdir, mode, false, false, fieldLabels)
     body         = body:gsub("\n", "<br>\n"):gsub("{{<", "{&#123;<")   -- not a shortcode
     attrs        = attrs .. ' data-fields="' .. jsonArrAttr(fieldIds) .. '"'
                          .. ' data-structural-field-labels="' .. jsonArrAttr(structuralLabels) .. '"'

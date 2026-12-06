@@ -248,8 +248,10 @@
     return parts;
   }
 
+  // The empty aria-label of a field becomes its accessible name once the
+  // whole question is known (see nameFields).
   function scalarFieldHtml(fid, answer, vars, underscoreCount) {
-    var base = ' id="' + fid + '"'
+    var base = ' id="' + fid + '" aria-label=""'
              + ' data-answer="' + escHtml(answer) + '"'
              + ' data-vars="'   + escHtml(vars)   + '"'
              + ' autocomplete="off" autocorrect="off" spellcheck="false"';
@@ -259,7 +261,7 @@
   }
 
   function matrixCellHtml(fid, answer, vars) {
-    return '<input type="text" id="' + fid + '"'
+    return '<input type="text" id="' + fid + '" aria-label=""'
          + ' data-answer="' + escHtml(answer) + '"'
          + ' data-vars="'   + escHtml(vars)   + '"'
          + ' autocomplete="off" autocorrect="off" spellcheck="false"'
@@ -510,13 +512,35 @@
     return inlineMarkdown(escHtml(plain)).replace(//g, function () { return maths[index++]; });
   }
 
-  function renderTaskText(text, exerciseId, vars, vecdir, mode, questionIsHtml) {
+  // The accessible name of each fixed answer field, as nameFields() in
+  // math-exercise.lua: the author's field-labels, else the component or
+  // cell, else "Answer" ("Answer field n" when there are several). ctm-libs
+  // names the cells of a dynamic matrix. With several vectors or matrices,
+  // `answers` gives each field the number of its answer (marker), which
+  // its name starts with: "Answer field 2, Component 1", and "Answer field
+  // 3" for a scalar field after them.
+  function nameFields(html, fieldIds, structuralLabels, fieldLabels, answers) {
+    fieldIds.forEach(function (fid, index) {
+      var supplied = (fieldLabels || [])[index];
+      var structural = localizeStructuralLabel(structuralLabels[index]);
+      var number = answers ? answers[index] : index + 1;
+      var name = typeof supplied === 'string' && supplied.trim() ? supplied.trim()
+        : structural && answers ? L.feedbackFieldNumbered(number) + ', ' + structural
+        : structural || (fieldIds.length === 1 ? L.feedbackFieldSingle : L.feedbackFieldNumbered(number));
+      html = html.replace(' id="' + fid + '" aria-label=""', function () {
+        return ' id="' + fid + '" aria-label="' + escHtml(name) + '"';
+      });
+    });
+    return html;
+  }
+
+  function renderTaskText(text, exerciseId, vars, vecdir, mode, questionIsHtml, fieldLabels) {
     // Generated variants have already been rendered by Pandoc; preserve their
     // markup and source annotations. Ordinary exercise bodies are plain text.
     if (!questionIsHtml) text = normalizeTaskMathDelimiters(text);
     mode = mode || 'equivalent';
     var count = 0, fieldIds = [], structuralLabels = [], output = [], position = 0, prose = '';
-    var dynamicNames = {};
+    var dynamicNames = {}, answers = [], answerCount = 0, fixedStructures = 0;
     function flush() {
       if (prose) { output.push(questionIsHtml ? prose : proseHtml(prose)); prose = ''; }
     }
@@ -545,6 +569,7 @@
         output.push(scalarFieldHtml(fid, content, vars, scalar[0].length - 1));
         fieldIds.push(fid);
         structuralLabels.push('');
+        answers.push(++answerCount);
       } else if (vector || matrix) {
         rendered = vector
           ? buildVector(exerciseId, count, content, vars, vecdir)
@@ -553,6 +578,8 @@
         fieldIds = fieldIds.concat(rendered.ids);
         structuralLabels = structuralLabels.concat(rendered.labels);
         count = rendered.count;
+        answerCount++; fixedStructures++;
+        rendered.ids.forEach(function () { answers.push(answerCount); });
       } else {
         var spec = parseDynamicMatrixSpec(content);
         if (dynamicNames[spec.name]) throw new Error('math-exercise: duplicate dynamic matrix name ' + spec.name);
@@ -561,12 +588,15 @@
         output.push(rendered.html);
         fieldIds = fieldIds.concat(rendered.ids);
         structuralLabels = structuralLabels.concat(rendered.labels);
+        answerCount++;
+        rendered.ids.forEach(function () { answers.push(answerCount); });
       }
       position += headLength - 1 + balanced.length;
     }
     flush();
     return {
-      html: output.join('').split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML).replace(/\n/g, '<br>\n'),
+      html: nameFields(output.join(''), fieldIds, structuralLabels, fieldLabels, fixedStructures > 1 ? answers : null)
+        .split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML).replace(/\n/g, '<br>\n'),
       fieldIds: fieldIds,
       structuralLabels: structuralLabels
     };
@@ -1189,7 +1219,7 @@
         idx = nativeVariants ? 0 : Math.floor(Math.random() * poolTasks.length);
         try { sessionStorage.setItem(poolKey, String(idx)); } catch(e) {}
       }
-      var r = renderTaskText(poolTasks[idx], cell.id, vars, vecdir, mode, !!generated && !nativeVariants);
+      var r = renderTaskText(poolTasks[idx], cell.id, vars, vecdir, mode, !!generated && !nativeVariants, configuredFieldLabels);
       var qDiv = cell.querySelector('.math-exercise-question');
       setQuestionContent(qDiv, r);
       cell.dataset.fields = JSON.stringify(r.fieldIds);
@@ -1377,7 +1407,7 @@
       checkedEvidence = null;
       var checkSnapshot = localSnapshot();
       var checkEpoch = globalThis.MathExerciseRuntime.stopCount();
-      var results = [];
+      var results = [], outdated = false;
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
@@ -1424,6 +1454,16 @@
         await prepareRuntime(checkOpts.packages);
         stillLoading = false;
         waitingForPython();
+        // A restored practice problem computes its saved keys again first
+        // (math-similar.js), timed and stopped as a check. False: they are
+        // outdated, and Check stays disabled; an error is reported as any
+        // check's, and the next Check tries again.
+        if (cell._similarBeforeCheck) {
+          var current = await cell._similarBeforeCheck(onRunning);
+          waitingForPython();
+          if (!current) { outdated = true; fbDiv.replaceChildren(); return; }
+          if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
+        }
         var parts = [];
         var fieldElements = fieldIds.map(function (id) { return document.getElementById(id); });
         if (mode === 'custom') {
@@ -1488,7 +1528,7 @@
         cancelSlow();
         // A check abandoned after an edit returns early: its Stop note goes too.
         if (stopNote && stopNote.isConnected) stopNote.remove();
-        checkBtn.disabled = false;
+        checkBtn.disabled = outdated;
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }
@@ -1515,7 +1555,9 @@
         var el = document.getElementById(id);
         if (el && el.tagName === 'INPUT' && el.dataset.mathEnterListener !== 'true') {
           el.dataset.mathEnterListener = 'true';
-          el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runCheck(); } });
+          // Enter clicks Check, so that a check a practice problem guards
+          // (see math-similar.js) runs as from the button.
+          el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); checkBtn.click(); } });
         }
       });
     }
@@ -1543,7 +1585,7 @@
       if (feedbackHandle) feedbackHandle.reset();
       idx = next;
       if (!chooser && !catalogReview) { try { sessionStorage.setItem(poolKey, String(next)); } catch(e) {} }
-      var r = renderTaskText(poolTasks[next], cell.id, vars, vecdir, mode, !!generated && !nativeVariants);
+      var r = renderTaskText(poolTasks[next], cell.id, vars, vecdir, mode, !!generated && !nativeVariants, configuredFieldLabels);
       questionDiv.querySelectorAll('.math-dynamic-matrix-wrap').forEach(function (wrap) { if (wrap.matrixInput) wrap.matrixInput.destroy(); });
       setQuestionContent(questionDiv, r);
       cell.dataset.fields = JSON.stringify(r.fieldIds);
@@ -1625,7 +1667,7 @@
       contexts: function () {return resolveContexts(cell);},
       options: function () {return JSON.parse(JSON.stringify(checkOpts));},
       render: renderTaskText, typeset: renderMathInQuestion, setup: setupCell,
-      call: function (name, request) {return runOnCurrentRuntime(async function (py) {return JSON.parse(await callCheckers(py, name, request));});},
+      call: function (name, request, onStart) {return runOnCurrentRuntime(async function (py) {return JSON.parse(await callCheckers(py, name, request, onStart));});},
       changed: function () {if (storedAnswers && storedAnswers.generatedChanged) storedAnswers.generatedChanged();}
     });
     if (window.MathExerciseStore && !catalogReview && !checkOpts.generated) {

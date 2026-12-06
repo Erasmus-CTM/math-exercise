@@ -85,7 +85,7 @@ jobs:
       - name: Build the example site at the base and at the head
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.inputs.base }}
-          JSXGRAPH: ${{ steps.review.outputs['jsxgraph'] || 'v1.1.0' }}
+          JSXGRAPH: ${{ steps.review.outputs['jsxgraph'] || '5cd0d1eeb85817922a75155aef135bec4c243a55' }}
           CTM_COMPONENT_DEV: '1'
         run: |
           set -e

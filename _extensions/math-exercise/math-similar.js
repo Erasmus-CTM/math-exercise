@@ -699,6 +699,49 @@
       }
       return normalizeMatrix(spec);
     }
+    function computeKey(spec, field, onStart) {
+      const options = spec.options || o.options();
+      return o.call("compute_key", {
+        recipe: field.recipe,
+        answer: field.answer,
+        mode: custom ? "equivalent" : spec.mode,
+        vars: spec.vars,
+        // A numeric field compares under its own precision.
+        tolerance: options.tolerance || "",
+        decplaces: options.decplaces || "",
+        sigfigs: options.sigfigs || "",
+      }, onStart);
+    }
+    // A restored key that claims to be computed is not trusted until its
+    // recipe gives it again, at the start of a check (as givens are bound
+    // again). Until then it is shown as unverified and not graded; if the
+    // recipe gives another key, Check stays disabled. A key that could not be
+    // computed (Python failed) stays unconfirmed for the next Check.
+    const unconfirmedKeys = new WeakSet();
+    const unverified = (spec) =>
+      spec.fields.some(
+        (field) => !field.computed || unconfirmedKeys.has(field),
+      );
+    async function confirmKeys(record, onStart) {
+      const fields = record.spec.fields.filter((field) =>
+        unconfirmedKeys.has(field),
+      );
+      for (const field of fields) {
+        let computed;
+        try {
+          computed = await computeKey(record.spec, field, onStart);
+        } catch (error) {
+          // The recipe gives a key that is not the saved answer's.
+          if (/Computed key disagrees with model answer/.test(String(error)))
+            return false;
+          throw error;
+        }
+        if (computed.key !== field.key) return false;
+        unconfirmedKeys.delete(field);
+      }
+      if (fields.length) updateStatus(record);
+      return true;
+    }
     async function admit(spec, signal) {
       valid(spec);
       spec = clone(spec);
@@ -727,16 +770,7 @@
         // With new givens only the independent solve confirms that the
         // question text and the checker agree, so recipes do not replace it.
         if (field.recipe && !bindsData) {
-          const computed = await o.call("compute_key", {
-            recipe: field.recipe,
-            answer: field.answer,
-            mode: custom ? "equivalent" : spec.mode,
-            vars: spec.vars,
-            // A numeric field compares under its own precision.
-            tolerance: spec.options.tolerance || "",
-            decplaces: spec.options.decplaces || "",
-            sigfigs: spec.options.sigfigs || "",
-          });
+          const computed = await computeKey(spec, field);
           field.key = computed.key;
           field.computed = true;
         } else {
@@ -1059,7 +1093,7 @@
     function verdict(record, ordinary) {
       return record.flag?.recheck?.status === "disagreed"
         ? L.similarUnconfirmed
-        : record.spec.fields.some((field) => !field.computed)
+        : unverified(record.spec)
           ? L.similarMismatch
           : ordinary;
     }
@@ -1069,7 +1103,7 @@
       const disputed = record.flag?.recheck?.status === "disagreed";
       entry.cell.dataset.keyDisputed = String(disputed);
       const labels = [
-        record.spec.fields.some((field) => !field.computed)
+        unverified(record.spec)
           ? L.similarUnverified
           : L.similarGenerated,
       ];
@@ -1278,6 +1312,14 @@
         child._similarContext = bindsData && spec.display
           ? verifiedContexts.get(spec)
           : context(spec);
+      // runCheck (math-exercise.js) confirms restored keys first, under its
+      // checking and Stop UI.
+      if (spec.fields.some((field) => unconfirmedKeys.has(field)))
+        child._similarBeforeCheck = async (onStart) => {
+          if (await confirmKeys(record, onStart)) return true;
+          saved.textContent = L.outdated;
+          return false;
+        };
       // Unchanged givens (no similar-data) reach the practice card's checker.
       if (custom && !child._similarContext && o.options().givens)
         child.dataset.givens = JSON.stringify(o.options().givens);
@@ -1306,7 +1348,7 @@
       child._similarTrust = () =>
         JSON.stringify({
           generated: true,
-          unverified: spec.fields.some((field) => !field.computed),
+          unverified: unverified(spec),
           flag: record.flag,
         });
       mounted.set(record.n, {
@@ -1323,7 +1365,12 @@
       list.append(child);
       list.prepend(child);
       o.setup(child);
-      if (custom && spec.source !== (cell.dataset.ctmSource || "")) {
+      // A changed checker, or a saved mode that is not the exercise's (as
+      // generation sets it), makes a saved problem outdated.
+      if (
+        (custom && spec.source !== (cell.dataset.ctmSource || "")) ||
+        spec.mode !== o.mode
+      ) {
         child.querySelector(".math-check-btn").disabled = true;
         saved.textContent = L.outdated;
       }
@@ -1402,6 +1449,11 @@
             const record = clone(value);
             normalizeMatrix(record.spec);
             valid(record.spec, true);
+            // Only a recipe gives a computed key (and none with new givens).
+            for (const field of record.spec.fields)
+              if (field.computed && field.recipe && !bindsData)
+                unconfirmedKeys.add(field);
+              else field.computed = false;
             records.unshift(record);
             next = Math.max(next, record.n + 1);
             mount(record);
@@ -1432,7 +1484,7 @@
             label: L.similarGenerated,
             text: JSON.stringify({
               direction: record.direction,
-              unverified: record.spec.fields.some((field) => !field.computed),
+              unverified: unverified(record.spec),
               flag: record.flag,
             }),
           },

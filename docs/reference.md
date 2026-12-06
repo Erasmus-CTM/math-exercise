@@ -59,7 +59,13 @@ or braces are preserved, so `vec[atan2(y,x),sqrt(x)]` has two components.
 Vectors are columns by default; add `#| vecdir: row` for a row vector. Each
 component or cell is checked independently, highlighted independently, and
 receives a localized label in feedback. Explicit `field-labels` override those
-generated labels.
+generated labels. The same label is the field's accessible name (its
+`aria-label`), which a screen reader announces: the author's label, else
+`Component 2` or `Row 1, column 2`, else `Answer` or `Answer field 2`. In a
+question with several vectors or matrices, a name also gives the number of its
+answer (in the order of the markers): `Answer field 2, Component 1`, and
+`Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
+named by ctm-libs, as `A, Rows 1, Columns 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
@@ -1136,7 +1142,18 @@ implicit matrix `A` contract.
 
 Practice specifications, answers, results and local key flags are nested in the
 original exercise's saved record, with a maximum of ten and a UTF-8 byte budget.
-Reload restores without requesting AI, computing keys or grading. Copy/export
+Reload restores without requesting AI, computing keys or grading. Practice is
+never scored. A restored key counts as computed only after its recipe gives it
+again: it is labelled unverified until then, and the first Check computes it
+before grading. If the recipe gives another key, or one its saved answer does
+not match, Check stays disabled; if the key cannot be computed (Python fails, or
+is stopped), the check reports it and the next Check tries again. A saved
+problem in another mode than the exercise's is outdated, as one whose givens
+changed. The record is kept in the learner's browser, which cannot bind a key to
+its question: a record edited to claim no computed key, to drop the recipe, or
+to change answer, recipe and key together is graded with the edited key
+(labelled unverified, except in the last case), and a restored problem keeps its
+saved grading options. Copy/export
 include practice questions, answers and report state. “I think the expected answer is wrong” starts one
 independent solve. Disagreement marks the key disputed and suppresses wrong-answer
 verdicts; agreement retains the flag. No reports go to GitHub or a central service.

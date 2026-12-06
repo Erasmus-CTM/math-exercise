@@ -19,7 +19,7 @@ const jsxgraphDir = process.env.JSXGRAPH_EXTENSION || [join(extensionsDir, 'jsxg
   ...(existsSync(extensionsDir) ? readdirSync(extensionsDir).map(owner => join(extensionsDir, owner, 'jsxgraph')) : [])]
   .find(dir => existsSync(join(dir, 'lua/jsxgraph.lua'))) || join(extensionsDir, 'jsxgraph');
 if (!existsSync(jsxgraphDir + '/lua/jsxgraph.lua')) {
-  throw new Error('Install the JSXGraph dependency first: quarto add jsxgraph/jsxgraph-quarto@v1.1.0 (or set JSXGRAPH_EXTENSION)');
+  throw new Error('Install the JSXGraph dependency first: `quarto add` a checkout of jsxgraph/jsxgraph-quarto at 5cd0d1e, the commit CI tests (.github/actions/quarto-dependencies), or set JSXGRAPH_EXTENSION');
 }
 const [source, lua, css, jsxLua, editorSource, examples, docs, quarto, graphics] = await Promise.all([
   readFile(new URL('../_extensions/math-exercise/math-exercise.js', import.meta.url), 'utf8'),

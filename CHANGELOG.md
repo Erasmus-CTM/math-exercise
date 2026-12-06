@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- A restored practice key is computed again as part of its first Check, with
+  the check's Checking… text and, when slow, its Stop button. Only a recipe
+  that gives another key (or one the saved answer does not match) leaves Check
+  disabled (`Outdated`); an error while computing it (a failed `compute_key`,
+  Python that does not load) is reported as for any check, the key stays
+  unverified and the next Check tries again. Before, any such error disabled
+  Check until reload. A saved practice problem in another mode than the
+  exercise's is outdated, as one whose givens changed. The reference says what
+  a browser-saved record can and cannot guarantee: practice is not scored, and
+  a key counts as computed only after its recipe gives it again.
+- In a question with several vectors or matrices, each field's accessible name
+  starts with the number of its answer: `Answer field 2, Component 1`, and
+  `Answer field 3` for a scalar field after them. Before, two vectors both had
+  `Component 1`. Both renderers give the same names.
+
+- CI tests against the commits CTM Assessment ships (H3): ctm-libs 3916076 and
+  ctm-checkers 8ece8a1 (the Release 1.0 review heads; ctm-libs was 365eadc) and
+  JSXGraph jsxgraph/jsxgraph-quarto 5cd0d1e (was the tag v1.1.0; the package
+  ships upstream's merge of the fork's fixes).
+
+- Every answer field has an accessible name, which screen readers announce:
+  the exercise's `field-labels`, else the localized component or cell (`Row 1,
+  column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the
+  inputs had none (CTM audit UX-1). The Lua and JS renderers name fields the
+  same way; dynamic matrix cells keep ctm-libs' names, now also in the first
+  (Lua) render, whose size controls are localized too.
+- A restored practice problem's computed key is computed again from its recipe
+  before the first check, and is labelled unverified until then. Before, an
+  edited saved key kept its computed label and was graded with (CTM audit
+  GR-4); now Check stays disabled, as for changed givens. Restoring still
+  needs neither AI nor Python. Enter in an answer field clicks Check, so a
+  restored problem's checks before grading also run for Enter.
 - Similar problems accept model output that means the same: a custom-checked
   field keeps its authored checker and variables when the model leaves out
   `checker` or writes `x` for `x, e`; an answer written as `y = x - 1` or
