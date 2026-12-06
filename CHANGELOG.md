@@ -17,9 +17,10 @@
   `Answer field 3` for a scalar field after them. Before, two vectors both had
   `Component 1`. Both renderers give the same names.
 
-- CI tests against the commits CTM Assessment ships (H3): ctm-libs 972cae3
-  (was 365eadc) and JSXGraph jsxgraph/jsxgraph-quarto 5cd0d1e (was the tag
-  v1.1.0; the package ships upstream's merge of the fork's fixes).
+- CI tests against the commits CTM Assessment ships (H3): ctm-libs e4bb707 and
+  ctm-checkers 8ece8a1 (the Release 1.0 review heads; ctm-libs was 365eadc) and
+  JSXGraph jsxgraph/jsxgraph-quarto 5cd0d1e (was the tag v1.1.0; the package
+  ships upstream's merge of the fork's fixes).
 
 - Every answer field has an accessible name, which screen readers announce:
   the exercise's `field-labels`, else the localized component or cell (`Row 1,
