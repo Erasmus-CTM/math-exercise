@@ -14,6 +14,7 @@ project:
     - vector-matrix-tests.qmd
     - dynamic-matrix-tests.qmd
     - graph-theory.qmd
+    - parsons-examples.qmd
     - examples.qmd
     - example.qmd
 
@@ -35,6 +36,8 @@ website:
         text: AI feedback
       - href: custom-assessment.qmd
         text: Open-ended assessment
+      - href: parsons-examples.qmd
+        text: Drag and drop
       - href: graphics-examples.qmd
         text: Graphical answers
       - href: vector-matrix-tests.qmd

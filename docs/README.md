@@ -5,5 +5,6 @@ Start with the [authoring guide](authoring.md) to adapt an activity to your teac
 - [Download and edit an example](example-source.md)
 - [Installation and setup](installation.md)
 - [Detailed options and functionality](reference.md)
+- [Drag-and-drop answers: ordering a proof, grouping, matching](parsons.md)
 
 [Back to the project](../README.md)

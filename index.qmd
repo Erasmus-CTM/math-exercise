@@ -75,4 +75,11 @@ directly in JSXGraph.
 Construct freely placed graphs and check trees, Euler circuits, planarity, and
 bipartiteness with NetworkX.
 :::
+
+::: {.g-col-12 .g-col-md-6}
+### [Drag and drop](parsons-examples.html)
+
+Put the steps of a proof in order, sort items into groups and match them in a
+table, with the keyboard or the mouse.
+:::
 :::

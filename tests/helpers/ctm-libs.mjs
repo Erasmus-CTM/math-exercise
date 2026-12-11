@@ -29,7 +29,9 @@ export const matrixInputSource = readFileSync(join(ctmLibs, "ui/ctm-matrix-input
 // Browser files of ctm-libs, each list in the order a page loads it.
 export const FEEDBACK = ['feedback/feedback-core.js', 'feedback/feedback-dom.js', 'feedback/ai-feedback.js'];
 export const RUNTIME = ['runtime/pyodide-runtime.js'];
-export const LOCALE = ['locales/ctm-locale.js', 'locales/common.js', 'locales/math-exercise.js'];
+export const LOCALE = ['locales/ctm-locale.js', 'locales/common.js', 'locales/math-exercise.js', 'locales/parsons.js'];
+// The shared drag-and-drop input: Sortable.js (vendored) and the widget.
+export const PARSONS = ['ui/vendor/sortable.min.js', 'ui/ctm-parsons-input.js'];
 
 export function sources(files) {
   return files.map(file => readFileSync(join(ctmLibs, file), 'utf8'));
