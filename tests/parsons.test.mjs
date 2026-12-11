@@ -241,3 +241,19 @@ test('the checker module grades the page request in native Python, strictly', ()
     assert.ok(run({ ...base, student }).refused !== undefined, 'refused: ' + student);
   }
 });
+
+test('a page whose ctm-libs has no widget keeps the list of steps and says so; the rest of the cell is set up', async () => {
+  const { page, cell } = pageWith();
+  delete page.window.ParsonsInput;
+  page.window.Sortable = undefined;
+  page.api.setupCell(cell);            // does not throw
+  assert.equal(cell.querySelectorAll('.ctm-parsons-item').length, 0);
+  assert.match(cell.querySelector('.math-parsons-missing').textContent, /drag-and-drop input could not load/);
+  assert.equal(cell.querySelector('.math-parsons-missing').getAttribute('role'), 'alert');
+  const py = nativeRuntime();
+  page.window.mainPyodide = py;
+  cell.querySelector('.math-check-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(py.requests.length, 0);
+  page.dom.window.close();
+});
