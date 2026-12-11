@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Drag-and-drop answers (ordering a proof, grouping, matching).** A fenced div `::: {.parsons #proof}` with a list of items
+  (`- key: text`) in an exercise cell, and `#| answer: [a, b, c]`, makes STACK's Parsons input: ctm-libs draws it with Sortable.js
+  (keyboard, touch and mouse; announcements for screen readers), ctm-checkers grades it in Python (no SymPy is loaded). Items that
+  are not in the answer are distractors; `c(...)`, `opt(...)`, `iff(...)`, `cases(...)`, `goal(...)`, `ind(...)` nest in the answer;
+  `depends:` takes the dependency chains of STACK's `proof_assessment_dag`; `columns="Even|Odd"` (grouping) and `rows` (matching)
+  with the answer as a mapping and `compare:`. `#| checker:` receives the input in `response["inputs"][name]` and the name
+  `parsons`; `#| tests:` writes answers in the same notation. See `docs/parsons.md`. Needs the commits of `.github/pins.json`.
+  `clone="true"` lets every item be used any number of times (the page sends the option to the checker, which then accepts repeated
+  keys in the learner's list and the model answer; the tests build the widget's state, with every key available); sizes are
+  held to the widget's own patterns at build time (`width="5foo"` stops the build, not the page); an exercise with `variables` or
+  a pool is refused only when its text has a parsons div, not when it merely mentions `.parsons`; the notice of a page whose
+  ctm-libs lacks the widget is in the page's language. The text a screen reader gets for an item (`data-text`) is stored before KaTeX typesets it, without the formula delimiters. A key used twice in an ordering answer is an error without `clone`, and the grading of an ordering that clones is bounded.
+
 - A restored practice key is computed again as part of its first Check, with
   the check's Checking… text and, when slow, its Stop button. Only a recipe
   that gives another key (or one the saved answer does not match) leaves Check

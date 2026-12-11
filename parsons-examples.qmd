@@ -1,0 +1,94 @@
+---
+title: "Drag-and-drop answers"
+lang: en
+format: html
+filters: [_filters/example-source.lua, math-exercise]
+---
+
+Drag the items, or use the keyboard: Tab to an item, Space or Enter to pick it up, the arrow keys to move it, Space or Enter
+to drop it, Escape to cancel, Delete to put it back. Choose **Check** to grade the answer. The source beneath each activity
+shows how it is written; `docs/parsons.md` describes the syntax.
+
+## Put the steps of a proof in order
+
+The item `x` is a distractor: it is not in the answer.
+
+```{math-exercise}
+#| label: parsons-odd-square
+#| partial-credit: true
+Prove that if $n$ is even then $n^2$ is even. Put the steps in order.
+
+::: {.parsons #proof}
+- a: Assume $n$ is even.
+- b: Then $n = 2k$ for some integer $k$.
+- c: So $n^2 = 2(2k^2)$ is even.
+- x: Then $n = 2k+1$.
+:::
+#| answer: [a, b, c]
+```
+
+## An "if and only if" proof
+
+The two directions may come in either order.
+
+```{math-exercise}
+#| label: parsons-iff
+Prove that $n$ is even if and only if $n^2$ is even.
+
+::: {.parsons #iff}
+- a: Suppose $n = 2k$.
+- b: Then $n^2 = 4k^2 = 2(2k^2)$, which is even.
+- c: Suppose $n^2$ is even.
+- d: If $n$ were odd, $n = 2k+1$, then $n^2 = 2(2k^2+2k)+1$ would be odd.
+- e: So $n$ is even.
+:::
+#| answer: iff([a, b], [c, d, e])
+```
+
+## Sort items into groups
+
+```{math-exercise}
+#| label: parsons-groups
+#| partial-credit: true
+Sort the numbers.
+
+::: {.parsons #sort columns="Even|Odd"}
+- a: $2$
+- b: $7$
+- c: $10$
+- d: $3$
+:::
+#| answer: {Even: [a, c], Odd: [b, d]}
+```
+
+## Match functions with their derivatives
+
+```{math-exercise}
+#| label: parsons-matching
+Match each function with its derivative.
+
+::: {.parsons #match columns="Function|Derivative" rows="2"}
+- f1: $x^2$
+- f2: $\sin x$
+- d1: $2x$
+- d2: $\cos x$
+:::
+#| answer: {Function: [f1, f2], Derivative: [d1, d2]}
+```
+
+## Use an item more than once
+
+With `clone`, every item stays available and can be used again; the answer may repeat a key.
+
+```{math-exercise}
+#| label: parsons-clone
+#| partial-credit: true
+Spell the word BANANA with the letters. A letter can be used as often as you like.
+
+::: {.parsons #word clone="true"}
+- b: B
+- a: A
+- n: N
+:::
+#| answer: [b, a, n, a, n, a]
+```

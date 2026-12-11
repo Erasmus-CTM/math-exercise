@@ -819,12 +819,12 @@ end
 ----
 -- Shared controls HTML (same for single and pool mode)
 ----
-local function controlsHtml()
+local function controlsHtml(noLegend)
   local withFeedback = feedbackForExercises
   return table.concat({
     '<div class="math-exercise-controls">',
     '  <button type="button" class="btn btn-primary math-check-btn">&#10003;&nbsp;' .. uiT("checkButton") .. '</button>',
-    '  <button type="button" class="btn btn-light math-legend-btn">&#9432;&nbsp;' .. uiT("legendButton") .. '</button>',
+    '  <button type="button" class="btn btn-light math-legend-btn"' .. (noLegend and ' hidden' or '') .. '>&#9432;&nbsp;' .. uiT("legendButton") .. '</button>',
     withFeedback and '  <div class="btn-group">' or '',
     withFeedback and ('    <button type="button" class="btn btn-light math-feedback-btn">&#128172;&nbsp;' .. uiT("feedbackButton") .. '</button>') or '',
     withFeedback and ('    <button type="button" class="btn btn-light math-reconfig-btn" title="' .. attrEsc(uiT("reconfigTitle")) .. '">&#9881;</button>') or '',
@@ -871,6 +871,41 @@ local function buildExercise(el, state)
   if opts['variables'] then opts, questionText = native.parseSource(el.text) end
   if opts['parameters'] then
     fail('math-exercise: legacy parameters syntax was removed; use variables and review the generated candidates.')
+  end
+
+  -- Drag-and-drop inputs (docs/parsons.md): fenced `.parsons` divs with a list of items. Their text is taken out of the
+  -- question here and put back as hosts for ctm-libs' widget after the markers are processed.
+  local parsons = dofile(quarto.utils.resolve_path('parsons.lua'))
+  local parsonsSpecs = {}
+  if parsons.present(questionText) then
+    -- Only a text that has a parsons div is refused with variables or a pool: one that merely mentions `.parsons` is an ordinary exercise.
+    local extracted, found = parsons.extract(questionText, {answer = opts['answer'], depends = opts['depends'], compare = opts['compare']})
+    if #found > 0 then
+      if opts['variables'] or opts['pool'] == 'true' then fail('math-exercise: a parsons input does not combine with variables or a pool') end
+      questionText, parsonsSpecs = extracted, found
+    end
+    if #parsonsSpecs > 0 then
+      local mode = opts['mode'] or 'parsons'
+      if mode ~= 'parsons' and mode ~= 'custom' then fail('math-exercise: an exercise with a parsons input has mode parsons or custom, not ' .. mode) end
+      opts['mode'] = mode
+      for _, spec in ipairs(parsonsSpecs) do
+        if mode == 'parsons' and (not spec.answer or not spec.answer:match('%S')) and not spec.depends:match('%S') then
+          fail('math-exercise: the parsons input ' .. spec.name .. ' needs an answer: (#| answer: [a, b, c], or answer="..." on the div) or depends:')
+        end
+      end
+      local forPython = {}
+      for _, spec in ipairs(parsonsSpecs) do
+        local keys = {}
+        for _, item in ipairs(spec.items) do keys[#keys + 1] = item.key end
+        forPython[#forPython + 1] = {name = spec.name, keys = keys, columns = spec.columns, rows = spec.rows, headers = spec.headers, clone = spec.clone,
+          answer = spec.answer or '', depends = spec.depends, compare = spec.compare, partial = opts['partial-credit'] == 'true'}
+      end
+      opts['parsons'] = quarto.json.encode(forPython)
+      if not ctm.parsons or type(ctm.parsons.use) ~= "function" then
+        ctm.fail("math-exercise needs the shared drag-and-drop input. Update CTM Assessment: " .. INSTALL)
+      end
+      ctm.parsons.use()
+    end
   end
 
   -- Tests opt into native build-time checking. They are never sent to the
@@ -1127,6 +1162,23 @@ local function buildExercise(el, state)
   else
     local body, fieldIds, structuralLabels = processMarkers(questionText, eid, vars, vecdir, mode, false, false, fieldLabels)
     body         = body:gsub("\n", "<br>\n"):gsub("{{<", "{&#123;<")   -- not a shortcode
+    if #parsonsSpecs > 0 then
+      if #fieldIds > 0 then fail('math-exercise: a parsons input does not combine with answer fields (_[ ], vec[ ], mat[ ]) in one exercise') end
+      for index, spec in ipairs(parsonsSpecs) do
+        local mark = parsons.MARK_OPEN .. index .. parsons.MARK_CLOSE
+        -- The items as a list, as the page shows them until the input is mounted (and where scripts are off).
+        local entries = {}
+        for _, item in ipairs(spec.items) do
+          entries[#entries + 1] = '<li>' .. (proseHtml(normalizeTaskMathDelimiters(item.text)):gsub(LITERAL_DOLLAR, LITERAL_DOLLAR_HTML)) .. '</li>'
+        end
+        local host = '<div class="math-parsons" id="' .. eid .. '-parsons-' .. attrEsc(spec.name) .. '" data-parsons-name="' .. attrEsc(spec.name)
+          .. '"><ul class="math-parsons-static">' .. table.concat(entries) .. '</ul></div>'
+        local from, to = body:find(mark, 1, true)
+        if not from then fail('math-exercise: the parsons input ' .. spec.name .. ' was lost in the text') end
+        body = body:sub(1, from - 1) .. host .. body:sub(to + 1)
+      end
+      attrs = attrs .. ' data-parsons="' .. attrEsc(quarto.json.encode(parsonsSpecs)) .. '"'
+    end
     attrs        = attrs .. ' data-fields="' .. jsonArrAttr(fieldIds) .. '"'
                          .. ' data-structural-field-labels="' .. jsonArrAttr(structuralLabels) .. '"'
     -- Retain the pre-typesetting HTML, but never copy answer keys into the
@@ -1139,7 +1191,7 @@ local function buildExercise(el, state)
   local bodyHtml = table.concat({
     questionHtml,
     embedResponse and '<div class="math-exercise-response-slot"></div>' or '',
-    controlsHtml(),
+    controlsHtml(#parsonsSpecs > 0),
     '<div class="math-legend-panel" style="display:none;"></div>',
     '<div class="math-feedback-area"></div>',
   }, "\n")

@@ -312,3 +312,10 @@
  .math-generated-more { flex-basis: auto; }
  .math-has-similar > .math-exercise-controls { gap: .35rem; }
 }
+
+/* ---- Drag-and-drop inputs (ctm-libs' ctm-parsons-input) ---- */
+.math-parsons { margin: .75em 0; border-radius: .4em; }
+.math-parsons .math-parsons-static { margin: 0; padding-left: 1.4em; }
+.math-parsons.math-input-ok { outline: 2px solid #198754; outline-offset: 3px; }
+.math-parsons.math-input-partial { outline: 2px solid #b58105; outline-offset: 3px; }
+.math-parsons.math-input-wrong, .math-parsons.math-input-err { outline: 2px solid #dc3545; outline-offset: 3px; }

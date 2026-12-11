@@ -948,11 +948,12 @@
   // any retry reloads (its Python calls wait behind that reload).
   var reloadHooks = new Set(), activeReloads = 0;
   function stoppedSince(epoch) { return epoch !== globalThis.MathExerciseRuntime.stopCount(); }
-  async function runOnCurrentRuntime(run, packages) {
+  async function runOnCurrentRuntime(run, packages, prepare) {
     var epoch = globalThis.MathExerciseRuntime.stopCount();
     var attempted = await ensurePyodide(), ready = null;
+    prepare = prepare || ensureSympy;
     try {
-      ready = await ensureSympy();
+      ready = await prepare();
       return await run(ready);
     } catch (error) {
       if (stoppedSince(epoch)) throw new Error('math-exercise: stopped by the learner');
@@ -962,13 +963,13 @@
       var missing = /No module named '(_ctm_|ctm_checkers)|has no attribute 'call'/.test(String(error));
       if (missing) {
         globalThis.MathExerciseRuntime.forgetModules(ready || attempted);
-        sympyRuntime = null; sympyLoading = null;
+        sympyRuntime = null; sympyLoading = null; lightRuntime = null; lightLoading = null;
       }
       var current;
       activeReloads++;
       try {
         reloadHooks.forEach(function (hook) { hook(); });
-        current = await ensureSympy();
+        current = await prepare();
         // The exercise's packages reload within the same loading window.
         if (packages) await ensurePackages(packages);
       } catch (reloadError) {
@@ -987,6 +988,92 @@
   // Prepares SymPy and the exercise's packages, with the same retry.
   function prepareRuntime(packages) {
     return runOnCurrentRuntime(function () { return ensurePackages(packages); }, packages);
+  }
+
+  // The drag-and-drop input is graded by ctm-checkers' pure-Python checker (parsons.check): no SymPy is loaded for it.
+  var lightRuntime = null, lightLoading = null;
+  async function ensureLight() {
+    var py = await ensurePyodide();
+    if (lightRuntime === py) return py;
+    if (!lightLoading || lightLoading.runtime !== py) {
+      var loading = globalThis.MathExerciseRuntime.transaction(py, function () { return globalThis.MathExerciseRuntime.ensureGuard(py); })
+        .then(function () { return globalThis.MathExerciseRuntime.ensureCheckers(py); })
+        .then(function () { lightRuntime = py; return py; },
+          function (error) { if (lightLoading === loading) lightLoading = null; throw error; });
+      loading.runtime = py;
+      lightLoading = loading;
+    }
+    return lightLoading;
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('qpyodide-runtime-restart', function () { lightRuntime = null; lightLoading = null; });
+  }
+  function runOnLightRuntime(run) {
+    return runOnCurrentRuntime(run, undefined, ensureLight);
+  }
+  function parsonsRequest(spec, read, opts) {
+    return {
+      mode: 'parsons', student: read.json,
+      parsons: {keys: spec.items.map(function (item) { return item.key; }), columns: spec.columns || null, rows: spec.rows || null, headers: spec.headers || null, clone: !!spec.clone},
+      answer: spec.answer || '', depends: spec.depends || '', partial: !!opts.partialCredit, compare: spec.compare || ''
+    };
+  }
+  function parsonsIsEmpty(read) {
+    return !read.used.some(function (column) { return column.some(function (cell) { return cell.length > 0; }); });
+  }
+  // One input of the question against its model answer; an error of the checker is a result, as for the other inputs.
+  async function checkParsons(spec, read, opts, onStart) {
+    if (parsonsIsEmpty(read)) return {status: 'empty', score: 0};
+    var request = JSON.parse(JSON.stringify(parsonsRequest(spec, read, opts)));
+    try {
+      return await runOnLightRuntime(async function (py) {
+        return JSON.parse(await globalThis.MathExerciseRuntime.callCheckers(py, 'parsons.check', request, undefined, {onStart: onStart}));
+      });
+    } catch (error) {
+      if (error && (error.cancelled || error.restarted)) throw error;
+      return {status: 'error', score: 0, message: String(error && error.message || error)};
+    }
+  }
+  // The text of the checker's assessment in the page's language.
+  function parsonsFeedback(result) {
+    var T = parsonsLabels(), a = result.assessment || {}, out = [];
+    function say(key, values, fallback) {
+      var value = T && T[key];
+      return typeof value === 'function' ? value.apply(null, values) : fallback;
+    }
+    if (a.kind === 'order' && a.distance > 0) out.push(say('feedbackChanges', [a.distance], 'Steps to change: ' + a.distance + '.'));
+    if (a.kind === 'dependencies') (a.problems || []).forEach(function (problem) {
+      if (problem.problem === 'missing') out.push(say('feedbackMissing', [problem.keys.join(', ')], 'Missing steps: ' + problem.keys.join(', ') + '.'));
+      else if (problem.problem === 'extra') out.push(say('feedbackExtra', [problem.keys.join(', ')], 'Steps that do not belong: ' + problem.keys.join(', ') + '.'));
+      else out.push(say('feedbackMust', [problem.before, problem.after], problem.before + ' must come before ' + problem.after + '.'));
+    });
+    if (a.total && a.kind !== 'order' && a.kind !== 'dependencies' && result.status !== 'correct') {
+      out.push(say('feedbackPlaced', [a.right, a.total], 'Placed correctly: ' + a.right + ' of ' + a.total + '.'));
+    }
+    return out.join(' ');
+  }
+  var parsonsTable = null;
+  function parsonsLabels() {
+    if (!parsonsTable) { try { parsonsTable = CTMLocales.table('parsons', ME_CFG.lang); } catch (error) { parsonsTable = {}; } }
+    return parsonsTable;
+  }
+  // The item text of the input: the page's escaping and inline Markdown (proseHtml), math as in the question.
+  function renderParsonsItem(el, text) {
+    el.innerHTML = proseHtml(normalizeTaskMathDelimiters(text)).split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML);
+    // What a screen reader is told of the item is its text before the typesetting (the glyphs of the typeset formula make poor words), without
+    // the delimiters of the formulas. The widget reads it from data-text.
+    el.setAttribute('data-text', (el.textContent || '').replace(/\\[()[\]]|\$/g, '').replace(/\s+/g, ' ').trim());
+    renderMathInQuestion(el);
+  }
+  function parsonsWidgetSpec(spec, label) {
+    return {
+      name: spec.name, label: label, items: spec.items.map(function (item) { return {key: item.key, text: item.text}; }),
+      columns: spec.columns || undefined, rows: spec.rows || undefined, headers: spec.headers || undefined,
+      availableHeader: spec['available-header'] || undefined, index: spec.index || undefined,
+      transpose: !!spec.transpose, clone: !!spec.clone,
+      itemHeight: spec['item-height'] || undefined, itemWidth: spec['item-width'] || undefined,
+      width: spec.width || undefined, height: spec.height || undefined, aspectRatio: spec['aspect-ratio'] || undefined
+    };
   }
 
   async function checkCustomNow(response, opts, onStart) {
@@ -1300,7 +1387,8 @@
       return JSON.stringify({ task: questionText(cell, fieldIds, fieldLabel),
         variant: poolTasks ? idx : null,
         fields: fieldIds.map(function (id, i) { return [id, fieldLabel(i), document.getElementById(id).value.trim()]; }),
-        matrices: collectDynamicMatrixInputs(questionDiv), options: identityOptions, revision: revision });
+        matrices: collectDynamicMatrixInputs(questionDiv), parsons: parsonsSpecs.map(function (spec) { return [spec.name, parsonsEditors[spec.name] ? parsonsEditors[spec.name].read().json : '']; }),
+        options: identityOptions, revision: revision });
     }
     function safeResult(result) {
       var status = normalizedAssessmentStatus(result.status);
@@ -1341,6 +1429,9 @@
       questionDiv.querySelectorAll('.math-input').forEach(function (input) {
         input.classList.remove('math-input-ok', 'math-input-dependent', 'math-input-partial', 'math-input-wrong', 'math-input-err');
       });
+      questionDiv.querySelectorAll('.math-parsons').forEach(function (host) {
+        host.classList.remove('math-input-ok', 'math-input-partial', 'math-input-wrong', 'math-input-err');
+      });
       fbDiv.innerHTML = '';
       if (storedAnswers) storedAnswers.changed();
     }
@@ -1356,6 +1447,48 @@
 
     rememberCurrentLabels();
     setupDynamicMatrices();
+
+    // Drag-and-drop inputs (docs/parsons.md): ctm-libs' widget in each host the Lua filter left in the question.
+    var parsonsSpecs = [], parsonsEditors = {}, parsonsMissing = false;
+    try { parsonsSpecs = JSON.parse(cell.dataset.parsons || '[]'); } catch (e) {}
+    function setupParsons() {
+      if (!parsonsSpecs.length) return;
+      if (!window.ParsonsInput || !window.Sortable) {
+        // A page whose ctm-libs does not have the shared widget (an older CTM Assessment): the list of the steps stays as the no-script fallback and
+        // the cell says why it cannot be answered; nothing else of the cell is affected.
+        console.warn('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
+        parsonsMissing = true;
+        questionDiv.querySelectorAll('.math-parsons').forEach(function (node) {
+          var note = document.createElement('p');
+          note.className = 'math-parsons-missing'; note.setAttribute('role', 'alert');
+          note.textContent = L.parsonsMissing || 'The drag-and-drop input could not load. Update CTM Assessment.';
+          node.appendChild(note);
+        });
+        return;
+      }
+      var factory = window.ParsonsInput.create({labels: parsonsLabels(), idPrefix: cell.id + '-parsons', renderContent: renderParsonsItem,
+        onChange: function () { clearAssessmentAfterResize(); }});
+      parsonsSpecs.forEach(function (spec) {
+        var host = null;
+        questionDiv.querySelectorAll('.math-parsons').forEach(function (node) { if (node.dataset.parsonsName === spec.name) host = node; });
+        if (!host) throw new Error('math-exercise: the drag-and-drop input ' + spec.name + ' has no place in the question');
+        var editor = factory.mount(host, parsonsWidgetSpec(spec, spec.name));
+        parsonsEditors[spec.name] = editor;
+      });
+    }
+    setupParsons();
+    function parsonsReads() {
+      if (parsonsMissing) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
+      return parsonsSpecs.map(function (spec) { return {spec: spec, read: parsonsEditors[spec.name].read()}; });
+    }
+    // What a custom checker receives for each input: the editor's reading and the input's keys (checked again in Python).
+    function collectInputs() {
+      var inputs = collectDynamicMatrixInputs(questionDiv);
+      parsonsReads().forEach(function (entry) {
+        inputs[entry.spec.name] = Object.assign({}, entry.read, {type: 'parsons', keys: entry.spec.items.map(function (item) { return item.key; })});
+      });
+      return inputs;
+    }
 
     function fillInitialValues() {
       var values = JSON.parse(cell.dataset.initialValues || '[]');
@@ -1451,7 +1584,8 @@
       reloadHooks.add(onReload);
       try {
         timePhase(true);
-        await prepareRuntime(checkOpts.packages);
+        if (mode === 'parsons') await runOnLightRuntime(function () { return Promise.resolve(); });
+        else await prepareRuntime(checkOpts.packages);
         stillLoading = false;
         waitingForPython();
         // A restored practice problem computes its saved keys again first
@@ -1466,8 +1600,38 @@
         }
         var parts = [];
         var fieldElements = fieldIds.map(function (id) { return document.getElementById(id); });
+        if (mode === 'parsons') {
+          if (parsonsMissing) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
+          var parsonsResults = [], parsonsTotal = 0, parsonsScored = 0;
+          for (var pi = 0; pi < parsonsSpecs.length; pi++) {
+            var spec = parsonsSpecs[pi], host = parsonsEditors[spec.name].element.parentNode || parsonsEditors[spec.name].element;
+            var prefix = parsonsSpecs.length > 1 ? escHtml(spec.name) + ': ' : '';
+            waitingForPython();
+            var pres = await checkParsons(spec, parsonsEditors[spec.name].read(), checkOpts, onRunning);
+            cancelSlow();
+            if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
+            parsonsResults.push({label: spec.name, result: safeResult(pres)});
+            host.classList.remove('math-input-ok', 'math-input-partial', 'math-input-wrong', 'math-input-err');
+            if (typeof pres.score === 'number') { parsonsTotal += pres.score; parsonsScored++; }
+            var note = pres.status === 'correct' || pres.status === 'empty' || pres.status === 'error' ? '' : escHtml(parsonsFeedback(pres));
+            note = note ? ' ' + note : '';
+            if (pres.status === 'empty') parts.push('<div class="math-fb-empty">' + prefix + L.resEmpty + '</div>');
+            else if (pres.status === 'correct') { host.classList.add('math-input-ok'); parts.push('<div class="math-fb-ok">&#10003;&nbsp;' + prefix + L.resCorrect + '</div>'); }
+            else if (pres.status === 'partial') { host.classList.add('math-input-partial'); parts.push('<div class="math-fb-partial">' + prefix + L.resPartial(Math.round(pres.score * 100)) + note + '</div>'); }
+            else if (pres.status === 'wrong') { host.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + L.resWrong + note + '</div>'); }
+            else { host.classList.add('math-input-err'); parts.push('<div class="math-fb-err">&#9888;&nbsp;' + prefix + friendlyError(pres.message) + '</div>'); }
+          }
+          if (checkOpts.partialCredit && parsonsSpecs.length > 1 && parsonsScored === parsonsSpecs.length) {
+            parts.push('<div class="math-fb-score">' + L.resScore(Math.round(100 * parsonsTotal / parsonsScored)) + '</div>');
+          }
+          checkedEvidence = {snapshot: checkSnapshot, results: parsonsResults};
+          fbDiv.innerHTML = parts.join('');
+          publishStoredResult(parsonsResults.map(function (item) { return item.result; }));
+          return;
+        }
         if (mode === 'custom') {
-          var transport = await collectCustomResponse(fieldIds, checkOpts, false, collectDynamicMatrixInputs(questionDiv));
+          var transport = await collectCustomResponse(fieldIds, checkOpts, false, collectInputs());
+          if (parsonsSpecs.length && parsonsReads().some(function (entry) { return parsonsIsEmpty(entry.read); })) transport.empty = true;
           if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
           var custom = transport.empty ? { status: 'empty', score: 0 } : await checkCustom(transport.response, checkOpts, onRunning);
           if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
@@ -1786,6 +1950,7 @@
       applyCustomAssessment: applyCustomAssessment,
       resizedDynamicMatrixShape: resizedDynamicMatrixShape,
       renderTaskText: renderTaskText,
+      useMathRenderer: function (fn) { renderMathInElementFn = fn; },
       setQuestionContent: setQuestionContent,
       contextText: contextText,
       questionText: questionText,

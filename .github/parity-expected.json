@@ -1,0 +1,14 @@
+{
+  "differences": [
+    {
+      "path": "math-exercise/parsons-examples.html",
+      "reason": "The drag-and-drop input is new in this pull request: the page exists only in the head build. The harness loads the pinned umbrella's list of page scripts, which does not hold the shared widget (ctm-libs ui/ctm-parsons-input.js), so its cells keep the list of steps and have nothing to grade there; the input is graded by tests/parsons.test.mjs and tests/browser/parsons.spec.mjs.",
+      "required": false
+    },
+    {
+      "path": "math-exercise/parsons-examples.qmd",
+      "reason": "The source of the new example page exists only in the head build.",
+      "required": false
+    }
+  ]
+}
