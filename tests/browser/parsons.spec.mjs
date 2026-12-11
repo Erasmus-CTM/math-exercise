@@ -79,3 +79,23 @@ test('grouping and matching are graded from the mapping of the answer', async ({
   const match = await open(page, 'parsons-matching');
   await expect(match.locator('.ctm-parsons-head', {hasText: 'Derivative'})).toBeVisible();
 });
+
+test('an input that clones keeps every item and is graded with repeated letters', async ({page}) => {
+  const cell = await open(page, 'parsons-clone');
+  // Space on an available item adds a copy to the answer, Space again drops it.
+  for (const key of ['b', 'a', 'n', 'a', 'n', 'a']) {
+    await cell.locator(`.ctm-parsons-available .ctm-parsons-item[data-key="${key}"]`).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Space');
+  }
+  await expect(used(cell)).toHaveCount(6);
+  await expect(cell.locator('.ctm-parsons-available .ctm-parsons-item')).toHaveCount(3);
+  await grade(cell);
+  await expect(cell.locator('.math-feedback-area .math-fb-ok')).toBeVisible();
+  // one letter too many is graded as partly right, not as an error
+  await cell.locator('.ctm-parsons-available .ctm-parsons-item[data-key="a"]').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Space');
+  await grade(cell);
+  await expect(cell.locator('.math-feedback-area .math-fb-partial')).toBeVisible();
+});

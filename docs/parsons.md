@@ -96,16 +96,48 @@ a matching: each cell holds the model's key), `column-sets` (the default of a gr
 matter). Partial credit (`partial-credit: true`) is the keys in the right place less those in a wrong place, over the keys of the
 model.
 
+## Using an item more than once (`clone`)
+
+With `clone="true"` every item can be used any number of times: dragging an item from the list takes a copy, the list keeps
+every item, and a bin (or Delete) removes a copy. The answer may then repeat a key, and the learner's list is graded against it as
+usual (a copy too many or too few is a change). Repeated keys are accepted only with `clone`; without it a key used twice is an
+error, in the answer and in the `#| tests:`.
+
+````markdown
+```{math-exercise}
+#| label: banana
+#| partial-credit: true
+Spell the word with the letters; a letter can be used again.
+
+::: {.parsons #word clone="true"}
+- b: B
+- a: A
+- n: N
+:::
+#| answer: [b, a, n, a, n, a]
+#| tests: |
+#|   - name: banana
+#|     answers: {word: [b, a, n, a, n, a]}
+#|     expect: correct
+#|   - name: one letter missing
+#|     answers: {word: [b, a, n, a, n]}
+#|     expect: partial
+```
+````
+
+The tests build the learner's JSON as the widget writes it: with `clone` the `available` list holds every key.
+
 ## Attributes of the div
 
 `columns`, `rows`, `transpose` (lists side by side or one under the other), `clone` (every item can be used any number of times;
 a bin removes them), `header` (the heading of an ordering), `available-header`, `index` (a corner and one text per row, `|`
-separated), `item-height` and `item-width` (pixels), `width`, `height` (a number and a CSS unit), `aspect-ratio` (`4/3`; with
-`width` or `height`, not both). `answer`, `depends` and `compare` can also be written on the div, which several inputs in one
+separated), `item-height` and `item-width` (pixels), `width`, `height` (a number and a CSS unit: `px`, `em`, `rem`, `%`, `vw`, ...; `500px`, `12.5em`), `aspect-ratio` (`4/3` or `1.5`, at
+most four digits each; with `width` or `height`, not both). A size that the widget would refuse is refused at build time. `answer`, `depends` and `compare` can also be written on the div, which several inputs in one
 exercise need. Anything else, or a malformed attribute, stops the render with a message.
 
 A cell holds either drag-and-drop inputs or answer fields (`_[ ]`, `vec[ ]`, `mat[ ]`), not both; several inputs in one cell are
-graded one by one and the score is their mean. They are not offered with `variables` or a pool. The learner's placement is not
+graded one by one and the score is their mean. They are not offered with `variables` or a pool (an exercise with `variables` that only mentions `.parsons` in its text is not
+affected). The learner's placement is not
 kept in the browser's saved answers.
 
 ## A custom checker

@@ -878,8 +878,12 @@ local function buildExercise(el, state)
   local parsons = dofile(quarto.utils.resolve_path('parsons.lua'))
   local parsonsSpecs = {}
   if parsons.present(questionText) then
-    if opts['variables'] or opts['pool'] == 'true' then fail('math-exercise: a parsons input does not combine with variables or a pool') end
-    questionText, parsonsSpecs = parsons.extract(questionText, {answer = opts['answer'], depends = opts['depends'], compare = opts['compare']})
+    -- Only a text that has a parsons div is refused with variables or a pool: one that merely mentions `.parsons` is an ordinary exercise.
+    local extracted, found = parsons.extract(questionText, {answer = opts['answer'], depends = opts['depends'], compare = opts['compare']})
+    if #found > 0 then
+      if opts['variables'] or opts['pool'] == 'true' then fail('math-exercise: a parsons input does not combine with variables or a pool') end
+      questionText, parsonsSpecs = extracted, found
+    end
     if #parsonsSpecs > 0 then
       local mode = opts['mode'] or 'parsons'
       if mode ~= 'parsons' and mode ~= 'custom' then fail('math-exercise: an exercise with a parsons input has mode parsons or custom, not ' .. mode) end
@@ -893,7 +897,7 @@ local function buildExercise(el, state)
       for _, spec in ipairs(parsonsSpecs) do
         local keys = {}
         for _, item in ipairs(spec.items) do keys[#keys + 1] = item.key end
-        forPython[#forPython + 1] = {name = spec.name, keys = keys, columns = spec.columns, rows = spec.rows, headers = spec.headers,
+        forPython[#forPython + 1] = {name = spec.name, keys = keys, columns = spec.columns, rows = spec.rows, headers = spec.headers, clone = spec.clone,
           answer = spec.answer or '', depends = spec.depends, compare = spec.compare, partial = opts['partial-credit'] == 'true'}
       end
       opts['parsons'] = quarto.json.encode(forPython)

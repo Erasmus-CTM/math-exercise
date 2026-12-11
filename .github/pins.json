@@ -2,11 +2,11 @@
   "comment": "Exact P13 dependencies; AC merges with merge commits.",
   "ctm-libs": {
     "repository": "Erasmus-CTM/ctm-libs",
-    "commit": "ce23276bea0c63484e88b824f7cdf06604b26c7c"
+    "commit": "308f2313b69c599cee3fad73996b1770c8f259e1"
   },
   "ctm-checkers": {
     "repository": "Erasmus-CTM/ctm-checkers",
-    "commit": "115a71a0d57ef2824ce93910f500c7419bad9492"
+    "commit": "aed9d7be6ee015efe265a519f096673eedb300ff"
   },
   "ctm-assessment": {
     "repository": "Erasmus-CTM/ctm-assessment",

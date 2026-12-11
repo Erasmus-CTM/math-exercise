@@ -20,6 +20,30 @@ local LIMIT_CHARS = 200000
 
 local function fail(message) assert(false, "math-exercise: " .. message) end
 
+-- The sizes are held to what the widget accepts (LENGTH and RATIO of ctm-libs' ui/ctm-parsons-input.js), so that a size the widget would
+-- refuse at mount stops the build and does not take the whole cell down in the page.
+local UNITS = {vmin = true, vmax = true, rem = true, em = true, ex = true, px = true, cm = true, mm = true, ["in"] = true, pt = true,
+  pc = true, ch = true, vh = true, vw = true, ["%"] = true}
+-- /^(?:[0-9]+|[0-9]*\.[0-9]+)(?:vmin|vmax|rem|em|ex|px|cm|mm|in|pt|pc|ch|vh|vw|%)$/
+local function validLength(value)
+  local number, unit = value:match("^([%d%.]+)(.*)$")
+  if not number or not UNITS[unit] then return false end
+  return number:match("^%d+$") ~= nil or number:match("^%d*%.%d+$") ~= nil
+end
+-- one number of a ratio: [0-9]{1,4}(\.[0-9]{1,4})?
+local function ratioNumber(text)
+  local whole, fraction = text:match("^(%d+)%.(%d+)$")
+  if not whole then whole = text:match("^(%d+)$") end
+  return whole ~= nil and #whole <= 4 and (fraction == nil or #fraction <= 4)
+end
+-- /^NUMBER(?:\s*\/\s*NUMBER)?$/
+local function validRatio(value)
+  local left, right = value:match("^([^/]*)/([^/]*)$")
+  if not left then return ratioNumber(value) end
+  return ratioNumber(left:match("^(%S*)%s*$") or "?") and ratioNumber(right:match("^%s*(%S*)$") or "?")
+end
+M.validLength, M.validRatio = validLength, validRatio
+
 local function trim(value) return (value:match("^%s*(.-)%s*$")) end
 
 -- The attributes of `{.parsons #id key="value" key=value}` (the text between the braces).
@@ -168,12 +192,12 @@ local function specOf(attrs, items, cell)
   for _, key in ipairs({"width", "height"}) do
     local value = attrs[key]
     if value ~= nil then
-      if not (value:match("^%d*%.?%d+[%a%%]+$") ) then fail("parsons " .. name .. ": " .. key .. " needs a number and a unit, such as 500px") end
+      if not validLength(value) then fail("parsons " .. name .. ": " .. key .. " needs a number and a CSS unit (px, em, rem, %, vw, ...), such as 500px, not " .. value) end
       spec[key] = value
     end
   end
   if attrs["aspect-ratio"] then
-    if not attrs["aspect-ratio"]:match("^%d+%.?%d*%s*/?%s*%d*%.?%d*$") then fail("parsons " .. name .. ": aspect-ratio is a number or a fraction such as 4/3") end
+    if not validRatio(attrs["aspect-ratio"]) then fail("parsons " .. name .. ": aspect-ratio is a number or a fraction such as 4/3 (at most four digits each), not " .. attrs["aspect-ratio"]) end
     if spec.width and spec.height then fail("parsons " .. name .. ": width, height and aspect-ratio together over-define the size") end
     if not spec.width and not spec.height then fail("parsons " .. name .. ": aspect-ratio needs a width or a height") end
     spec["aspect-ratio"] = attrs["aspect-ratio"]

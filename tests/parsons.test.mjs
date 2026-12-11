@@ -103,11 +103,11 @@ const SPECS = [{ name: 'proof', answer: '[a, b, c]', compare: '', depends: '', c
   { key: 'a', text: 'Assume $n$ is even.' }, { key: 'b', text: 'Then $b$' }, { key: 'c', text: 'So **c**' },
   { key: 'x', text: '<img src=x onerror="window.pwned=1"> x' }] }];
 
-function pageWith(specs = SPECS, mode = 'parsons', extra = '') {
+function pageWith(specs = SPECS, mode = 'parsons', extra = '', lang = 'en') {
   const html = `<div id="cell" class="math-exercise-cell" data-label="cell" data-context-mode="none" data-mode="${mode}" data-partial-credit="true"
     data-parsons='${JSON.stringify(specs)}' ${extra}><div class="math-exercise-question">${specs.map(s => `<div class="math-parsons" id="cell-parsons-${s.name}" data-parsons-name="${s.name}"></div>`).join('')}</div>
     <button class="math-check-btn">Check</button><button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>`;
-  const page = loadPage(html, { lang: 'en' });
+  const page = loadPage(html, { lang });
   const cell = page.document.querySelector('#cell');
   cell.dataset.fields = '[]';
   return { page, cell };
@@ -255,5 +255,119 @@ test('a page whose ctm-libs has no widget keeps the list of steps and says so; t
   cell.querySelector('.math-check-btn').click();
   await new Promise(resolve => setTimeout(resolve, 300));
   assert.equal(py.requests.length, 0);
+  page.dom.window.close();
+});
+
+// --- clone: every item may be used any number of times
+
+test('an input that clones: the page sends the option, and the checker accepts the copies', async () => {
+  const specs = SPECS.map(s => ({ ...s, answer: '[a, b, a]', clone: true }));
+  const { page, cell } = pageWith(specs);
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  // In clone mode Space on an available item adds a copy to the answer; Space again drops it.
+  for (const key of ['a', 'b', 'a']) {
+    const source = cell.querySelector('.ctm-parsons-available .ctm-parsons-item[data-key="' + key + '"]');
+    source.focus(); kb.press(source, ' '); kb.press(source, ' ');
+  }
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(kb.used(), ['a', 'b', 'a']);
+  assert.equal(cell.querySelectorAll('.ctm-parsons-available .ctm-parsons-item').length, 4, 'every item stays available');
+  const py = nativeRuntime();
+  await check(page, cell, py);
+  assert.equal(py.requests.length, 1);
+  const request = plain(py.requests[0]);
+  assert.equal(request.parsons.clone, true);
+  assert.deepEqual(JSON.parse(request.student)[0][0].available, ['a', 'b', 'c', 'x'], 'the widget keeps every key available');
+  assert.ok(cell.querySelector('.math-feedback-area .math-fb-ok'), cell.querySelector('.math-feedback-area').innerHTML);
+  assert.ok(cell.querySelector('.math-parsons').classList.contains('math-input-ok'));
+  // an answer with one copy too many is graded, not an error
+  const extra = cell.querySelector('.ctm-parsons-available .ctm-parsons-item[data-key="a"]');
+  extra.focus(); kb.press(extra, ' '); kb.press(extra, ' ');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  await check(page, cell, py);
+  assert.equal(py.requests.length, 2);
+  assert.ok(cell.querySelector('.math-feedback-area .math-fb-partial'), cell.querySelector('.math-feedback-area').innerHTML);
+  page.dom.window.close();
+});
+
+test('an input without clone sends clone false', async () => {
+  const { page, cell } = pageWith();
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  await kb.place(['a']);
+  const py = nativeRuntime();
+  await check(page, cell, py);
+  assert.equal(plain(py.requests[0]).parsons.clone, false);
+  page.dom.window.close();
+});
+
+test('the build runs the #| tests: of an input that clones with the widget\'s own state', () => {
+  const clone = [
+    'Build the word.', '', '::: {.parsons #word clone="true"}', '- b: B', '- a: A', '- n: N', ':::',
+    '#| answer: [b, a, n, a, n, a]', '#| partial-credit: true', '#| tests: |',
+    '#|   - name: banana', '#|     answers: {word: [b, a, n, a, n, a]}', '#|     expect: correct',
+    '#|   - name: one letter missing', '#|     answers: {word: [b, a, n, a, n]}', '#|     expect: partial',
+    '#|   - name: nothing', '#|     answers: {word: []}', '#|     expect: wrong'].join('\n');
+  const wrongClaim = clone.replace('expect: correct', 'expect: wrong');
+  const [ok, bad] = render({ clone: cellSource(clone, ['#| label: clone']), claim: cellSource(wrongClaim, ['#| label: clone']) });
+  assert.equal(ok.status, 0, ok.output);
+  assert.equal(specsOf(ok.html)[0][0].clone, true);
+  assert.notEqual(bad.status, 0, 'the wrong claim must fail the build');
+  assert.match(bad.output, /banana/);
+});
+
+// --- the sizes are held to the widget's own patterns
+
+test('sizes the widget would refuse stop the build; the ones it takes pass', () => {
+  const proof = (attributes, body = '#| answer: [a, b, c]') => cellSource(PROOF.replace('{.parsons #proof}', '{.parsons #proof ' + attributes + '}') + '\n' + body);
+  const refused = {
+    unit: proof('width="5foo"'), unitless: proof('width="500"'), dots: proof('height="5.5.5px"'), ratioDigits: proof('width="400px" aspect-ratio="12345/2"'),
+    ratioText: proof('width="400px" aspect-ratio="4:3"'), ratioSecond: proof('width="400px" aspect-ratio="4/3/2"'), ratioFraction: proof('width="400px" aspect-ratio="1.23456"'),
+  };
+  const accepted = {
+    percent: proof('width="50%"'), em: proof('width="12.5em"'), leadingDot: proof('height=".5rem" width="30vw"'), ratio: proof('width="400px" aspect-ratio="4/3"'),
+    ratioSpaces: proof("width='400px' aspect-ratio='16 / 9'"), ratioDecimal: proof('height="300px" aspect-ratio="1.5"'),
+  };
+  const results = render({ ...refused, ...accepted });
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  for (const name of Object.keys(refused)) assert.notEqual(by[name].status, 0, name + ' must be refused at build time');
+  for (const name of Object.keys(accepted)) assert.equal(by[name].status, 0, name + ' must build:\n' + by[name].output);
+  assert.match(by.unit.output, /5foo/);
+  assert.match(by.ratioDigits.output, /12345\/2/);
+});
+
+// --- only a text with a parsons div is refused with variables
+
+test('an exercise with variables that only mentions .parsons builds; one with a parsons div does not', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'math-parsons-vars-'));
+  try {
+    cpSync(new URL('../_extensions/math-exercise', import.meta.url), join(dir, '_extensions/math-exercise'), { recursive: true });
+    install(dir);
+    writeFileSync(join(dir, '_quarto.yml'), 'project:\n  type: default\nformat: html\nfilters: [math-exercise]\nexecute:\n  enabled: false\nctm-assessment:\n  variants:\n    approval: required\nai-feedback:\n  enabled: false\nmath-exercise:\n  feedback: false\n');
+    const build = (name, question) => {
+      writeFileSync(join(dir, name + '.qmd'), fence + '{math-exercise}\n#| label: ' + name + '\n#| vars: x\n#| variables: |\n#|   a = pick([2, 4])\n#| field-labels: Answer\n#| tests:\n#|   - name: resolved answer\n#|     answers: [a/2]\n#|     expect: correct\n' + question + '\n' + fence + '\n');
+      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: { ...renderEnv, CTM_VARIANTS: 'optional' }, encoding: 'utf8', timeout: 120000 });
+      return { status: result.status, output: result.stdout + result.stderr };
+    };
+    const mention = build('mention', 'Find $x + {@a@}$: _[{@a/2@}]. (An item list is written ::: {.parsons} in other exercises.)');
+    assert.doesNotMatch(mention.output, /does not combine with variables/);
+    // Where the native authoring distribution of CTM Assessment is installed (CI), the exercise builds; without it the build stops later,
+    // when it resolves the variants, which is not what this test is about.
+    if (!/native authoring distribution/.test(mention.output)) assert.equal(mention.status, 0, mention.output);
+    const real = build('real', 'Find $x$: _[{@a/2@}].\n\n::: {.parsons #p}\n- a: one\n- b: two\n:::\n#| answer: [a, b]');
+    assert.notEqual(real.status, 0);
+    assert.match(real.output, /does not combine with variables or a pool/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// --- the notice of a page without the widget is in the page's language
+
+test('the notice of a page without the widget is translated', () => {
+  const { page, cell } = pageWith(SPECS, 'parsons', '', 'nb');
+  delete page.window.ParsonsInput;
+  page.window.Sortable = undefined;
+  page.api.setupCell(cell);
+  assert.match(cell.querySelector('.math-parsons-missing').textContent, /Dra-og-slipp-feltet kunne ikke lastes\. Oppdater CTM Assessment\./);
   page.dom.window.close();
 });

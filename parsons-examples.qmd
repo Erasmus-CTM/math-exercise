@@ -75,3 +75,27 @@ Match each function with its derivative.
 :::
 #| answer: {Function: [f1, f2], Derivative: [d1, d2]}
 ```
+
+## Use an item more than once
+
+With `clone`, every item stays available and can be used again; the answer may repeat a key.
+
+```{math-exercise}
+#| label: parsons-clone
+#| partial-credit: true
+Spell the word BANANA with the letters. A letter can be used as often as you like.
+
+::: {.parsons #word clone="true"}
+- b: B
+- a: A
+- n: N
+:::
+#| answer: [b, a, n, a, n, a]
+#| tests: |
+#|   - name: banana
+#|     answers: {word: [b, a, n, a, n, a]}
+#|     expect: correct
+#|   - name: one letter missing
+#|     answers: {word: [b, a, n, a, n]}
+#|     expect: partial
+```

@@ -1014,7 +1014,7 @@
   function parsonsRequest(spec, read, opts) {
     return {
       mode: 'parsons', student: read.json,
-      parsons: {keys: spec.items.map(function (item) { return item.key; }), columns: spec.columns || null, rows: spec.rows || null, headers: spec.headers || null},
+      parsons: {keys: spec.items.map(function (item) { return item.key; }), columns: spec.columns || null, rows: spec.rows || null, headers: spec.headers || null, clone: !!spec.clone},
       answer: spec.answer || '', depends: spec.depends || '', partial: !!opts.partialCredit, compare: spec.compare || ''
     };
   }
@@ -1458,7 +1458,7 @@
         questionDiv.querySelectorAll('.math-parsons').forEach(function (node) {
           var note = document.createElement('p');
           note.className = 'math-parsons-missing'; note.setAttribute('role', 'alert');
-          note.textContent = 'The drag-and-drop input could not load. Update CTM Assessment.';
+          note.textContent = L.parsonsMissing || 'The drag-and-drop input could not load. Update CTM Assessment.';
           node.appendChild(note);
         });
         return;

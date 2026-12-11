@@ -9,6 +9,11 @@
   `depends:` takes the dependency chains of STACK's `proof_assessment_dag`; `columns="Even|Odd"` (grouping) and `rows` (matching)
   with the answer as a mapping and `compare:`. `#| checker:` receives the input in `response["inputs"][name]` and the name
   `parsons`; `#| tests:` writes answers in the same notation. See `docs/parsons.md`. Needs the commits of `.github/pins.json`.
+  `clone="true"` lets every item be used any number of times (the page sends the option to the checker, which then accepts repeated
+  keys in the learner's list and the model answer; the tests build the widget's state, with every key available); sizes are
+  held to the widget's own patterns at build time (`width="5foo"` stops the build, not the page); an exercise with `variables` or
+  a pool is refused only when its text has a parsons div, not when it merely mentions `.parsons`; the notice of a page whose
+  ctm-libs lacks the widget is in the page's language.
 
 - A restored practice key is computed again as part of its first Check, with
   the check's Checking… text and, when slow, its Stop button. Only a recipe
