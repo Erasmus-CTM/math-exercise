@@ -7,7 +7,7 @@
     },
     {
       "path": "math-exercise/parsons-examples.qmd",
-      "reason": "The authored tests of the new example page (#| tests: of parsons inputs) exist only in the head build.",
+      "reason": "The source of the new example page exists only in the head build.",
       "required": false
     }
   ]

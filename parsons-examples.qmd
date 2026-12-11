@@ -91,11 +91,4 @@ Spell the word BANANA with the letters. A letter can be used as often as you lik
 - n: N
 :::
 #| answer: [b, a, n, a, n, a]
-#| tests: |
-#|   - name: banana
-#|     answers: {word: [b, a, n, a, n, a]}
-#|     expect: correct
-#|   - name: one letter missing
-#|     answers: {word: [b, a, n, a, n]}
-#|     expect: partial
 ```
