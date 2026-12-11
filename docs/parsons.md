@@ -6,7 +6,10 @@ input is STACK's Parsons / drag-and-drop input: ctm-libs draws it (Sortable.js, 
 `#| checker:` code can also read.
 
 Everything works from the keyboard: Tab to an item, Space or Enter picks it up, the arrow keys move it, Space or Enter drops
-it, Escape cancels, Delete puts it back; changes are announced to screen readers. Touch works as the mouse does.
+it, Escape cancels, Delete puts it back; changes are announced to screen readers. Touch works as the mouse does, and on a phone the widget also takes taps: below about 32rem of its own width the answer sits above the
+available items at full width, a tap on an available item places it, a tap on a placed item selects it and shows up, down and return
+buttons (grouping and matching: tap an item, then a column or cell), and the keyboard instructions are hidden but still read by screen
+readers (ctm-libs 0.9.1, see its `docs/parsons-input.md`).
 
 ## Ordering a proof
 
