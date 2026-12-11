@@ -1060,6 +1060,9 @@
   // The item text of the input: the page's escaping and inline Markdown (proseHtml), math as in the question.
   function renderParsonsItem(el, text) {
     el.innerHTML = proseHtml(normalizeTaskMathDelimiters(text)).split(LITERAL_DOLLAR).join(LITERAL_DOLLAR_HTML);
+    // What a screen reader is told of the item is its text before the typesetting (the glyphs of the typeset formula make poor words), without
+    // the delimiters of the formulas. The widget reads it from data-text.
+    el.setAttribute('data-text', (el.textContent || '').replace(/\\[()[\]]|\$/g, '').replace(/\s+/g, ' ').trim());
     renderMathInQuestion(el);
   }
   function parsonsWidgetSpec(spec, label) {
@@ -1947,6 +1950,7 @@
       applyCustomAssessment: applyCustomAssessment,
       resizedDynamicMatrixShape: resizedDynamicMatrixShape,
       renderTaskText: renderTaskText,
+      useMathRenderer: function (fn) { renderMathInElementFn = fn; },
       setQuestionContent: setQuestionContent,
       contextText: contextText,
       questionText: questionText,

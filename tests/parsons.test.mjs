@@ -371,3 +371,28 @@ test('the notice of a page without the widget is translated', () => {
   assert.match(cell.querySelector('.math-parsons-missing').textContent, /Dra-og-slipp-feltet kunne ikke lastes\. Oppdater CTM Assessment\./);
   page.dom.window.close();
 });
+
+test('the text a screen reader gets for an item is its text before KaTeX typesets it, without the delimiters', async () => {
+  const { createRequire } = await import('node:module');
+  const katexAutoRender = createRequire(import.meta.url)('katex/dist/contrib/auto-render.js');
+  const render = katexAutoRender.default || katexAutoRender;
+  const specs = [{ name: 'proof', answer: '[a, b]', compare: '', depends: '', clone: false, transpose: false, items: [
+    { key: 'a', text: 'Assume $x^2$ is even.' }, { key: 'b', text: 'So \\(y\\) and \\[z\\]' }] }];
+  const { page, cell } = pageWith(specs);
+  const win = page.window;
+  global.Node = win.Node; global.document = win.document;
+  try {
+    // KaTeX's own auto-render, in this page, as the page runs it
+    page.api.useMathRenderer((el, options) => render(el, options));
+    page.api.setupCell(cell);
+    const a = cell.querySelector('.ctm-parsons-item[data-key="a"]'), b = cell.querySelector('.ctm-parsons-item[data-key="b"]');
+    assert.ok(a.querySelector('.katex'), 'the formula is typeset');
+    assert.equal(a.getAttribute('data-text'), 'Assume x^2 is even.');
+    assert.equal(b.getAttribute('data-text'), 'So y and z');
+    // the announcement of a move uses it, not the glyphs ("x2x^2x2")
+    a.focus(); a.dispatchEvent(new win.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    const said = cell.querySelector('.ctm-parsons-live').textContent;
+    assert.match(said, /Assume x\^2 is even\./);
+    assert.doesNotMatch(said, /x2x/);
+  } finally { delete global.Node; delete global.document; page.dom.window.close(); }
+});

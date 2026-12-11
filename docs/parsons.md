@@ -126,6 +126,11 @@ Spell the word with the letters; a letter can be used again.
 ````
 
 The tests build the learner's JSON as the widget writes it: with `clone` the `available` list holds every key.
+The grading of an ordering that clones is bounded: a learner who puts more copies than the work allows (the items placed times the steps of
+all alternatives, at most 1 000 000) is told to take some away. The page's checker reads the learner's JSON strictly. The decoders of
+ctm-checkers that mirror STACK's `parsons_decode` and `match_decode` differ from Maxima's only on JSON that no widget writes (they refuse an
+extra object key, a missing `available` and a missing or negative timestamp, and decode the wrapped log form `[[{...},1]]`); that matters only
+to code that calls them directly (see ctm-checkers' `docs/parsons.md`).
 
 ## Attributes of the div
 
