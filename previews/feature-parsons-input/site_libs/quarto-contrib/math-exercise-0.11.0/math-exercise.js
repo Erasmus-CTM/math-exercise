@@ -1446,11 +1446,23 @@
     setupDynamicMatrices();
 
     // Drag-and-drop inputs (docs/parsons.md): ctm-libs' widget in each host the Lua filter left in the question.
-    var parsonsSpecs = [], parsonsEditors = {};
+    var parsonsSpecs = [], parsonsEditors = {}, parsonsMissing = false;
     try { parsonsSpecs = JSON.parse(cell.dataset.parsons || '[]'); } catch (e) {}
     function setupParsons() {
       if (!parsonsSpecs.length) return;
-      if (!window.ParsonsInput || !window.Sortable) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
+      if (!window.ParsonsInput || !window.Sortable) {
+        // A page whose ctm-libs does not have the shared widget (an older CTM Assessment): the list of the steps stays as the no-script fallback and
+        // the cell says why it cannot be answered; nothing else of the cell is affected.
+        console.warn('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
+        parsonsMissing = true;
+        questionDiv.querySelectorAll('.math-parsons').forEach(function (node) {
+          var note = document.createElement('p');
+          note.className = 'math-parsons-missing'; note.setAttribute('role', 'alert');
+          note.textContent = 'The drag-and-drop input could not load. Update CTM Assessment.';
+          node.appendChild(note);
+        });
+        return;
+      }
       var factory = window.ParsonsInput.create({labels: parsonsLabels(), idPrefix: cell.id + '-parsons', renderContent: renderParsonsItem,
         onChange: function () { clearAssessmentAfterResize(); }});
       parsonsSpecs.forEach(function (spec) {
@@ -1463,6 +1475,7 @@
     }
     setupParsons();
     function parsonsReads() {
+      if (parsonsMissing) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
       return parsonsSpecs.map(function (spec) { return {spec: spec, read: parsonsEditors[spec.name].read()}; });
     }
     // What a custom checker receives for each input: the editor's reading and the input's keys (checked again in Python).
@@ -1585,6 +1598,7 @@
         var parts = [];
         var fieldElements = fieldIds.map(function (id) { return document.getElementById(id); });
         if (mode === 'parsons') {
+          if (parsonsMissing) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
           var parsonsResults = [], parsonsTotal = 0, parsonsScored = 0;
           for (var pi = 0; pi < parsonsSpecs.length; pi++) {
             var spec = parsonsSpecs[pi], host = parsonsEditors[spec.name].element.parentNode || parsonsEditors[spec.name].element;
