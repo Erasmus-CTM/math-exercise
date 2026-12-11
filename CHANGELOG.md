@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`3dc5393`): the widget stacks its regions below about
+- **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.
 - **Drag-and-drop answers (ordering a proof, grouping, matching).** A fenced div `::: {.parsons #proof}` with a list of items
