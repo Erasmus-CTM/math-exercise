@@ -908,6 +908,73 @@ local function buildExercise(el, state)
     end
   end
 
+  -- Equivalence reasoning inputs (docs/equiv.md): a fenced `.equiv` div, the model answer in the cell's `answer:`. The page grades with
+  -- STACK's own equivalence tests in the Maxima runtime of ctm-stack, which only a page with such a cell loads.
+  local equiv = dofile(quarto.utils.resolve_path('equiv.lua'))
+  local equivSpecs, equivPackage = {}, nil
+  if equiv.present(questionText) then
+    local extracted, found = equiv.extract(questionText, {answer = opts['answer']})
+    if #found > 0 then
+      if #parsonsSpecs > 0 then fail('math-exercise: an equiv input does not combine with a parsons input in one exercise') end
+      if #found > 1 then fail('math-exercise: an exercise has one equiv input (the model answer is the one answer: of the cell)') end
+      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars'}) do
+        if opts[key] ~= nil then fail('math-exercise: an equiv input does not combine with the option ' .. key .. ':') end
+      end
+      if opts['pool'] == 'true' then fail('math-exercise: an equiv input does not combine with a pool') end
+      if opts['partial-credit'] == 'true' then fail('math-exercise: an equiv input does not combine with partial-credit') end
+      local mode = opts['mode'] or 'equiv'
+      if mode ~= 'equiv' then fail('math-exercise: an exercise with an equiv input has mode equiv, not ' .. mode) end
+      opts['mode'] = mode
+      questionText, equivSpecs = extracted, found
+      if not ctm.equiv or type(ctm.equiv.use) ~= "function" then
+        ctm.fail("math-exercise needs the shared equivalence reasoning input. Update CTM Assessment: " .. INSTALL)
+      end
+      -- The STACK admission of ctm-checkers (the lines are read by the same code as on a STACK card) and ctm-stack's runtime files. The page script
+      -- of the admission is registered here and not with ctm.checkers.use('stack'), which stops a build with local assets: it refuses the STACK
+      -- questions that need an online Maxima or SymPy, and this cell grades in the runtime that the page itself serves.
+      local checkersFolder, checkersManifest = ctm.checkers.folder(), ctm.checkers.manifest()
+      local part = type(checkersManifest.parts) == "table" and checkersManifest.parts.stack or nil
+      if not checkersFolder or type(part) ~= "table" or type(part.script) ~= "string" then
+        ctm.fail("an equiv input needs the STACK admission of ctm-checkers 0.2 or later. Update CTM Assessment: " .. INSTALL)
+      end
+      ctm.deps.html({name = "ctm-checkers", version = tostring(checkersManifest.dependency or checkersManifest.version),
+        scripts = {pandoc.path.join({checkersFolder, checkersManifest.script})}})
+      ctm.deps.html({name = "ctm-checkers-stack", version = tostring(part.dependency or checkersManifest.version),
+        scripts = {pandoc.path.join({checkersFolder, part.script})}})
+      ctm.equiv.use()
+      local stackFolder = ctm.deps.folder('ctm-stack')
+      if not stackFolder then
+        ctm.fail("an equiv input needs ctm-stack, which holds the Maxima runtime. Install CTM Assessment: " .. INSTALL)
+      end
+      local register = dofile(pandoc.path.join({stackFolder, 'native', 'equiv-assets.lua'}))
+      local python = os.getenv('MATH_EXERCISE_PYTHON') or (pandoc.system.os == 'mingw32' and 'python' or 'python3')
+      equivPackage = register({folder = stackFolder, project = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file),
+        version = tostring(ctm.version), python = python})
+      -- The model answer and the lines filled in beforehand are read by the admission that the learner's lines are read by, here, at build time:
+      -- a model answer that no learner could write stops the build with the line and the message (equiv-admit.mjs, run with node).
+      local cells = {}
+      for _, spec in ipairs(equivSpecs) do
+        cells[#cells + 1] = {name = spec.name, options = spec.options, answer = spec.answer, initial = spec.initial}
+      end
+      local node = os.getenv('MATH_EXERCISE_NODE') or os.getenv('CTM_STACK_NODE') or 'node'
+      local checked, reply = pcall(pandoc.pipe, node, {quarto.utils.resolve_path('equiv-admit.mjs')},
+        quarto.json.encode({bundle = pandoc.path.join({checkersFolder, part.script}), cells = cells}))
+      local verdict = checked and pcall(quarto.json.decode, reply) and quarto.json.decode(reply) or nil
+      if type(verdict) ~= 'table' then
+        io.stderr:write('math-exercise: node could not run, so the model answer of ' .. (opts['label'] or eid) ..
+          ' was not read at build time (install node, or set MATH_EXERCISE_NODE to it)\n')
+        io.stderr:flush()
+      elseif type(verdict.problems) == 'table' and #verdict.problems > 0 then
+        local lines = {}
+        for _, problem in ipairs(verdict.problems) do
+          lines[#lines + 1] = 'equiv ' .. problem.name .. ', ' .. problem.what .. (problem.line > 0 and (', line ' .. problem.line) or '') ..
+            (problem.text ~= '' and (' `' .. problem.text .. '`') or '') .. ': ' .. problem.message
+        end
+        fail('math-exercise: the lines that the author wrote are not valid input of an equivalence reasoning cell: ' .. table.concat(lines, '; ') .. ' (blank lines are not counted in the numbering)')
+      end
+    end
+  end
+
   -- Tests opt into native build-time checking. They are never sent to the
   -- learner runtime; exercises without tests need no native Python. The
   -- script runs them in ctm-checkers (its wheel on PYTHONPATH).
@@ -1179,6 +1246,21 @@ local function buildExercise(el, state)
       end
       attrs = attrs .. ' data-parsons="' .. attrEsc(quarto.json.encode(parsonsSpecs)) .. '"'
     end
+    if #equivSpecs > 0 then
+      if #fieldIds > 0 then fail('math-exercise: an equiv input does not combine with answer fields (_[ ], vec[ ], mat[ ]) in one exercise') end
+      for index, spec in ipairs(equivSpecs) do
+        local mark = equiv.MARK_OPEN .. index .. equiv.MARK_CLOSE
+        -- The first lines as text, as the page shows them until the input is mounted (and where scripts are off).
+        local entries = {}
+        for _, line in ipairs(spec.initial) do entries[#entries + 1] = '<li><code>' .. attrEsc(line) .. '</code></li>' end
+        local host = '<div class="math-equiv" id="' .. eid .. '-equiv-' .. attrEsc(spec.name) .. '" data-equiv-name="' .. attrEsc(spec.name)
+          .. '"><ol class="math-equiv-static">' .. table.concat(entries) .. '</ol></div>'
+        local from, to = body:find(mark, 1, true)
+        if not from then fail('math-exercise: the equiv input ' .. spec.name .. ' was lost in the text') end
+        body = body:sub(1, from - 1) .. host .. body:sub(to + 1)
+      end
+      attrs = attrs .. ' data-equiv="' .. attrEsc(quarto.json.encode({inputs = equivSpecs, packageHash = equivPackage})) .. '"'
+    end
     attrs        = attrs .. ' data-fields="' .. jsonArrAttr(fieldIds) .. '"'
                          .. ' data-structural-field-labels="' .. jsonArrAttr(structuralLabels) .. '"'
     -- Retain the pre-typesetting HTML, but never copy answer keys into the
@@ -1191,7 +1273,7 @@ local function buildExercise(el, state)
   local bodyHtml = table.concat({
     questionHtml,
     embedResponse and '<div class="math-exercise-response-slot"></div>' or '',
-    controlsHtml(#parsonsSpecs > 0),
+    controlsHtml(#parsonsSpecs > 0 or #equivSpecs > 0),
     '<div class="math-legend-panel" style="display:none;"></div>',
     '<div class="math-feedback-area"></div>',
   }, "\n")
