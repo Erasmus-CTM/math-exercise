@@ -18,7 +18,7 @@ CTMLocales.add("equiv",
       ],
       "$t": "Equivalence reasoning answer: {name}"
     },
-    "instructions": "Write one step of your argument on each line. Enter starts a new line, Shift+Enter starts a new line with a copy of this one, and Backspace on an empty line removes it. Each line is checked as you type.",
+    "instructions": "Write one step of your argument on each line. Enter starts a new line, Shift+Enter starts a new line with a copy of this one, and Backspace on an empty line removes it. The lines are checked when you press the button that checks or validates your answer.",
     "lineLabel": {
       "$args": [
         "n",
@@ -44,6 +44,7 @@ CTMLocales.add("equiv",
     "stateValid": "valid",
     "stateInvalid": "not valid",
     "stateComment": "comment",
+    "stateStepWrong": "valid, but this step does not follow from the line before",
     "blank": "Nothing is written yet.",
     "allValid": {
       "$args": [
@@ -123,7 +124,10 @@ CTMLocales.add("equiv",
     "checkAuthor": "The model answer of this exercise could not be read. Tell the teacher.",
     "equivMissing": "The equivalence reasoning input could not load. Update CTM Assessment.",
     "checkSteps": "Some steps do not follow from the line before them.",
-    "checkLast": "The argument does not end with the result that the exercise asks for."
+    "checkLast": "The argument does not end with the result that the exercise asks for.",
+    "checkTooLarge": "This line is too large to check. Make it shorter or simpler, and check again.",
+    "checkUngraded": "This argument could not be graded. Check each line again.",
+    "checkShort": "An argument needs at least two lines: the expression you start from, and the result, with your steps between them."
   },
   "de": {
     "answerLabel": {
@@ -132,7 +136,7 @@ CTMLocales.add("equiv",
       ],
       "$t": "Antwort durch Äquivalenzumformungen: {name}"
     },
-    "instructions": "Schreibe in jede Zeile einen Schritt deiner Argumentation. Mit der Eingabetaste beginnst du eine neue Zeile, mit Umschalt+Eingabe eine neue Zeile mit einer Kopie dieser Zeile, und die Rücktaste in einer leeren Zeile entfernt sie. Jede Zeile wird beim Tippen geprüft.",
+    "instructions": "Schreibe in jede Zeile einen Schritt deiner Argumentation. Mit der Eingabetaste beginnst du eine neue Zeile, mit Umschalt+Eingabe eine neue Zeile mit einer Kopie dieser Zeile, und die Rücktaste in einer leeren Zeile entfernt sie. Die Zeilen werden geprüft, wenn du auf die Schaltfläche zum Prüfen oder Validieren deiner Antwort drückst.",
     "lineLabel": {
       "$args": [
         "n",
@@ -158,6 +162,7 @@ CTMLocales.add("equiv",
     "stateValid": "gültig",
     "stateInvalid": "nicht gültig",
     "stateComment": "Kommentar",
+    "stateStepWrong": "gültig, aber dieser Schritt folgt nicht aus der Zeile davor",
     "blank": "Es ist noch nichts geschrieben.",
     "allValid": {
       "$args": [
@@ -237,7 +242,10 @@ CTMLocales.add("equiv",
     "checkAuthor": "Die Musterlösung dieser Aufgabe konnte nicht gelesen werden. Sag der Lehrkraft Bescheid.",
     "equivMissing": "Die Eingabe für Äquivalenzumformungen konnte nicht geladen werden. Aktualisiere CTM Assessment.",
     "checkSteps": "Einige Schritte folgen nicht aus der Zeile davor.",
-    "checkLast": "Das Argument endet nicht mit dem Ergebnis, das die Aufgabe verlangt."
+    "checkLast": "Das Argument endet nicht mit dem Ergebnis, das die Aufgabe verlangt.",
+    "checkTooLarge": "Diese Zeile ist zu groß zum Prüfen. Mach sie kürzer oder einfacher und prüfe erneut.",
+    "checkUngraded": "Dieses Argument konnte nicht bewertet werden. Prüfe jede Zeile noch einmal.",
+    "checkShort": "Ein Argument braucht mindestens zwei Zeilen: den Ausdruck, von dem du ausgehst, und das Ergebnis, mit deinen Schritten dazwischen."
   },
   "nb": {
     "answerLabel": {
@@ -246,7 +254,7 @@ CTMLocales.add("equiv",
       ],
       "$t": "Svar med ekvivalensresonnement: {name}"
     },
-    "instructions": "Skriv ett steg i resonnementet ditt på hver linje. Enter starter en ny linje, Skift+Enter starter en ny linje med en kopi av denne, og Tilbake på en tom linje fjerner den. Hver linje sjekkes mens du skriver.",
+    "instructions": "Skriv ett steg i resonnementet ditt på hver linje. Enter starter en ny linje, Skift+Enter starter en ny linje med en kopi av denne, og Tilbake på en tom linje fjerner den. Linjene sjekkes når du trykker på knappen som sjekker eller validerer svaret ditt.",
     "lineLabel": {
       "$args": [
         "n",
@@ -272,6 +280,7 @@ CTMLocales.add("equiv",
     "stateValid": "gyldig",
     "stateInvalid": "ikke gyldig",
     "stateComment": "kommentar",
+    "stateStepWrong": "gyldig, men dette steget følger ikke av linjen før",
     "blank": "Ingenting er skrevet ennå.",
     "allValid": {
       "$args": [
@@ -351,7 +360,10 @@ CTMLocales.add("equiv",
     "checkAuthor": "Fasiten til denne oppgaven kunne ikke leses. Si fra til læreren.",
     "equivMissing": "Feltet for ekvivalensresonnement kunne ikke lastes. Oppdater CTM Assessment.",
     "checkSteps": "Noen steg følger ikke av linjen foran.",
-    "checkLast": "Argumentet slutter ikke med resultatet oppgaven ber om."
+    "checkLast": "Argumentet slutter ikke med resultatet oppgaven ber om.",
+    "checkTooLarge": "Denne linjen er for stor til å sjekkes. Gjør den kortere eller enklere og sjekk på nytt.",
+    "checkUngraded": "Dette argumentet kunne ikke vurderes. Sjekk hver linje på nytt.",
+    "checkShort": "Et argument trenger minst to linjer: uttrykket du starter med og resultatet, med stegene dine imellom."
   },
   "nn": {
     "answerLabel": {
@@ -360,7 +372,7 @@ CTMLocales.add("equiv",
       ],
       "$t": "Svar med ekvivalensresonnement: {name}"
     },
-    "instructions": "Skriv eitt steg i resonnementet ditt på kvar linje. Enter startar ei ny linje, Skift+Enter startar ei ny linje med ein kopi av denne, og Tilbake på ei tom linje fjernar henne. Kvar linje blir sjekka medan du skriv.",
+    "instructions": "Skriv eitt steg i resonnementet ditt på kvar linje. Enter startar ei ny linje, Skift+Enter startar ei ny linje med ein kopi av denne, og Tilbake på ei tom linje fjernar henne. Linjene blir sjekka når du trykkjer på knappen som sjekkar eller validerer svaret ditt.",
     "lineLabel": {
       "$args": [
         "n",
@@ -386,6 +398,7 @@ CTMLocales.add("equiv",
     "stateValid": "gyldig",
     "stateInvalid": "ikkje gyldig",
     "stateComment": "kommentar",
+    "stateStepWrong": "gyldig, men dette steget følgjer ikkje av linja før",
     "blank": "Ingenting er skrive enno.",
     "allValid": {
       "$args": [
@@ -465,7 +478,10 @@ CTMLocales.add("equiv",
     "checkAuthor": "Fasiten til denne oppgåva kunne ikkje lesast. Sei frå til læraren.",
     "equivMissing": "Feltet for ekvivalensresonnement kunne ikkje lastast. Oppdater CTM Assessment.",
     "checkSteps": "Nokre steg følgjer ikkje av linja framføre.",
-    "checkLast": "Argumentet sluttar ikkje med resultatet oppgåva ber om."
+    "checkLast": "Argumentet sluttar ikkje med resultatet oppgåva ber om.",
+    "checkTooLarge": "Denne linja er for stor til å sjekkast. Gjer ho kortare eller enklare og sjekk på nytt.",
+    "checkUngraded": "Dette argumentet kunne ikkje vurderast. Sjekk kvar linje på nytt.",
+    "checkShort": "Eit argument treng minst to linjer: uttrykket du startar med og resultatet, med stega dine imellom."
   }
 }
 /*END-JSON*/
