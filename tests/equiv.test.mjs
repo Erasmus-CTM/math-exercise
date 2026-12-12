@@ -22,7 +22,7 @@ function render(sources, { stack = true, env = {} } = {}) {
     if (stack && ctmStack) installStack(dir);
     return Object.entries(sources).map(([name, text]) => {
       writeFileSync(join(dir, name + '.qmd'), '---\nformat: html\nfilters: [math-exercise]\n---\n\n' + text + '\n');
-      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: { ...renderEnv, ...env }, encoding: 'utf8', timeout: 180000 });
+      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: { ...renderEnv, ...env }, encoding: 'utf8', timeout: 420000 });
       let html = '';
       try { html = readFileSync(join(dir, name + '.html'), 'utf8'); } catch (e) { /* a refused source writes none */ }
       let libs = [];
@@ -141,8 +141,42 @@ test('the model answer and the lines filled in beforehand are read at build time
   assert.equal(by.good.status, 0, by.good.output);
 });
 
-test('a build without node says that it did not read the model answer, and goes on', { skip: skipReason }, () => {
+test('a build without node stops and says what to install: a model answer that was not read is not a checked one', { skip: skipReason }, () => {
   const [page] = render({ page: cell(GOOD) }, { env: { MATH_EXERCISE_NODE: '/nonexistent/node', CTM_STACK_NODE: '/nonexistent/node' } });
-  assert.equal(page.status, 0, page.output);
-  assert.match(page.output, /node could not run, so the model answer of .* was not read at build time/);
+  refused(page, /node could not run, so the model answer of .* could not be checked at build time.*needs node 20 or later when the page is built.*MATH_EXERCISE_NODE/s);
+  assert.equal(page.html, '', 'no page is written');
+});
+
+// The model answer at the build: STACK's validation of its lines and the model answer graded against itself (full marks)
+const model = (lines, attributes = '') => cell(['Solve it.', '', '::: {.equiv #s' + attributes + '}', lines[0], ':::', '#| answer: |', ...lines.map(line => '#|   ' + line)].join('\n'), ['#| label: solve']);
+
+test('a model answer that STACK does not take as input, or that cannot have full marks against itself, stops the build with the reason', { skip: skipReason }, () => {
+  const stopped = {
+    system: ['[x+y=3,x-y=1]', '[x=2,y=1]'],
+    norealsolution: ['x^2=-1', 'false'],
+    repeats: ['x^2=9', 'x^2=9'],
+    mixed: ['x^2-1=0', '= (x-1)*(x+1)', 'x=1'],
+    text: ['x^2=9', 'x=ascii(51)'],
+  };
+  const results = render(Object.fromEntries(Object.entries(stopped).map(([name, lines]) => [name, model(lines)])));
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  refused(by.system, /does not take the model answer as input.*Lists are not allowed when reasoning by equivalence/s);
+  refused(by.norealsolution, /the model answer graded against itself does not have full marks: a step does not follow/);
+  refused(by.repeats, /does not have full marks: it has lines that only repeat the line before them, so that fewer than minlines 2 lines count/);
+  refused(by.mixed, /does not take the model answer as input.*mix both/s);
+  // a function that makes a text is refused by the admission, before the runtime starts; the others are the check of the model answers of the page, by cell and label
+  refused(by.text, /equiv s, the model answer, line 2 `x=ascii\(51\)`: The function ascii makes a text/);
+  for (const result of results.filter(result => result.name !== 'text')) assert.match(result.output, /equiv solve:s: /, result.name);
+});
+
+test('a model answer that STACK takes, with every option of the cell, builds; the options apply to the model answer as to a learner\'s', { skip: skipReason }, () => {
+  const results = render({
+    good: model(['x^2=9', 'x=3 or x=-3']),
+    plusminus: model(['x^2=4', 'x=+-2']),
+    anystart: model(['x^2=9', 'x=3 or x=-3'], ' firstline=false'),
+    comments: model(['x^2=9', '"take the root"', 'x=3 or x=-3'], ' comments=true'),
+    oneline: model(['x=1']),
+    relaxed: model(['x^2=9', 'x^2=9'], ' minlines=0 firstline=false'),
+  });
+  for (const result of results) assert.equal(result.status, 0, result.name + '\n' + result.output);
 });

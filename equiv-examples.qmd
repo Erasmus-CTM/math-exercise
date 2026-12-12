@@ -18,6 +18,11 @@ line is the model answer's last line in form** (`final`, up to the order of term
 writing the given line again, which is equivalent to the result of every correct argument. The author turns the first off with `firstline=false`, sets the second
 with `minlines=0` and relaxes the third with `final=equiv` (any equivalent last line) or `final=none`.
 
+A line that only writes the line before it again (in another order, or with the sides of an equation turned) does not count toward the number of lines, so an argument cannot be
+made long by repeating a line; and where an argument may start anywhere (`firstline=false`), it may not start with the result. In the last line, `x=+-2` is the same as
+`x=2 or x=-2`, and `2<x` is the same as `x>2`; a decimal is not a fraction (`0.5` is not `1/2`) and a power is not a root (`2^(1/2)` is not `sqrt(2)`), unless the author says `final=equiv`.
+When the page is built, the model answer of every example is read by STACK and graded against itself, and the build stops if it could not have full marks.
+
 ## A chain of equivalent steps
 
 Solve the equation by writing a chain of equivalent equations. Use `or` between solutions: `x=2 or x=3`.

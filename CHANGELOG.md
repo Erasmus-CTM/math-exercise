@@ -30,6 +30,14 @@
   `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
   `tests/browser/equiv.spec.mjs` grades trivial, unfinished and wrong arguments in every example, and the same end in another order; `docs/equiv.md` and the example page say what is
   checked. Merge order: ctm-libs, ctm-checkers, ctm-stack, then this pull request (it needs `native/equiv-assets.lua` of ctm-stack).
+  Second review: a line that has the form of the line before it (the same line in another order, or with the sides turned) does not count toward `minlines`, and where an
+  argument may start anywhere (`firstline=false`) it may not start with the result: the result written twice, and a padding with repeated lines, are not full marks (the cell
+  says why: `repeat`, `start`), in every example of the page; the last line is compared after the plus/minus is written out as `or` and the inequalities are turned one way
+  (`x=+-2` is `x=2 or x=-2`, `2<x` is `x>2`), while `0.5` and `1/2`, `2^(1/2)` and `sqrt(2)` stay differences of form, which the message and `docs/equiv.md` say; the model answer
+  of every cell is validated and graded against itself when the page is built (ctm-stack's `native/equiv-build-check.mjs`, one Maxima start for the page), so a model answer
+  that STACK does not take as input (a list system), or that cannot have full marks (`x^2=-1` then `false`, a repeated line), stops the build, and a build without node 20 or later
+  stops with a message that says what to install (it was a warning); `tests/mutate-equiv-build.py` runs on a scratch copy and no longer changes the files of the repository.
+  `.github/pins.json` takes the heads of ctm-libs, ctm-checkers and ctm-stack of this round. One step from the given line to the result has full marks, as for STACK.
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

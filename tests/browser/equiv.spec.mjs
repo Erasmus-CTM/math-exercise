@@ -167,26 +167,71 @@ test('an argument is more than its result: one line, or a first line that is not
 
 // The audit of 2026-12-12 (F02): the first line of a correct argument is equivalent to its last, so the given line written again, or rewritten once without
 // solving anything, had full marks when the last line was only checked by equivalence. Wrong and trivial answers are graded in the real runtime, in every cell.
-// One test for each cell (a check is a few seconds of Maxima): the given line written again, three times, and the argument without its last line.
+// The second review (M1): the result written twice, or padded with lines that repeat the line before them, had full marks when the cell let an argument start
+// anywhere (firstline=false) or asked for few lines. A line that has the form of the line before it is not a step: in every example the given line written again,
+// the result written twice and three times, and the argument without its last line are not full marks, each with the message that says why.
+// One test for each cell (a check is a few seconds of Maxima).
+const REPEATS = /only repeats the line before it/, NOT_THE_END = /does not end with the result/, WRONG_FIRST_LINE = /Some lines could not be read/;
 for (const label of LABELS) {
-  test(`${label}: a trivial or unfinished argument is not full marks`, async ({page}) => {
+  test(`${label}: a trivial, repeated or unfinished argument is not full marks`, async ({page}) => {
     const cell = await open(page, label);
     const lines = (await model(page, label)).filter(line => !line.startsWith('"'));
+    const last = lines[lines.length - 1];
     const wrong = {
-      'the first line written again': [lines[0], lines[0]],
-      'the first line three times': [lines[0], lines[0], lines[0]],
-      'every line but the last': lines.slice(0, -1).length >= 2 ? lines.slice(0, -1) : null,
+      'the first line written again': [[lines[0], lines[0]], REPEATS],
+      'the first line three times': [[lines[0], lines[0], lines[0]], REPEATS],
+      // where the first line is the model answer's the argument is refused on its first line; where it may start anywhere the lines that repeat do not count
+      'the result written twice': [[last, last], label === 'equiv-anystart' ? REPEATS : WRONG_FIRST_LINE],
+      'the result written three times': [[last, last, last], label === 'equiv-anystart' ? REPEATS : WRONG_FIRST_LINE],
+      'every line but the last': lines.slice(0, -1).length >= 2 ? [lines.slice(0, -1), NOT_THE_END] : null,
     };
-    for (const [what, answer] of Object.entries(wrong)) {
-      if (!answer) continue;
+    for (const [what, entry] of Object.entries(wrong)) {
+      if (!entry) continue;
+      const [answer, message] = entry;
       await write(page, cell, answer);
       await check(cell);
       await expect(feedback(cell).locator('.math-fb-ok'), `${label}: ${what}`).toHaveCount(0);
       await expect(cell.locator('.math-equiv'), `${label}: ${what}`).not.toHaveClass(/math-input-ok/);
-      await expect(feedback(cell), `${label}: ${what}`).toContainText('does not end with the result');
+      await expect(feedback(cell), `${label}: ${what}`).toContainText(message);
     }
   });
 }
+
+test('an argument that starts with the result is not full marks where it may start anywhere, and a legitimate argument still is', async ({page}) => {
+  const cell = await open(page, 'equiv-anystart');
+  // the result, a restatement of the exercise, the result again: every step follows, no line repeats the one before, and the argument does not start anywhere
+  for (const answer of [['x=3 or x=-3', 'x^2=9', 'x=3 or x=-3'], ['x=-3 or x=3', 'x^2=9', 'x=3 or x=-3']]) {
+    await write(page, cell, answer);
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), answer.join(' / ')).toHaveCount(0);
+    await expect(feedback(cell), answer.join(' / ')).toContainText('starts with the result');
+  }
+  // the result with its parts in another order is the result written again; padded with the reordered result it does not make two lines
+  await write(page, cell, ['x=3 or x=-3', 'x=-3 or x=3']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-ok')).toHaveCount(0);
+  await expect(feedback(cell)).toContainText('only repeats the line before it');
+  for (const answer of [['x^2=9', 'x=3 or x=-3'], ['x^2-9=0', 'x=3 or x=-3'], ['x^2=9', '(x-3)*(x+3)=0', 'x=-3 or x=3']]) {
+    await write(page, cell, answer);
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), answer.join(' / ')).toBeVisible();
+  }
+});
+
+test('the plus/minus written out and the parts of an or in another order are the same last line', async ({page}) => {
+  const cell = await open(page, 'equiv-chain');   // the model answer ends with `x=2 or x=3`
+  for (const answer of [['x^2-5*x+6=0', '(x-2)*(x-3)=0', 'x=3 or x=2'], ['x^2-5*x+6=0', 'x=3 or x=2']]) {
+    await write(page, cell, answer);
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), answer.join(' / ')).toBeVisible();
+  }
+  const square = await open(page, 'equiv-firstline');   // ends with `x=2 or x=-2`
+  for (const answer of [['x^2-4=0', '(x-2)*(x+2)=0', 'x=+-2'], ['x^2-4=0', 'x=-2 or x=2']]) {
+    await write(page, square, answer);
+    await check(square);
+    await expect(feedback(square).locator('.math-fb-ok'), answer.join(' / ')).toBeVisible();
+  }
+});
 
 test('the arguments of the audit are not full marks, a wrong end is not, and the same end written in another order is', async ({page}) => {
   const cell = await open(page, 'equiv-chain');

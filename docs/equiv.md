@@ -59,10 +59,22 @@ things of an argument, and a cell whose model answer has two lines or more (comm
 
 1. **the first line** of the answer is the model answer's first line (`firstline`: STACK's `ATEquivFirst`). A different start is refused on the line: "You have used
    the wrong first line in your argument!".
-2. **at least two lines** that are not comments (`minlines`). A one-line answer is marked down and says why ("An argument needs at least two lines ...").
+2. **at least two lines** that are not comments (`minlines`). A one-line answer is marked down and says why ("An argument needs at least two lines ..."). A line that has
+   the form of the line just before it (the same line in another order of terms or factors, with the sides of the equation turned: `ATEqualComAss`) is that line written again and
+   does not count: an answer that pads itself with the result written twice, or with a line and its mirror, has fewer lines than the cell asks for and says so ("A line that
+   only repeats the line before it ... does not count as a step"). With `firstline=false` an argument that starts with the form of the model answer's last line, the result, is not
+   an argument either ("The argument starts with the result ...").
 3. **every step is equivalent to the one before it** (STACK's `ATEquiv`), and **the last line is the model answer's last line in form** (`final=form`): the same
    expression up to the order of terms and factors, of the operands of `and`/`or`, and of the sides of an equation (STACK's `ATEqualComAss`). `x=3 or x=2`
    ends the argument of the model answer `x=2 or x=3`; `x^2=1` does not, and neither does `(x-1)*(x+1)=0`, which is only equivalent to it.
+
+What the form leaves out, so that the same answer in another notation is the same line: a plus/minus is its `or` (`x=+-2` is `x=2 or x=-2`, `x=+-sqrt(2)` is
+`x=sqrt(2) or x=-sqrt(2)`, both ways), and an inequality is the same turned round (`2<x` is `x>2`, `2<=x` is `x>=2`, also inside `and` and `or`: `2<x and x<5` is `x>2 and x<5`).
+What stays a difference of form: a decimal and a fraction (`0.5` is not `1/2`) and a power and a root (`2^(1/2)` is not `sqrt(2)`); the message of the last line says so, and a cell
+that takes any equivalent last line says `final=equiv`.
+
+One step from the given line to the result has full marks if STACK's `ATEquiv` takes it as one step: an argument of two lines, the given line and the result, is an argument
+(as it is for STACK). `minlines` counts lines, it does not ask for more steps than the exercise needs; a cell that asks for a particular step gives a model answer with it.
 
 The last check is by form, not by value, because the first line of a correct argument is always equivalent to its last: with all three checks by equivalence an
 answer that writes the given first line again (`x^2-5*x+6=0` twice), or rewrites it once without solving anything, would have full marks. A line that
@@ -96,8 +108,16 @@ network, as the page's own math renderer is local too.
 
 The model answer and the lines filled in beforehand are read by the same admission as the learner's lines when the page is built (`node`, the
 admission of ctm-checkers), and the build stops with the line and the message when one is not valid input (a number in scientific notation, a text in quotes inside
-an expression, `let` without `name = value`, ...). Without `node` the build says that it did not read them. `tests/browser/equiv.spec.mjs` then grades the model answer
-of every cell of the page [Equivalence reasoning](../equiv-examples.qmd) against itself in the real runtime, and expects full marks.
+an expression, `let` without `name = value`, ...). Without `node` (20 or later; `MATH_EXERCISE_NODE` names another) the build stops and says so: a model answer that was not read is not a checked one.
+
+Then the model answers of the page are checked in the Maxima runtime that the page is served with, once for all the cells of the page (`native/equiv-build-check.mjs` of ctm-stack, started
+at the end of the document, one Maxima start): each model answer is validated as input of the cell (its lines, the kind of reasoning: a system of equations written as lists, a chain that mixes an
+expression chain and an equation chain, or a function that makes a text are not valid input) and graded against itself with the options of the cell, and it must have full marks. The build stops
+with the name of the cell and the reason: STACK does not take the model answer (the line and STACK's message), it has lines that only repeat the line before them so that fewer than `minlines` count,
+it starts with its own last line under `firstline=false`, a step does not follow, or its last line is not its own last line in form. The build of a page with equivalence cells takes
+the time of that Maxima start (about 15 to 25 seconds, once per page). `tests/browser/equiv.spec.mjs` then grades the model answer
+of every cell of the page [Equivalence reasoning](../equiv-examples.qmd) against itself in the real runtime in a browser, expects full marks, and expects the same cell to refuse every argument
+that writes its result twice.
 
 ## Installation
 

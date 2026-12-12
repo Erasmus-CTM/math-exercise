@@ -9,6 +9,9 @@ local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercis
 -- Quarto replaces the global error() with a logger that lets the render
 -- continue; authoring errors must stop the render, so fail through assert.
 local function fail(message) assert(false, message) end
+-- The model answers of the equivalence reasoning cells of the page, checked once at the end of the document (equivFinish): the Maxima runtime starts once
+-- for all of them, not once for each cell.
+local equivPending = {node = nil, script = nil, bundle = nil, runtime = nil, cells = {}}
 
 -- Without AI feedback on the page these stand-ins keep the rendered data
 -- attributes valid.
@@ -948,7 +951,8 @@ local function buildExercise(el, state)
       end
       local register = dofile(pandoc.path.join({stackFolder, 'native', 'equiv-assets.lua'}))
       local python = os.getenv('MATH_EXERCISE_PYTHON') or (pandoc.system.os == 'mingw32' and 'python' or 'python3')
-      equivPackage = register({folder = stackFolder, project = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file),
+      local equivRuntime
+      equivPackage, equivRuntime = register({folder = stackFolder, project = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file),
         version = tostring(ctm.version), python = python})
       -- The model answer and the lines filled in beforehand are read by the admission that the learner's lines are read by, here, at build time:
       -- a model answer that no learner could write stops the build with the line and the message (equiv-admit.mjs, run with node).
@@ -961,9 +965,9 @@ local function buildExercise(el, state)
         quarto.json.encode({bundle = pandoc.path.join({checkersFolder, part.script}), cells = cells}))
       local verdict = checked and pcall(quarto.json.decode, reply) and quarto.json.decode(reply) or nil
       if type(verdict) ~= 'table' then
-        io.stderr:write('math-exercise: node could not run, so the model answer of ' .. (opts['label'] or eid) ..
-          ' was not read at build time (install node, or set MATH_EXERCISE_NODE to it)\n')
-        io.stderr:flush()
+        -- node reads the model answer (admission, STACK's validation, the grade against itself): without it the page could carry a model answer that nobody can answer
+        fail('math-exercise: node could not run, so the model answer of ' .. (opts['label'] or eid) .. ' could not be checked at build time. An equivalence reasoning cell ' ..
+          'needs node 20 or later when the page is built (install node from https://nodejs.org, or set MATH_EXERCISE_NODE to it)')
       elseif type(verdict.problems) == 'table' and #verdict.problems > 0 then
         local lines = {}
         for _, problem in ipairs(verdict.problems) do
@@ -971,6 +975,16 @@ local function buildExercise(el, state)
             (problem.text ~= '' and (' `' .. problem.text .. '`') or '') .. ': ' .. problem.message
         end
         fail('math-exercise: the lines that the author wrote are not valid input of an equivalence reasoning cell: ' .. table.concat(lines, '; ') .. ' (blank lines are not counted in the numbering)')
+      end
+      -- The model answer is also read by STACK's validation and graded against itself, in the Maxima runtime of ctm-stack: done once, with every cell of the page, at the end.
+      local checker = pandoc.path.join({stackFolder, 'native', 'equiv-build-check.mjs'})
+      if not equivRuntime or not io.open(checker, 'r') then
+        fail('math-exercise: this ctm-stack cannot check the model answer of an equivalence reasoning cell at build time (native/equiv-build-check.mjs). Update CTM Assessment: ' .. INSTALL)
+      end
+      equivPending.node, equivPending.script, equivPending.runtime = node, checker, equivRuntime
+      equivPending.bundle = pandoc.path.join({checkersFolder, part.script})
+      for _, spec in ipairs(equivSpecs) do
+        equivPending.cells[#equivPending.cells + 1] = {name = spec.name, label = opts['label'] or eid, options = spec.options, answer = spec.answer}
       end
     end
   end
@@ -1396,6 +1410,35 @@ local function preparePage(doc)
   return doc
 end
 
+-- The check of the model answers that the cells of the page queued (equivPending): STACK's validation of each, and each graded against itself, which has
+-- to be full marks, or a learner could never have them. One Maxima session for all of them (ctm-stack's equiv-build-check.mjs, run with node).
+local function equivFinish(doc)
+  local pending = equivPending
+  if #pending.cells == 0 then return doc end
+  equivPending = {node = nil, script = nil, bundle = nil, runtime = nil, cells = {}}
+  local cells = {}
+  for _, cell in ipairs(pending.cells) do
+    cells[#cells + 1] = {name = cell.label .. ':' .. cell.name, options = cell.options, answer = cell.answer}
+  end
+  local ran, reply = pcall(pandoc.pipe, pending.node, {pending.script},
+    quarto.json.encode({runtimeRoot = pending.runtime, bundle = pending.bundle, cells = cells}))
+  local verdict = nil
+  if ran then
+    local decoded, value = pcall(quarto.json.decode, reply)
+    if decoded and type(value) == 'table' then verdict = value end
+  end
+  if not ran or not verdict then
+    fail('math-exercise: the model answers of the equivalence reasoning cells could not be checked at build time: ' .. tostring(not ran and reply or 'no answer from node'))
+  end
+  if verdict.error then fail('math-exercise: the model answers of the equivalence reasoning cells could not be checked at build time: ' .. tostring(verdict.error)) end
+  if type(verdict.problems) == 'table' and #verdict.problems > 0 then
+    local lines = {}
+    for _, problem in ipairs(verdict.problems) do lines[#lines + 1] = 'equiv ' .. tostring(problem.name) .. ': ' .. tostring(problem.message) end
+    fail('math-exercise: the model answer of an equivalence reasoning cell cannot have full marks: ' .. table.concat(lines, '; '))
+  end
+  return doc
+end
+
 local function Pandoc(doc)
   if not quarto.doc.is_format("html") then return doc end
   if feedbackForPage then doc = ctm.feedback.prepare(doc) end
@@ -1439,6 +1482,7 @@ return {
       return c
     end },
   { Pandoc = Pandoc },
+  { Pandoc = equivFinish },
   { Pandoc = function(doc)
       if quarto.doc.is_format("html") and ctm.ui and ctm.ui.finalize then
         return ctm.ui.finalize(doc)
