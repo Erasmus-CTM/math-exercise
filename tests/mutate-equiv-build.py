@@ -23,6 +23,11 @@ MUTANTS = {
     'whole-refusal-passes': (ADMIT, "if (result.status === 'invalid' && !result.lines.length) problems.push", "if (false) problems.push"),
     'allowempty-accepted': (EQUIV, 'if attrs.allowempty ~= nil then', 'if false then'),
     'minlines-unbounded': (EQUIV, 'minlines = {0, 20}', 'minlines = {0, 2000}'),
+    'final-any-value': (EQUIV, 'if not options.final then fail(', 'if false then fail('),
+    'final-false-is-form': (EQUIV, '["false"] = "none"}', '["false"] = "form"}'),
+    'final-true-is-none': (EQUIV, '["true"] = "form",', '["true"] = "none",'),
+    'final-equiv-is-form': (EQUIV, 'equiv = "equiv", none', 'equiv = "form", none'),
+    'final-option-dropped': (EQUIV, 'options.final = FINAL[attrs.final]', 'options.final = nil'),
 }
 # Mutants that cannot change a verdict, with the reason.
 EQUIVALENT = {

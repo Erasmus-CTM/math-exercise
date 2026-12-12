@@ -24,7 +24,12 @@
   the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
   runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
   step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
-  version of ctm-stack. Merge order: ctm-libs, ctm-checkers, ctm-stack, then this pull request (it needs `native/equiv-assets.lua` of ctm-stack).
+  version of ctm-stack. Audit fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
+  last line was only required to be equivalent to the model answer's and the first line of a correct argument is equivalent to its last. The last line is now compared
+  by form (STACK's `ATEqualComAss`: up to the order of terms and factors, of the parts of an `or` and of the sides of an equation); the new option `final` of a cell is
+  `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
+  `tests/browser/equiv.spec.mjs` grades trivial, unfinished and wrong arguments in every example, and the same end in another order; `docs/equiv.md` and the example page say what is
+  checked. Merge order: ctm-libs, ctm-checkers, ctm-stack, then this pull request (it needs `native/equiv-assets.lua` of ctm-stack).
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

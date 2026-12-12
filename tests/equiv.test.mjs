@@ -57,6 +57,7 @@ test('the Lua notation: refusals at build time, before anything of the runtime i
     fields: cell('Solve $y$ too: _[ ]\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n#|   x=1'),
     allowempty: cell('Solve.\n\n::: {.equiv #s allowempty=true}\nx=1\n:::\n#| answer: |\n#|   x=1'),
     minlines: cell('Solve.\n\n::: {.equiv #s minlines=21}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    badfinal: cell('Solve.\n\n::: {.equiv #s final=value}\nx=1\n:::\n#| answer: |\n#|   x=1'),
   };
   const results = render(sources);
   const by = Object.fromEntries(results.map(r => [r.name, r]));
@@ -78,14 +79,21 @@ test('the Lua notation: refusals at build time, before anything of the runtime i
   refused(by.fields, /does not combine with answer fields/);
   refused(by.allowempty, /allowempty is not an option of a cell/);
   refused(by.minlines, /minlines must be a whole number from 0 to 20/);
+  refused(by.badfinal, /final must be form, equiv or none, not value/);
 });
 
 test('a cell builds its host, its data and the dependency of the runtime, and only on a page that has one', { skip: skipReason }, () => {
-  const [page, plain] = render({
-    page: cell(GOOD.replace('{.equiv #s}', '{.equiv #s firstline=true comments=true assume_pos=true insertstars=2 align=right monospace=true}')
+  const [page, plain, legacy, strict] = render({
+    page: cell(GOOD.replace('{.equiv #s}', '{.equiv #s firstline=true comments=true assume_pos=true insertstars=2 align=right monospace=true final=equiv}')
       .replace('x=1 or x=-1', 'x=1 or x=-1\n#|   "end"')),
     plain: cell('What is $1+1$?\n#| answer: 2\n#| mode: equivalent'),
+    // final: the older spellings are the new ones (false is none, true is form), and a cell that does not say leaves the check of the last line to the default
+    legacy: cell(GOOD.replace('{.equiv #s}', '{.equiv #s final=false}')),
+    strict: cell(GOOD.replace('{.equiv #s}', '{.equiv #s final=true}')),
   });
+  const optionsOf = result => JSON.parse(unescape(/data-equiv="([^"]*)"/.exec(result.html)[1])).inputs[0].options;
+  assert.equal(legacy.status, 0, legacy.output);
+  assert.deepEqual([optionsOf(legacy), optionsOf(strict)], [{ final: 'none' }, { final: 'form' }]);
   assert.equal(page.status, 0, page.output);
   const html = page.html.replace(/&quot;/g, '"');
   assert.match(html, /data-mode="equiv"/);
@@ -94,7 +102,7 @@ test('a cell builds its host, its data and the dependency of the runtime, and on
   assert.equal(data.inputs.length, 1);
   assert.deepEqual(data.inputs[0].answer, ['x^2-1=0', '(x-1)*(x+1)=0', 'x=1 or x=-1', '"end"']);
   assert.deepEqual(data.inputs[0].initial, ['x^2-1=0']);
-  assert.deepEqual(data.inputs[0].options, { assumepos: true, comments: true, firstline: true, insertstars: 2 });
+  assert.deepEqual(data.inputs[0].options, { assumepos: true, comments: true, final: 'equiv', firstline: true, insertstars: 2 });
   assert.equal(data.inputs[0].align, 'right');
   assert.equal(data.inputs[0].monospace, true);
   assert.match(data.packageHash, /^[a-f0-9]{64}$/);

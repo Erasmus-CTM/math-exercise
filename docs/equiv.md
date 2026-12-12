@@ -47,18 +47,32 @@ Written on the div as `key=value`:
 | `calculus=true` | STACK's calculus option for the equivalence test |
 | `hideequiv=true`, `hidedomain=true` | leave out the equivalence signs, or the domain, in the argument shown |
 | `forbidfloat=true` | refuse decimal numbers in the lines |
-| `final=false` | do not require that the last line is equivalent to the model answer's last line (the default is to require it) |
+| `final=form`/`equiv`/`none` | how the last line of the answer is checked against the last line of the model answer. `form` (the default): it is the same expression up to the order of terms and factors and of the sides of an equation (STACK's `ATEqualComAss`: `x=3 or x=2` is `x=2 or x=3`, `(2+x)*(x-2)=0` is `(x-2)*(x+2)=0`, and `x^2=1` is not `x^2-1=0`). `equiv`: it is equivalent to it (a restated first line is equivalent too, see below). `none`: not checked. `final=false` is `none`, `final=true` is `form` |
 | `insertstars=0..5` | where STACK inserts the missing `*` (as the option of the input) |
 | `checkvars=0..20` | how many variables are checked in a line |
 | `align=left\|right`, `monospace=true` | how the boxes look |
 
 ## An argument is more than its result
 
-A learner who writes only the result of the model answer (`x=2 or x=3`) has not argued anything. So, by default, when the model answer has two lines or
-more (comments do not count), a cell asks for two things: the first line of the answer is the model answer's first line (`firstline`), and the answer has at
-least two lines (`minlines`). A one-line answer, or an answer that starts somewhere else, is marked down and says why ("An argument needs at least two lines
-..." / "You have used the wrong first line in your argument!"). Write `firstline=false` where several starting lines are fine, and `minlines=0` where the
-result alone is an answer, and the cell has the grade of the equivalence test alone. A model answer of one line asks for neither.
+A learner who writes only the result of the model answer (`x=2 or x=3`), or only the start of it, has not argued anything. So, by default, a cell asks for three
+things of an argument, and a cell whose model answer has two lines or more (comments do not count) asks for all three:
+
+1. **the first line** of the answer is the model answer's first line (`firstline`: STACK's `ATEquivFirst`). A different start is refused on the line: "You have used
+   the wrong first line in your argument!".
+2. **at least two lines** that are not comments (`minlines`). A one-line answer is marked down and says why ("An argument needs at least two lines ...").
+3. **every step is equivalent to the one before it** (STACK's `ATEquiv`), and **the last line is the model answer's last line in form** (`final=form`): the same
+   expression up to the order of terms and factors, of the operands of `and`/`or`, and of the sides of an equation (STACK's `ATEqualComAss`). `x=3 or x=2`
+   ends the argument of the model answer `x=2 or x=3`; `x^2=1` does not, and neither does `(x-1)*(x+1)=0`, which is only equivalent to it.
+
+The last check is by form, not by value, because the first line of a correct argument is always equivalent to its last: with all three checks by equivalence an
+answer that writes the given first line again (`x^2-5*x+6=0` twice), or rewrites it once without solving anything, would have full marks. A line that
+only restates the previous one is still a valid step; it does not bring the argument to the model answer's form, so the answer is marked down
+("The argument does not end with the result that the exercise asks for.").
+
+Write `firstline=false` where several starting lines are fine, `minlines=0` where the result alone is an answer. Write `final=equiv` where any equivalent last line
+is an answer (the learner can then finish with the starting line: a cell with this option cannot tell an argument from a restated first line, so it is for cells that
+check something else too) and `final=none` where the last line is not checked. A model answer of one line asks for neither the first line nor a second line,
+but its last line is still the form that the cell asks for (`x=2` is not `x=1+1` until the cell says `final=equiv`).
 
 An `allowempty` attribute is not an option of a cell (an empty answer is not graded); the build stops if a cell has one. If STACK's equivalence test itself
 fails on an answer that the lines admitted, the answer has no marks and the cell says that it could not be graded; the check of the others is not harmed.
@@ -68,7 +82,7 @@ fails on an answer that the lines admitted, the answer has no marks and the cell
 **Check** first reads every line with the same admission as every STACK input (ctm-checkers). A line that is not an expression, an
 argument that mixes expressions and equations, or a first line that is not the model answer's (`firstline`) is refused, with a message
 on the line, and is not graded. A valid argument is graded: every step has to be equivalent to the line before it, and (unless
-`final=false`) the last line has to be equivalent to the last line of the model answer. A line that takes too long to check (30 seconds in a check of lines, a minute in a
+`final=equiv` or `final=none`) the last line has to be the last line of the model answer in form (`final`, above). A line that takes too long to check (30 seconds in a check of lines, a minute in a
 grade) says that it is too large to check and the worker is replaced. A wrong argument is shown back as STACK's own typeset
 argument, with the step where it breaks marked.
 

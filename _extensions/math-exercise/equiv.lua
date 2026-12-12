@@ -11,9 +11,9 @@
 --
 -- The text of the div is the first lines of the learner's argument (it may be empty); the cell's `answer:` is the model answer, one
 -- line of the argument per line, written in the syntax that the learner uses. Attributes of the div (all but id are options of STACK's
--- input, written as key=value): firstline, comments, assume_pos, assume_real, calculus, hideequiv, hidedomain, forbidfloat, final
--- (true or false), insertstars (0 to 5), checkvars (0 to 20), minlines (0 to 20), align (left or right), monospace (true or false). An argument is more than
--- its result: when the model answer has two lines or more, the first line of the answer must be the model answer's (firstline=false turns that off)
+-- input, written as key=value): firstline, comments, assume_pos, assume_real, calculus, hideequiv, hidedomain, forbidfloat
+-- (true or false), final (form, equiv or none), insertstars (0 to 5), checkvars (0 to 20), minlines (0 to 20), align (left or right), monospace (true or
+-- false). An argument is more than its result: when the model answer has two lines or more, the first line of the answer must be the model answer's (firstline=false turns that off)
 -- and the answer must have two lines (minlines=0 turns that off); a cell that asks for allowempty stops the build (an empty answer is not graded).
 -- This module only reads the notation and checks its bounds: the page grades with ctm-stack's equivalence worker (docs/equiv.md).
 local M = {}
@@ -63,8 +63,11 @@ local function parseAttributes(text)
   return attrs, classes
 end
 
-local BOOLEANS = {"firstline", "comments", "assume_pos", "assume_real", "calculus", "hideequiv", "hidedomain", "forbidfloat", "final",
+local BOOLEANS = {"firstline", "comments", "assume_pos", "assume_real", "calculus", "hideequiv", "hidedomain", "forbidfloat",
   "monospace"}
+-- `final`: how the last line of the answer is checked against the last line of the model answer: its form (default), its value, or not at all.
+-- true and false are the older spellings of form and none.
+local FINAL = {form = "form", equiv = "equiv", none = "none", ["true"] = "form", ["false"] = "form"}
 local INTEGERS = {insertstars = {0, 5}, checkvars = {0, 20}, minlines = {0, 20}}
 
 -- The lines of a text (the div's or the model answer's): bounded in number and length, no control characters.
@@ -89,6 +92,7 @@ local function specOf(attrs, body, cell)
   local known = {id = true, align = true}
   for _, key in ipairs(BOOLEANS) do known[key] = true end
   for key in pairs(INTEGERS) do known[key] = true end
+  known.final = true
   if attrs.allowempty ~= nil then
     fail("equiv " .. name .. ": allowempty is not an option of a cell: an empty answer is not graded (leave the attribute out)")
   end
@@ -102,6 +106,10 @@ local function specOf(attrs, body, cell)
       if value ~= "true" and value ~= "false" then fail("equiv " .. name .. ": " .. key .. " must be true or false, not " .. value) end
       options[key] = value == "true"
     end
+  end
+  if attrs.final ~= nil then
+    options.final = FINAL[attrs.final]
+    if not options.final then fail("equiv " .. name .. ": final must be form, equiv or none, not " .. attrs.final) end
   end
   for key, range in pairs(INTEGERS) do
     local value = attrs[key]

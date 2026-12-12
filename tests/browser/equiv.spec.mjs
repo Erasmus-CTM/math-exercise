@@ -165,6 +165,44 @@ test('an argument is more than its result: one line, or a first line that is not
   await expect(feedback(cell)).toContainText('at least two lines');
 });
 
+// The audit of 2026-12-12 (F02): the first line of a correct argument is equivalent to its last, so the given line written again, or rewritten once without
+// solving anything, had full marks when the last line was only checked by equivalence. Wrong and trivial answers are graded in the real runtime, in every cell.
+// One test for each cell (a check is a few seconds of Maxima): the given line written again, three times, and the argument without its last line.
+for (const label of LABELS) {
+  test(`${label}: a trivial or unfinished argument is not full marks`, async ({page}) => {
+    const cell = await open(page, label);
+    const lines = (await model(page, label)).filter(line => !line.startsWith('"'));
+    const wrong = {
+      'the first line written again': [lines[0], lines[0]],
+      'the first line three times': [lines[0], lines[0], lines[0]],
+      'every line but the last': lines.slice(0, -1).length >= 2 ? lines.slice(0, -1) : null,
+    };
+    for (const [what, answer] of Object.entries(wrong)) {
+      if (!answer) continue;
+      await write(page, cell, answer);
+      await check(cell);
+      await expect(feedback(cell).locator('.math-fb-ok'), `${label}: ${what}`).toHaveCount(0);
+      await expect(cell.locator('.math-equiv'), `${label}: ${what}`).not.toHaveClass(/math-input-ok/);
+      await expect(feedback(cell), `${label}: ${what}`).toContainText('does not end with the result');
+    }
+  });
+}
+
+test('the arguments of the audit are not full marks, a wrong end is not, and the same end written in another order is', async ({page}) => {
+  const cell = await open(page, 'equiv-chain');
+  for (const answer of [['x^2-5*x+6=0', 'x^2-5*x+6=0'], ['x^2-5*x+6=0', '0=x^2-5*x+6'], ['x^2-5*x+6=0', 'x^2=5*x-6'], ['x^2-5*x+6=0', '(x-2)*(x-3)=0', 'x=2 or x=4']]) {
+    await write(page, cell, answer);
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), answer.join(' / ')).toHaveCount(0);
+    await expect(feedback(cell).locator('.math-fb-wrong')).toBeVisible();
+  }
+  for (const answer of [['x^2-5*x+6=0', '(x-2)*(x-3)=0', 'x=3 or x=2'], ['x^2-5*x+6=0', 'x=3 or x=2']]) {
+    await write(page, cell, answer);
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), answer.join(' / ')).toBeVisible();
+  }
+});
+
 test('an expression chain shows its check mark, and a domain is shown with the brackets of the page (not the markers of STACK)', async ({page}) => {
   const chain = await open(page, 'equiv-mixed');
   await write(page, chain, ['x^2+2*x+1', '= (x+1)^2']);
