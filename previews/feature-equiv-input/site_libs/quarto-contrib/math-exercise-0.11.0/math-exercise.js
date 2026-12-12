@@ -1619,9 +1619,13 @@
             host.classList.add('math-input-wrong');
             out.push(equivMessage('math-fb-wrong', '✗ ', L.resWrong));
             if (result.ungraded) out.push(equivMessage('math-fb-err', '⚠ ', equivText('checkUngraded', 'This argument could not be graded. Check each line again.')));
-            else if (result.short) out.push(equivMessage('math-fb-note', '', equivText('checkShort', 'An argument needs at least two lines: the expression you start from, and the result, with your steps between them.')));
+            else if (result.short) out.push(equivMessage('math-fb-note', '', result.reason === 'repeat'
+              ? equivText('checkRepeat', 'A line that only repeats the line before it (in another order, or with the sides turned) does not count as a step. Add the steps that lead from the first line to the result.')
+              : result.reason === 'start'
+                ? equivText('checkStart', 'The argument starts with the result that the exercise asks for. Start from the expression you are given, and end with the result.')
+                : equivText('checkShort', 'An argument needs at least two lines: the expression you start from, and the result, with your steps between them.')));
             else if (result.steps === false) out.push(equivMessage('math-fb-note', '', equivText('checkSteps', 'Some steps do not follow from the line before them.')));
-            else if (result.last === false) out.push(equivMessage('math-fb-note', '', equivText('checkLast', 'The argument does not end with the result that the exercise asks for.')));
+            else if (result.last === false) out.push(equivMessage('math-fb-note', '', equivText('checkLast', 'The argument does not end with the result that the exercise asks for, in the form the exercise expects. The order of terms and factors does not matter, but 0.5 is not 1/2 and 2^(1/2) is not sqrt(2).')));
             if (result.argument) out.push(equivArgument(result.argument));
           }
           fbDiv.replaceChildren.apply(fbDiv, out);
