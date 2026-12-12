@@ -6,11 +6,11 @@
   },
   "ctm-checkers": {
     "repository": "Erasmus-CTM/ctm-checkers",
-    "commit": "ec62d3da87f42fa05a3c2bc3ed6fc3f421028250"
+    "commit": "6e0a402c2eae7da94955d073da11b850271e511e"
   },
   "ctm-stack": {
     "repository": "Erasmus-CTM/ctm-stack",
-    "commit": "ef162fd49f0b54773b558da79d4a2d3f3121a87a"
+    "commit": "ba2336faf6a7babbe5b9e301ba323048f7351841"
   },
   "ctm-assessment": {
     "repository": "Erasmus-CTM/ctm-assessment",
