@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`NOTICE`** (no behaviour change): states that math-exercise stores no vendored or derived third-party file, and names the projects it works next to and where their notices are (ctm-libs: coi-serviceworker MIT; ctm-checkers: the ports of STACK's proof library).
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

@@ -1,0 +1,31 @@
+math-exercise: notices of derived and vendored material
+=======================================================
+
+math-exercise is licensed AGPL-3.0-or-later (LICENSE).
+
+Vendored third-party files: none. This repository stores no third-party
+script, stylesheet, font, image or data set (the extension folder
+_extensions/math-exercise/ holds the project's own files only), and it holds no
+copy of ctm-libs. A site that installs math-exercise next to ctm-libs, ctm-checkers
+or the CTM Assessment package carries their files, and their notices come with
+them (ctm-libs: coi-serviceworker.js, MIT, Copyright (c) 2021 Guido Zuidhof; Sortable.js,
+MIT; the bundled packages of its Anthropic SDK build. ctm-checkers: the ports of STACK's
+proof and matching libraries, with the upstream copyright lines of Chris Sangwin 2023
+and Salvatore Mercuri 2024, and data of STACK). Each NOTICE lists the upstream file,
+copyright line, licence and pinned commit.
+
+Derived files: none. The following name another project and take no file from it:
+
+- docs/parsons.md and parsons-examples.qmd describe a drag-and-drop input whose
+  answer format and grading rules follow STACK's Parsons input and its proof library
+  (https://github.com/maths/moodle-qtype_stack). The code that does it is ctm-libs'
+  ui/ctm-parsons-input.js and ctm-checkers' ctm_checkers.parsons; this repository
+  contains the Lua reader of the author's notation (parsons.lua) only.
+- math-exercise.js and math-exercise.lua work next to pyodide-interaktiv (a fork of
+  coatless-quarto/pyodide) and reuse its Pyodide instance when the page has one; they
+  take no file from either.
+- The {jsxgraph} figures use jsxgraph/jsxgraph-quarto (installed by CI, commit
+  5cd0d1eeb85817922a75155aef135bec4c243a55 in .github/actions/quarto-dependencies);
+  it is not stored here and keeps its own licence.
+
+The examples (_includes/, *.qmd) are written by the CTM team under the project licence.
