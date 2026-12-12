@@ -1,0 +1,116 @@
+---
+title: "Equivalence reasoning"
+lang: en
+format: html
+filters: [_filters/example-source.lua, math-exercise]
+---
+
+Write an argument line by line, one step on each line. **Enter** starts a new line, **Shift+Enter** starts a new line with a copy of the
+current one, and **Check** grades the whole argument with STACK's own equivalence tests: every step has to be equivalent to the line
+before it (and the argument has to end with the result that the exercise asks for). The source beneath each activity shows how it is
+written; `docs/equiv.md` describes the syntax. These cells grade in the Maxima runtime that CTM Assessment serves from this site, so they
+work without a connection once the page has loaded; the runtime (about 4 MB compressed) is downloaded when you first press **Check**.
+
+## A chain of equivalent steps
+
+Solve the equation by writing a chain of equivalent equations. Use `or` between solutions: `x=2 or x=3`.
+
+```{math-exercise}
+#| label: equiv-chain
+Solve $x^2-5x+6=0$.
+
+::: {.equiv #solve}
+x^2-5*x+6=0
+:::
+#| answer: |
+#|   x^2-5*x+6=0
+#|   (x-2)*(x-3)=0
+#|   x=2 or x=3
+```
+
+## The first line is given
+
+With `firstline=true` the argument has to start with the line that the exercise gives. This is STACK's `ATEquivFirst`.
+
+```{math-exercise}
+#| label: equiv-firstline
+Solve $x^2-4=0$ and start from the given equation.
+
+::: {.equiv #solve firstline=true}
+x^2-4=0
+:::
+#| answer: |
+#|   x^2-4=0
+#|   (x-2)*(x+2)=0
+#|   x=2 or x=-2
+```
+
+## Comments between the steps
+
+With `comments=true` a line in double quotes is a comment: it is shown with the argument, but it is not a step, and the grade
+looks at the other lines. Try `"factorise the left side"` between two steps.
+
+```{math-exercise}
+#| label: equiv-comments
+Solve $x^2-9=0$ and say what you do in each step.
+
+::: {.equiv #solve comments=true}
+x^2-9=0
+:::
+#| answer: |
+#|   x^2-9=0
+#|   "factorise the left side"
+#|   (x-3)*(x+3)=0
+#|   x=3 or x=-3
+```
+
+## Positive variables
+
+With `assume_pos=true` the variables are taken to be positive, so `x=3` follows from `x^2=9`; without it the step would lose the
+solution $x=-3$.
+
+```{math-exercise}
+#| label: equiv-assume-pos
+Here $x>0$ is a length. Solve $x^2=9$.
+
+::: {.equiv #solve assume_pos=true}
+x^2=9
+:::
+#| answer: |
+#|   x^2=9
+#|   x=3
+```
+
+## An argument with a wrong step
+
+The step from `x^2=4` to `x=2` loses the solution $x=-2$, so it is not an equivalence. Type that argument (or any argument with a step
+that does not follow) and press Check: the answer is marked down and the line where the argument breaks is shown with a red arrow.
+
+```{math-exercise}
+#| label: equiv-wrong-step
+Solve $x^2=4$. Try writing `x=2` as the second line to see what the check says about a step that does not follow.
+
+::: {.equiv #solve}
+x^2=4
+:::
+#| answer: |
+#|   x^2=4
+#|   x=2 or x=-2
+```
+
+## Expressions and equations are not mixed
+
+An argument is a chain of expressions or a chain of equations. A line that is an expression after a line that is an equation is
+refused before the grade, with a message on the line. Write `x^2+2*x+1` and then `(x+1)^2` for a chain of expressions.
+
+```{math-exercise}
+#| label: equiv-mixed
+Rewrite $x^2+2x+1$ as a square, in steps that are equal expressions.
+
+::: {.equiv #rewrite}
+x^2+2*x+1
+:::
+#| answer: |
+#|   x^2+2*x+1
+#|   (x+1)^2
+```

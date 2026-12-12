@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Equivalence reasoning (arguments written line by line).** A fenced div `::: {.equiv #solve}` in an exercise cell, with the model
+  answer in `#| answer: |` (one line of the argument on each line), makes STACK's equivalence reasoning input: ctm-libs draws it (one
+  box for each line, with the check of the line under it, 44px targets and 16px text on a phone), and the argument is graded by STACK's
+  own `ATEquiv` / `ATEquivFirst` in the Maxima runtime of ctm-stack, not in Pyodide (no Python is started for a page whose cells are all
+  equivalence cells). The options `firstline`, `comments`, `assume_pos`, `assume_real`, `calculus`, `hideequiv`, `hidedomain`,
+  `forbidfloat`, `final`, `insertstars`, `checkvars`, `align`, `monospace` are written on the div as `key=value`; the lines are read by the
+  shared admission of ctm-checkers (a line that is not an expression, mixed reasoning and a first line that is not the model answer's are refused
+  with a message on the line); a wrong argument is shown back as STACK's typeset argument. The runtime (about 4 MB compressed) is served from the page's own
+  site and is requested when the first line is checked; a page without an equiv cell carries none of it, and the page needs no connection once it is loaded
+  (with `assets: local` for the page's own maths). A new example page, `equiv-examples.qmd` ("Equivalence reasoning", in the navigation, each example with its
+  source), and `docs/equiv.md`. Needs ctm-stack (new pin in `.github/pins.json`, installed next to ctm-libs and ctm-checkers; the CI action stages the
+  runtime package) and the commits of `.github/pins.json` for ctm-libs 0.10.0 and ctm-checkers. Tests: `tests/equiv.test.mjs` (the build and
+  its refusals), `tests/browser/equiv.spec.mjs` (a correct chain, a wrong step, hostile lines, with every other origin refused, no request of
+  the runtime on a page without a cell, Pixel 7 and iPhone 13).
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

@@ -1,0 +1,111 @@
+// Equivalence reasoning cells (docs/equiv.md): what the Lua filter builds from `::: {.equiv #id}`, the sources it refuses at build time, and
+// that a page without such a cell carries nothing of the runtime.
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { install, renderEnv } from './helpers/ctm-libs.mjs';
+import { ctmStack, install as installStack, skipReason } from './helpers/ctm-stack.mjs';
+
+const fence = String.fromCharCode(96).repeat(3);
+const unescape = text => text.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const cell = (body, options = ['#| label: solve']) => [fence + '{math-exercise}', ...options, body, fence].join('\n');
+const GOOD = ['Solve it.', '', '::: {.equiv #s}', 'x^2-1=0', ':::', '#| answer: |', '#|   x^2-1=0', '#|   (x-1)*(x+1)=0', '#|   x=1 or x=-1'].join('\n');
+
+function render(sources, { stack = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'math-equiv-'));
+  try {
+    cpSync(new URL('../_extensions/math-exercise', import.meta.url), join(dir, '_extensions/math-exercise'), { recursive: true });
+    install(dir);
+    if (stack && ctmStack) installStack(dir);
+    return Object.entries(sources).map(([name, text]) => {
+      writeFileSync(join(dir, name + '.qmd'), '---\nformat: html\nfilters: [math-exercise]\n---\n\n' + text + '\n');
+      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000 });
+      let html = '';
+      try { html = readFileSync(join(dir, name + '.html'), 'utf8'); } catch (e) { /* a refused source writes none */ }
+      let libs = [];
+      try { libs = readdirSync(join(dir, name + '_files', 'libs', 'quarto-contrib')); } catch (e) { /* none */ }
+      return { name, status: result.status, output: result.stdout + result.stderr, html, libs };
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const refused = (result, pattern) => {
+  assert.notEqual(result.status, 0, result.name + ' should stop the build');
+  assert.match(result.output, pattern, result.name);
+};
+
+test('the Lua notation: refusals at build time, before anything of the runtime is needed', () => {
+  const sources = {
+    noanswer: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::'),
+    noid: cell('Solve.\n\n::: {.equiv}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    unknown: cell('Solve.\n\n::: {.equiv #s fancy=true}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    badbool: cell('Solve.\n\n::: {.equiv #s comments=yes}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    badint: cell('Solve.\n\n::: {.equiv #s insertstars=9}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    badalign: cell('Solve.\n\n::: {.equiv #s align=middle}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    two: cell('Solve.\n\n::: {.equiv #a}\nx=1\n:::\n\n::: {.equiv #b}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    // with variables the options come first, as that syntax needs them
+    variables: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::', ['#| label: solve', '#| variables: |', '#|   a: 1', '#| answer: |', '#|   x=1']),
+    pool: cell(GOOD + '\n#| pool: true'),
+    partial: cell(GOOD + '\n#| partial-credit: true'),
+    checker: cell(GOOD + '\n#| checker: |\n#|   True'),
+    mode: cell(GOOD + '\n#| mode: equivalent'),
+    unclosed: cell('Solve.\n\n::: {.equiv #s}\nx=1\n#| answer: |\n#|   x=1'),
+    toolong: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n' + Array.from({length: 201}, (_, i) => '#|   x=' + i).join('\n')),
+    longline: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n#|   x=' + '1+'.repeat(300) + '1'),
+    fields: cell('Solve $y$ too: _[ ]\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+  };
+  const results = render(sources);
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  refused(by.noanswer, /needs the model answer/);
+  refused(by.noid, /needs an id/);
+  refused(by.unknown, /unknown attribute fancy/);
+  refused(by.badbool, /comments must be true or false/);
+  refused(by.badint, /insertstars must be a whole number from 0 to 5/);
+  refused(by.badalign, /align must be left or right/);
+  refused(by.two, /one equiv input/);
+  refused(by.variables, /does not combine with the option variables/);
+  refused(by.pool, /does not combine with a pool/);
+  refused(by.partial, /does not combine with partial-credit/);
+  refused(by.checker, /does not combine with the option checker/);
+  refused(by.mode, /has mode equiv, not equivalent/);
+  refused(by.unclosed, /not closed/);
+  refused(by.toolong, /more than 200 lines/);
+  refused(by.longline, /longer than 500 characters/);
+  refused(by.fields, /does not combine with answer fields/);
+});
+
+test('a cell builds its host, its data and the dependency of the runtime, and only on a page that has one', { skip: skipReason }, () => {
+  const [page, plain] = render({
+    page: cell(GOOD.replace('{.equiv #s}', '{.equiv #s firstline=true comments=true assume_pos=true insertstars=2 align=right monospace=true}')
+      .replace('x=1 or x=-1', 'x=1 or x=-1\n#|   "end"')),
+    plain: cell('What is $1+1$?\n#| answer: 2\n#| mode: equivalent'),
+  });
+  assert.equal(page.status, 0, page.output);
+  const html = page.html.replace(/&quot;/g, '"');
+  assert.match(html, /data-mode="equiv"/);
+  assert.match(html, /<div class="math-equiv" id="math-exercise-1-equiv-s" data-equiv-name="s"><ol class="math-equiv-static"><li><code>x\^2-1=0<\/code><\/li>/);
+  const data = JSON.parse(unescape(/data-equiv="([^"]*)"/.exec(page.html)[1]));
+  assert.equal(data.inputs.length, 1);
+  assert.deepEqual(data.inputs[0].answer, ['x^2-1=0', '(x-1)*(x+1)=0', 'x=1 or x=-1', '"end"']);
+  assert.deepEqual(data.inputs[0].initial, ['x^2-1=0']);
+  assert.deepEqual(data.inputs[0].options, { assumepos: true, comments: true, firstline: true, insertstars: 2 });
+  assert.equal(data.inputs[0].align, 'right');
+  assert.equal(data.inputs[0].monospace, true);
+  assert.match(data.packageHash, /^[a-f0-9]{64}$/);
+  assert.ok(page.libs.some(name => name.startsWith('ctm-stack-equiv')), page.libs.join());
+  assert.ok(page.libs.some(name => name.startsWith('ctm-equiv-input')));
+  assert.ok(page.libs.some(name => name.startsWith('ctm-checkers-stack')));
+  // the Check button has no legend of the Python syntax, and the text of the page holds no answer key outside the cell's data
+  assert.match(html, /<button type="button" class="btn btn-light math-legend-btn" hidden(="")?>/);
+  // a page without an equiv cell: nothing of the runtime, the widget or the STACK admission
+  assert.equal(plain.status, 0, plain.output);
+  assert.ok(!plain.libs.some(name => /ctm-stack|ctm-equiv|ctm-checkers-stack/.test(name)), plain.libs.join());
+  assert.doesNotMatch(plain.html, /equiv-client|data-equiv=/);
+});
+
+test('a page whose ctm-stack is missing says what to install', () => {
+  const [page] = render({ page: cell(GOOD) }, { stack: false });
+  refused(page, /needs ctm-stack/);
+});

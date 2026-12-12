@@ -1388,6 +1388,7 @@
         variant: poolTasks ? idx : null,
         fields: fieldIds.map(function (id, i) { return [id, fieldLabel(i), document.getElementById(id).value.trim()]; }),
         matrices: collectDynamicMatrixInputs(questionDiv), parsons: parsonsSpecs.map(function (spec) { return [spec.name, parsonsEditors[spec.name] ? parsonsEditors[spec.name].read().json : '']; }),
+        equiv: equivEditor ? equivEditor.read().text : null,
         options: identityOptions, revision: revision });
     }
     function safeResult(result) {
@@ -1429,7 +1430,7 @@
       questionDiv.querySelectorAll('.math-input').forEach(function (input) {
         input.classList.remove('math-input-ok', 'math-input-dependent', 'math-input-partial', 'math-input-wrong', 'math-input-err');
       });
-      questionDiv.querySelectorAll('.math-parsons').forEach(function (host) {
+      questionDiv.querySelectorAll('.math-parsons, .math-equiv').forEach(function (host) {
         host.classList.remove('math-input-ok', 'math-input-partial', 'math-input-wrong', 'math-input-err');
       });
       fbDiv.innerHTML = '';
@@ -1490,6 +1491,159 @@
       return inputs;
     }
 
+    // Equivalence reasoning input (docs/equiv.md): ctm-libs' widget in the host the Lua filter left in the question. The argument is graded by
+    // STACK's own equivalence tests in the Maxima runtime that ctm-stack serves (CTMEquivRuntime), never in Pyodide, and the runtime is
+    // downloaded when the learner first checks.
+    var equivData = null, equivEditor = null, equivMissing = false, equivTable = null;
+    try { equivData = JSON.parse(cell.dataset.equiv || 'null'); } catch (e) {}
+    function equivLabels() {
+      if (!equivTable) { try { equivTable = CTMLocales.table('equiv', ME_CFG.lang); } catch (error) { equivTable = {}; } }
+      return equivTable;
+    }
+    function equivText(key, fallback) { var value = equivLabels()[key]; return typeof value === 'string' && value ? value : fallback; }
+    function equivTeX(element, tex) {
+      if (typeof renderMathInElementFn !== 'function') { element.textContent = tex; return; }
+      element.textContent = '\\(' + tex + '\\)';
+      renderMathInQuestion(element);
+    }
+    function setupEquiv() {
+      if (!equivData || !equivData.inputs || !equivData.inputs.length) return;
+      var spec = equivData.inputs[0];
+      var host = questionDiv.querySelector('.math-equiv');
+      if (!host) throw new Error('math-exercise: the equiv input ' + spec.name + ' has no place in the question');
+      var stackAdmission = window.CTMCheckersStack && window.CTMCheckersStack.admission;
+      if (!window.EquivInput || !window.CTMEquivRuntime || !stackAdmission || typeof stackAdmission.admitEquiv !== 'function') {
+        console.warn('math-exercise: the equivalence reasoning input is not loaded. Update CTM Assessment.');
+        equivMissing = true;
+        var note = document.createElement('p');
+        note.className = 'math-equiv-missing'; note.setAttribute('role', 'alert');
+        note.textContent = equivText('equivMissing', 'The equivalence reasoning input could not load. Update CTM Assessment.');
+        host.appendChild(note);
+        return;
+      }
+      var factory = window.EquivInput.create({labels: equivLabels(), renderTeX: equivTeX,
+        onChange: function () { clearAssessmentAfterResize(); }});
+      equivEditor = factory.mount(host, {name: spec.name, monospace: !!spec.monospace, align: spec.align,
+        lines: spec.initial && spec.initial.length ? spec.initial : ['']});
+    }
+    function equivClient() {
+      return window.CTMEquivRuntime.open({packageHash: equivData.packageHash});
+    }
+    // The verdict of the engine on the lines: the check under each line and the messages about the argument as a whole.
+    function showEquivVerdict(seq, verdict) {
+      if (!verdict) { equivEditor.setValidation({seq: seq, state: 'error', lines: [], messages: []}); return; }
+      equivEditor.setValidation({seq: seq, state: verdict.valid ? 'valid' : 'invalid', lines: verdict.lines || [], messages: verdict.messages || []});
+    }
+    // STACK's own typeset argument of a check that failed (steps that follow, steps that do not): a block of TeX that the widget's
+    // tags (!OR!, !AND!, ...) have been replaced in with the words of the page's language. Written with textContent, then typeset.
+    function equivArgument(tex) {
+      var box = document.createElement('div');
+      box.className = 'math-equiv-argument';
+      var title = document.createElement('div');
+      title.className = 'math-equiv-argument-title';
+      title.textContent = equivText('argumentTitle', 'Your argument, line by line');
+      var body = document.createElement('div');
+      body.className = 'math-equiv-argument-body';
+      var shown = window.EquivInput && window.EquivInput.applyTags ? window.EquivInput.applyTags(tex, equivLabels()) : tex;
+      if (typeof renderMathInElementFn === 'function') { body.textContent = '\\[' + shown + '\\]'; renderMathInQuestion(body); }
+      else { body.textContent = shown; body.classList.add('math-equiv-tex-raw'); }
+      box.append(title, body);
+      return box;
+    }
+    function equivMessage(className, symbol, text) {
+      var line = document.createElement('div');
+      line.className = className;
+      line.textContent = symbol + text;
+      return line;
+    }
+    async function runEquivCheck() {
+      feedbackHandle?.reset('run');
+      if (feedbackHandle) feedbackHandle.cancel();
+      checkedEvidence = null;
+      var snapshot = localSnapshot(), client = null, cancelSlow = function () {}, stopNote = null;
+      checkBtn.disabled = true;
+      if (feedbackBtn) feedbackBtn.disabled = true;
+      var notice = function (text) {
+        var line = document.createElement('div');
+        line.className = 'math-fb-checking';
+        line.textContent = text;
+        fbDiv.replaceChildren(line);
+        return line;
+      };
+      try {
+        if (equivMissing || !equivEditor) throw Object.assign(new Error(equivText('equivMissing', 'The equivalence reasoning input could not load. Update CTM Assessment.')), {equivMissing: true});
+        var spec = equivData.inputs[0], read = equivEditor.read(), seq = equivEditor.seq;
+        if (!read.text.trim()) {
+          fbDiv.replaceChildren(equivMessage('math-fb-empty', '', L.resEmpty));
+          equivEditor.setValidation({seq: seq, state: 'blank', lines: [], messages: []});
+          return;
+        }
+        client = equivClient();
+        var loading = !client.running;
+        notice(loading ? equivText('checkLoading', 'Loading the equivalence checker…') : L.checking);
+        // A check that takes long can be stopped: the worker is replaced at the next check. Loading the runtime has the load limit.
+        cancelSlow = globalThis.MathExerciseRuntime.whenSlow(loading ? globalThis.MathExerciseRuntime.loadTimeout : SLOW_CHECK_MS, function () {
+          var note = stopNote = document.createElement('div');
+          note.className = 'math-fb-checking';
+          note.textContent = (loading ? L.slowLoad : L.slowCheck) + ' ';
+          var stopBtn = document.createElement('button');
+          stopBtn.type = 'button';
+          stopBtn.className = 'btn btn-sm btn-outline-danger math-stop-btn';
+          stopBtn.textContent = L.stop;
+          stopBtn.addEventListener('click', function () { client.stop('Stopped by the learner'); });
+          note.appendChild(stopBtn);
+          fbDiv.replaceChildren(note);
+        });
+        var options = Object.assign({}, spec.options);
+        var result = await client.grade({answer: read.text, teacher: spec.answer.join('\n'), options: options});
+        cancelSlow();
+        if (snapshot !== localSnapshot()) return;
+        var host = equivEditor.element.parentNode || equivEditor.element;
+        host.classList.remove('math-input-ok', 'math-input-wrong', 'math-input-err');
+        var out = [];
+        if (result.status === 'blank') {
+          out.push(equivMessage('math-fb-empty', '', L.resEmpty));
+          equivEditor.setValidation({seq: seq, state: 'blank', lines: [], messages: []});
+        } else if (result.status === 'invalid') {
+          host.classList.add('math-input-err');
+          showEquivVerdict(seq, result.input);
+          out.push(equivMessage('math-fb-err', '⚠ ', equivText('checkInvalid', 'Some lines could not be read. Correct the marked lines and check again.')));
+        } else {
+          showEquivVerdict(seq, result.input);
+          var stored = {status: result.passed ? 'correct' : 'incorrect', score: result.passed ? 1 : 0};
+          checkedEvidence = {snapshot: snapshot, results: [stored]};
+          if (result.passed) {
+            host.classList.add('math-input-ok');
+            out.push(equivMessage('math-fb-ok', '✓ ', L.resCorrect));
+          } else {
+            host.classList.add('math-input-wrong');
+            out.push(equivMessage('math-fb-wrong', '✗ ', L.resWrong));
+            if (result.steps === false) out.push(equivMessage('math-fb-note', '', equivText('checkSteps', 'Some steps do not follow from the line before them.')));
+            else if (result.last === false) out.push(equivMessage('math-fb-note', '', equivText('checkLast', 'The argument does not end with the result that the exercise asks for.')));
+            if (result.argument) out.push(equivArgument(result.argument));
+          }
+          fbDiv.replaceChildren.apply(fbDiv, out);
+          publishStoredResult([stored]);
+          return;
+        }
+        fbDiv.replaceChildren.apply(fbDiv, out);
+      } catch (error) {
+        var stopped = /Stopped by the learner/.test(String(error && error.message));
+        var text = stopped ? L.errStopped
+          : error && error.equivMissing ? error.message
+          : error && error.kind === 'author' ? equivText('checkAuthor', 'The model answer of this exercise could not be read. Tell the teacher.')
+          : equivText('checkRuntime', 'The equivalence checker could not run. Reload the page and try again.');
+        if (!stopped) console.warn('math-exercise: equivalence check failed', error);
+        fbDiv.replaceChildren(equivMessage('math-fb-err', '⚠ ', text));
+      } finally {
+        cancelSlow();
+        if (stopNote && stopNote.isConnected) stopNote.remove();
+        checkBtn.disabled = false;
+        if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
+      }
+    }
+    setupEquiv();
+
     function fillInitialValues() {
       var values = JSON.parse(cell.dataset.initialValues || '[]');
       if (!values.length) return;
@@ -1534,6 +1688,7 @@
     // ---- Check ----
     async function runCheck() {
       if (checkBtn.disabled) return;
+      if (mode === 'equiv') return runEquivCheck();
       feedbackHandle?.reset('run');
       refreshFields();
       if (feedbackHandle) feedbackHandle.cancel();
@@ -1897,6 +2052,7 @@
           var zeroSized = Object.keys(structuredInputs).some(function (name) {
             return structuredInputs[name].rows === 0 || structuredInputs[name].cols === 0;
           });
+          if (equivEditor) responses.push({label: equivData.inputs[0].name, value: equivEditor.read().text, element: null});
           if (!checkOpts.responseSource && !zeroSized && !responses.some(function (field) { return field.value; })) throw new Error(L.needAnswerFirst);
           var external = checkOpts.responseSource ? await collectCustomResponse(fieldIds, checkOpts, true, structuredInputs) : null;
           if (before !== localSnapshot()) throw new Error('The response changed. Request feedback again.');
@@ -1992,7 +2148,9 @@
         cell.querySelectorAll('button.math-check-btn, button.math-pool-reload').forEach(function (button) { button.disabled = true; });
       }
     });
-    if (cells.length) ensurePyodide().catch(function (e) {
+    // A page whose cells are all equivalence reasoning cells grades in Maxima: Python is not started for it.
+    var python = Array.prototype.some.call(cells, function (cell) { return cell.dataset.mode !== 'equiv'; });
+    if (python) ensurePyodide().catch(function (e) {
       console.warn('math-exercise: Pyodide preload failed (use Retry to restart Python):', e);
     });
     try { await ensureKatex(); }
