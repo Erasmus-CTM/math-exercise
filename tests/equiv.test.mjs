@@ -158,7 +158,10 @@ test('a model answer that STACK does not take as input, or that cannot have full
     mixed: ['x^2-1=0', '= (x-1)*(x+1)', 'x=1'],
     text: ['x^2=9', 'x=ascii(51)'],
   };
-  const results = render(Object.fromEntries(Object.entries(stopped).map(([name, lines]) => [name, model(lines)])));
+  // every cell of a page is checked, not the first only: the good cell comes first, the bad one after it
+  const named = (label, lines) => model(lines).replace('#| label: solve', '#| label: ' + label);
+  const results = render({...Object.fromEntries(Object.entries(stopped).map(([name, lines]) => [name, model(lines)])),
+    second: named('first-cell', ['x^2=9', 'x=3 or x=-3']) + '\n\n' + named('second-cell', ['x^2=-1', 'false'])});
   const by = Object.fromEntries(results.map(r => [r.name, r]));
   refused(by.system, /does not take the model answer as input.*Lists are not allowed when reasoning by equivalence/s);
   refused(by.norealsolution, /the model answer graded against itself does not have full marks: a step does not follow/);
@@ -166,7 +169,9 @@ test('a model answer that STACK does not take as input, or that cannot have full
   refused(by.mixed, /does not take the model answer as input.*mix both/s);
   // a function that makes a text is refused by the admission, before the runtime starts; the others are the check of the model answers of the page, by cell and label
   refused(by.text, /equiv s, the model answer, line 2 `x=ascii\(51\)`: The function ascii makes a text/);
-  for (const result of results.filter(result => result.name !== 'text')) assert.match(result.output, /equiv solve:s: /, result.name);
+  refused(by.second, /equiv second-cell:s: .*graded against itself/);
+  assert.doesNotMatch(by.second.output, /first-cell:s: /);
+  for (const result of results.filter(result => !['text', 'second'].includes(result.name))) assert.match(result.output, /equiv solve:s: /, result.name);
 });
 
 test('a model answer that STACK takes, with every option of the cell, builds; the options apply to the model answer as to a learner\'s', { skip: skipReason }, () => {
