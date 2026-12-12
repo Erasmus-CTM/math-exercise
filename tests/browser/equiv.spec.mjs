@@ -132,9 +132,12 @@ async function model(page, label) {
 }
 
 test('the model answer of every cell of the page is full marks against itself, in the real runtime', async ({page}) => {
-  await page.goto(PAGE, {waitUntil: 'domcontentloaded'});
-  const found = await page.locator('.math-exercise-cell[data-equiv]').evaluateAll(list => list.map(n => n.dataset.label));
-  expect(found).toEqual(LABELS);       // a new example is added to the list above, which keeps this test honest
+  await open(page, LABELS[0]);       // waits for the first input: the page may reload once for the service worker that makes it cross-origin isolated
+  let found = [];
+  await expect(async () => {            // the first load may reload once (the service worker): ask again
+    found = await page.locator('.math-exercise-cell[data-equiv]').evaluateAll(list => list.map(n => n.dataset.label));
+    expect(found).toEqual(LABELS);      // a new example is added to the list above, which keeps this test honest
+  }).toPass({timeout: 30000});
   for (const label of found) {
     const cell = await open(page, label);
     await write(page, cell, await model(page, label));
@@ -144,7 +147,6 @@ test('the model answer of every cell of the page is full marks against itself, i
 });
 
 test('an argument is more than its result: one line, or a first line that is not the exercise\'s, is not full marks in any example', async ({page}) => {
-  await page.goto(PAGE, {waitUntil: 'domcontentloaded'});
   for (const label of LABELS) {
     const cell = await open(page, label);
     const lines = (await model(page, label)).filter(line => !line.startsWith('"'));
