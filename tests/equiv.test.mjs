@@ -14,7 +14,7 @@ const unescape = text => text.replace(/&quot;/g, '"').replace(/&lt;/g, '<').repl
 const cell = (body, options = ['#| label: solve']) => [fence + '{math-exercise}', ...options, body, fence].join('\n');
 const GOOD = ['Solve it.', '', '::: {.equiv #s}', 'x^2-1=0', ':::', '#| answer: |', '#|   x^2-1=0', '#|   (x-1)*(x+1)=0', '#|   x=1 or x=-1'].join('\n');
 
-function render(sources, { stack = true } = {}) {
+function render(sources, { stack = true, env = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'math-equiv-'));
   try {
     cpSync(new URL('../_extensions/math-exercise', import.meta.url), join(dir, '_extensions/math-exercise'), { recursive: true });
@@ -22,7 +22,7 @@ function render(sources, { stack = true } = {}) {
     if (stack && ctmStack) installStack(dir);
     return Object.entries(sources).map(([name, text]) => {
       writeFileSync(join(dir, name + '.qmd'), '---\nformat: html\nfilters: [math-exercise]\n---\n\n' + text + '\n');
-      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000 });
+      const result = spawnSync(process.env.QUARTO || 'quarto', ['render', name + '.qmd'], { cwd: dir, env: { ...renderEnv, ...env }, encoding: 'utf8', timeout: 180000 });
       let html = '';
       try { html = readFileSync(join(dir, name + '.html'), 'utf8'); } catch (e) { /* a refused source writes none */ }
       let libs = [];
@@ -55,6 +55,8 @@ test('the Lua notation: refusals at build time, before anything of the runtime i
     toolong: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n' + Array.from({length: 201}, (_, i) => '#|   x=' + i).join('\n')),
     longline: cell('Solve.\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n#|   x=' + '1+'.repeat(300) + '1'),
     fields: cell('Solve $y$ too: _[ ]\n\n::: {.equiv #s}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    allowempty: cell('Solve.\n\n::: {.equiv #s allowempty=true}\nx=1\n:::\n#| answer: |\n#|   x=1'),
+    minlines: cell('Solve.\n\n::: {.equiv #s minlines=21}\nx=1\n:::\n#| answer: |\n#|   x=1'),
   };
   const results = render(sources);
   const by = Object.fromEntries(results.map(r => [r.name, r]));
@@ -74,6 +76,8 @@ test('the Lua notation: refusals at build time, before anything of the runtime i
   refused(by.toolong, /more than 200 lines/);
   refused(by.longline, /longer than 500 characters/);
   refused(by.fields, /does not combine with answer fields/);
+  refused(by.allowempty, /allowempty is not an option of a cell/);
+  refused(by.minlines, /minlines must be a whole number from 0 to 20/);
 });
 
 test('a cell builds its host, its data and the dependency of the runtime, and only on a page that has one', { skip: skipReason }, () => {
@@ -94,7 +98,9 @@ test('a cell builds its host, its data and the dependency of the runtime, and on
   assert.equal(data.inputs[0].align, 'right');
   assert.equal(data.inputs[0].monospace, true);
   assert.match(data.packageHash, /^[a-f0-9]{64}$/);
-  assert.ok(page.libs.some(name => name.startsWith('ctm-stack-equiv')), page.libs.join());
+  // the folder of the dependency is named after the version of ctm-stack (its _extension.yml), not after the version of ctm-libs
+  const stackVersion = /^version:\s*(\S+)/m.exec(readFileSync(join(ctmStack, '_extension.yml'), 'utf8'))[1];
+  assert.ok(page.libs.includes('ctm-stack-equiv-' + stackVersion), page.libs.join());
   assert.ok(page.libs.some(name => name.startsWith('ctm-equiv-input')));
   assert.ok(page.libs.some(name => name.startsWith('ctm-checkers-stack')));
   // the Check button has no legend of the Python syntax, and the text of the page holds no answer key outside the cell's data
@@ -108,4 +114,27 @@ test('a cell builds its host, its data and the dependency of the runtime, and on
 test('a page whose ctm-stack is missing says what to install', () => {
   const [page] = render({ page: cell(GOOD) }, { stack: false });
   refused(page, /needs ctm-stack/);
+});
+
+test('the model answer and the lines filled in beforehand are read at build time by the admission of the learner\'s lines', { skip: skipReason }, () => {
+  const model = lines => ['Solve it.', '', '::: {.equiv #s}', 'x^2-1=0', ':::', '#| answer: |', ...lines.map(line => '#|   ' + line)].join('\n');
+  const results = render({
+    string: cell(model(['x^2-1=0', 'x+"q"=0'])),
+    scientific: cell(model(['x^2-1=0', 'x=1e10'])),
+    letAfterEquals: cell(model(['x^2-1=0', '= let x=1'])),
+    prefilled: cell(['Solve it.', '', '::: {.equiv #s}', 'x^2-1=0', 'x=', ':::', '#| answer: |', '#|   x^2-1=0', '#|   x=1'].join('\n')),
+    good: cell(GOOD),
+  });
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  refused(by.string, /the model answer, line 2 `x\+"q"=0`: A text in quotes is a comment/);
+  refused(by.scientific, /the model answer, line 2 `x=1e10`: Forbidden function: displaysci/);
+  refused(by.letAfterEquals, /the model answer, line 2 `= let x=1`/);
+  refused(by.prefilled, /the lines filled in beforehand, line 2 `x=`/);
+  assert.equal(by.good.status, 0, by.good.output);
+});
+
+test('a build without node says that it did not read the model answer, and goes on', { skip: skipReason }, () => {
+  const [page] = render({ page: cell(GOOD) }, { env: { MATH_EXERCISE_NODE: '/nonexistent/node', CTM_STACK_NODE: '/nonexistent/node' } });
+  assert.equal(page.status, 0, page.output);
+  assert.match(page.output, /node could not run, so the model answer of .* was not read at build time/);
 });

@@ -12,7 +12,9 @@
 -- The text of the div is the first lines of the learner's argument (it may be empty); the cell's `answer:` is the model answer, one
 -- line of the argument per line, written in the syntax that the learner uses. Attributes of the div (all but id are options of STACK's
 -- input, written as key=value): firstline, comments, assume_pos, assume_real, calculus, hideequiv, hidedomain, forbidfloat, final
--- (true or false), insertstars (0 to 5), checkvars (0 to 20), align (left or right), monospace (true or false), allowempty.
+-- (true or false), insertstars (0 to 5), checkvars (0 to 20), minlines (0 to 20), align (left or right), monospace (true or false). An argument is more than
+-- its result: when the model answer has two lines or more, the first line of the answer must be the model answer's (firstline=false turns that off)
+-- and the answer must have two lines (minlines=0 turns that off); a cell that asks for allowempty stops the build (an empty answer is not graded).
 -- This module only reads the notation and checks its bounds: the page grades with ctm-stack's equivalence worker (docs/equiv.md).
 local M = {}
 
@@ -62,8 +64,8 @@ local function parseAttributes(text)
 end
 
 local BOOLEANS = {"firstline", "comments", "assume_pos", "assume_real", "calculus", "hideequiv", "hidedomain", "forbidfloat", "final",
-  "monospace", "allowempty"}
-local INTEGERS = {insertstars = {0, 5}, checkvars = {0, 20}}
+  "monospace"}
+local INTEGERS = {insertstars = {0, 5}, checkvars = {0, 20}, minlines = {0, 20}}
 
 -- The lines of a text (the div's or the model answer's): bounded in number and length, no control characters.
 local function linesOf(text, what, name)
@@ -87,6 +89,9 @@ local function specOf(attrs, body, cell)
   local known = {id = true, align = true}
   for _, key in ipairs(BOOLEANS) do known[key] = true end
   for key in pairs(INTEGERS) do known[key] = true end
+  if attrs.allowempty ~= nil then
+    fail("equiv " .. name .. ": allowempty is not an option of a cell: an empty answer is not graded (leave the attribute out)")
+  end
   for key in pairs(attrs) do
     if not known[key] then fail("equiv " .. name .. ": unknown attribute " .. key) end
   end
@@ -109,11 +114,10 @@ local function specOf(attrs, body, cell)
   if attrs.align ~= nil and attrs.align ~= "left" and attrs.align ~= "right" then fail("equiv " .. name .. ": align must be left or right") end
   spec.align = attrs.align or "left"
   spec.monospace = options.monospace == true
-  options.monospace, options.allowempty = nil, nil
+  options.monospace = nil
   -- The engine's names of the two options that STACK writes with an underscore.
   options.assumepos, options.assume_pos = options.assume_pos, nil
   options.assumereal, options.assume_real = options.assume_real, nil
-  spec.allowempty = attrs.allowempty == "true"
   spec.options = options
   spec.initial = linesOf(body, "the first lines", name)
   local answer = cell.answer

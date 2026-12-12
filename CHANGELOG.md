@@ -9,13 +9,22 @@
   equivalence cells). The options `firstline`, `comments`, `assume_pos`, `assume_real`, `calculus`, `hideequiv`, `hidedomain`,
   `forbidfloat`, `final`, `insertstars`, `checkvars`, `align`, `monospace` are written on the div as `key=value`; the lines are read by the
   shared admission of ctm-checkers (a line that is not an expression, mixed reasoning and a first line that is not the model answer's are refused
-  with a message on the line); a wrong argument is shown back as STACK's typeset argument. The runtime (about 4 MB compressed) is served from the page's own
+  with a message on the line); a wrong argument is shown back as STACK's typeset argument. The runtime (about 4 MB compressed, about 26 MB when the server does not compress) is served from the page's own
   site and is requested when the first line is checked; a page without an equiv cell carries none of it, and the page needs no connection once it is loaded
   (with `assets: local` for the page's own maths). A new example page, `equiv-examples.qmd` ("Equivalence reasoning", in the navigation, each example with its
   source), and `docs/equiv.md`. Needs ctm-stack (new pin in `.github/pins.json`, installed next to ctm-libs and ctm-checkers; the CI action stages the
   runtime package) and the commits of `.github/pins.json` for ctm-libs 0.10.0 and ctm-checkers. Tests: `tests/equiv.test.mjs` (the build and
   its refusals), `tests/browser/equiv.spec.mjs` (a correct chain, a wrong step, hostile lines, with every other origin refused, no request of
   the runtime on a page without a cell, Pixel 7 and iPhone 13).
+  Review fixes: a cell asks for an argument by default (when the model answer has two lines or more the first line of the answer is the model answer's, `firstline`,
+  and the answer has two lines at least, the new option `minlines`; `firstline=false` and `minlines=0` turn them off; a one-line answer is marked down and says
+  why, all six published examples checked); the markers of STACK's domain TeX (`!LEFTSQ!`, `!RIGHTR!`, ...) are replaced as on a card, and an expression chain
+  and a domain `x ∉ {0}` are shown in full; a text in quotes inside an expression is refused, and a fault of STACK's test on an admitted answer is no marks and a
+  message, not "could not run"; the model answer and the lines filled in beforehand are read by the admission at build time (`equiv-admit.mjs`, with node) and
+  the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
+  runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
+  step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
+  version of ctm-stack. Merge order: ctm-libs, ctm-checkers, ctm-stack, then this pull request (it needs `native/equiv-assets.lua` of ctm-stack).
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

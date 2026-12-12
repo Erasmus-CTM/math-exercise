@@ -9,7 +9,12 @@ Write an argument line by line, one step on each line. **Enter** starts a new li
 current one, and **Check** grades the whole argument with STACK's own equivalence tests: every step has to be equivalent to the line
 before it (and the argument has to end with the result that the exercise asks for). The source beneath each activity shows how it is
 written; `docs/equiv.md` describes the syntax. These cells grade in the Maxima runtime that CTM Assessment serves from this site, so they
-work without a connection once the page has loaded; the runtime (about 4 MB compressed) is downloaded when you first press **Check**.
+work without a connection once the page has loaded; the runtime (about 4 MB when the server compresses what it sends, about 26 MB when it does not) is
+downloaded when you first press **Check**.
+
+An argument is more than its result. When the model answer has two lines or more, a cell asks, unless the author says otherwise, that **the first line of the
+answer is the model answer's first line** (`firstline`, STACK's `ATEquivFirst`) and that the answer **has at least two lines** (`minlines`): writing only the
+result is marked down and says why. The author turns the first off with `firstline=false` and sets the second with `minlines=0`.
 
 ## A chain of equivalent steps
 
@@ -30,7 +35,8 @@ x^2-5*x+6=0
 
 ## The first line is given
 
-With `firstline=true` the argument has to start with the line that the exercise gives. This is STACK's `ATEquivFirst`.
+The argument has to start with the line that the exercise gives. This is STACK's `ATEquivFirst`, and it is the default when the model answer has two
+lines or more; `firstline=true` says it in the source. Try writing only `x=2 or x=-2`: it is marked down, and so is an answer of one line that starts with the given line.
 
 ```{math-exercise}
 #| label: equiv-firstline
@@ -113,4 +119,20 @@ x^2+2*x+1
 #| answer: |
 #|   x^2+2*x+1
 #|   (x+1)^2
+```
+
+## Any starting line
+
+With `firstline=false` the argument may start with any line, as long as every step follows and the argument ends with the result that the exercise asks for.
+Here `x^2=9` or `x^2-9=0` are both fine places to start.
+
+```{math-exercise}
+#| label: equiv-anystart
+Solve $x^2=9$. Start from the equation in the form you like.
+
+::: {.equiv #solve firstline=false}
+:::
+#| answer: |
+#|   x^2=9
+#|   x=3 or x=-3
 ```

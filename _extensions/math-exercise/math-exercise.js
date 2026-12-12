@@ -1532,7 +1532,7 @@
     // The verdict of the engine on the lines: the check under each line and the messages about the argument as a whole.
     function showEquivVerdict(seq, verdict) {
       if (!verdict) { equivEditor.setValidation({seq: seq, state: 'error', lines: [], messages: []}); return; }
-      equivEditor.setValidation({seq: seq, state: verdict.valid ? 'valid' : 'invalid', lines: verdict.lines || [], messages: verdict.messages || []});
+      equivEditor.setValidation({seq: seq, state: verdict.valid ? 'valid' : 'invalid', lines: verdict.lines || [], messages: verdict.messages || [], plainMessages: verdict.plainMessages === true});
     }
     // STACK's own typeset argument of a check that failed (steps that follow, steps that do not): a block of TeX that the widget's
     // tags (!OR!, !AND!, ...) have been replaced in with the words of the page's language. Written with textContent, then typeset.
@@ -1618,7 +1618,9 @@
           } else {
             host.classList.add('math-input-wrong');
             out.push(equivMessage('math-fb-wrong', '✗ ', L.resWrong));
-            if (result.steps === false) out.push(equivMessage('math-fb-note', '', equivText('checkSteps', 'Some steps do not follow from the line before them.')));
+            if (result.ungraded) out.push(equivMessage('math-fb-err', '⚠ ', equivText('checkUngraded', 'This argument could not be graded. Check each line again.')));
+            else if (result.short) out.push(equivMessage('math-fb-note', '', equivText('checkShort', 'An argument needs at least two lines: the expression you start from, and the result, with your steps between them.')));
+            else if (result.steps === false) out.push(equivMessage('math-fb-note', '', equivText('checkSteps', 'Some steps do not follow from the line before them.')));
             else if (result.last === false) out.push(equivMessage('math-fb-note', '', equivText('checkLast', 'The argument does not end with the result that the exercise asks for.')));
             if (result.argument) out.push(equivArgument(result.argument));
           }
@@ -1631,6 +1633,7 @@
         var stopped = /Stopped by the learner/.test(String(error && error.message));
         var text = stopped ? L.errStopped
           : error && error.equivMissing ? error.message
+          : error && error.code === 'equiv-call-timeout' ? equivText('checkTooLarge', 'This line is too large to check. Make it shorter or simpler, and check again.')
           : error && error.kind === 'author' ? equivText('checkAuthor', 'The model answer of this exercise could not be read. Tell the teacher.')
           : equivText('checkRuntime', 'The equivalence checker could not run. Reload the page and try again.');
         if (!stopped) console.warn('math-exercise: equivalence check failed', error);

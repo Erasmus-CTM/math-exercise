@@ -950,6 +950,28 @@ local function buildExercise(el, state)
       local python = os.getenv('MATH_EXERCISE_PYTHON') or (pandoc.system.os == 'mingw32' and 'python' or 'python3')
       equivPackage = register({folder = stackFolder, project = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file),
         version = tostring(ctm.version), python = python})
+      -- The model answer and the lines filled in beforehand are read by the admission that the learner's lines are read by, here, at build time:
+      -- a model answer that no learner could write stops the build with the line and the message (equiv-admit.mjs, run with node).
+      local cells = {}
+      for _, spec in ipairs(equivSpecs) do
+        cells[#cells + 1] = {name = spec.name, options = spec.options, answer = spec.answer, initial = spec.initial}
+      end
+      local node = os.getenv('MATH_EXERCISE_NODE') or os.getenv('CTM_STACK_NODE') or 'node'
+      local checked, reply = pcall(pandoc.pipe, node, {quarto.utils.resolve_path('equiv-admit.mjs')},
+        quarto.json.encode({bundle = pandoc.path.join({checkersFolder, part.script}), cells = cells}))
+      local verdict = checked and pcall(quarto.json.decode, reply) and quarto.json.decode(reply) or nil
+      if type(verdict) ~= 'table' then
+        io.stderr:write('math-exercise: node could not run, so the model answer of ' .. (opts['label'] or eid) ..
+          ' was not read at build time (install node, or set MATH_EXERCISE_NODE to it)\n')
+        io.stderr:flush()
+      elseif type(verdict.problems) == 'table' and #verdict.problems > 0 then
+        local lines = {}
+        for _, problem in ipairs(verdict.problems) do
+          lines[#lines + 1] = 'equiv ' .. problem.name .. ', ' .. problem.what .. (problem.line > 0 and (', line ' .. problem.line) or '') ..
+            (problem.text ~= '' and (' `' .. problem.text .. '`') or '') .. ': ' .. problem.message
+        end
+        fail('math-exercise: the lines that the author wrote are not valid input of an equivalence reasoning cell: ' .. table.concat(lines, '; ') .. ' (blank lines are not counted in the numbering)')
+      end
     end
   end
 

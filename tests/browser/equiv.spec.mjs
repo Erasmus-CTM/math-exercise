@@ -125,6 +125,93 @@ test('lines that are not input are refused with a message on the line, and no pr
   expect(seen.errors).toEqual([]);
 });
 
+const LABELS = ['equiv-chain', 'equiv-firstline', 'equiv-comments', 'equiv-assume-pos', 'equiv-wrong-step', 'equiv-mixed', 'equiv-anystart'];
+async function model(page, label) {
+  const raw = await page.locator(`.math-exercise-cell[data-label="${label}"]`).getAttribute('data-equiv');
+  return JSON.parse(raw).inputs[0].answer;
+}
+
+test('the model answer of every cell of the page is full marks against itself, in the real runtime', async ({page}) => {
+  await page.goto(PAGE, {waitUntil: 'domcontentloaded'});
+  const found = await page.locator('.math-exercise-cell[data-equiv]').evaluateAll(list => list.map(n => n.dataset.label));
+  expect(found).toEqual(LABELS);       // a new example is added to the list above, which keeps this test honest
+  for (const label of found) {
+    const cell = await open(page, label);
+    await write(page, cell, await model(page, label));
+    await check(cell);
+    await expect(feedback(cell).locator('.math-fb-ok'), label).toBeVisible();
+  }
+});
+
+test('an argument is more than its result: one line, or a first line that is not the exercise\'s, is not full marks in any example', async ({page}) => {
+  await page.goto(PAGE, {waitUntil: 'domcontentloaded'});
+  for (const label of LABELS) {
+    const cell = await open(page, label);
+    const lines = (await model(page, label)).filter(line => !line.startsWith('"'));
+    for (const only of [lines[0], lines[lines.length - 1]]) {
+      await write(page, cell, [only]);
+      await check(cell);
+      await expect(feedback(cell).locator('.math-fb-ok'), `${label}: ${only}`).toHaveCount(0);
+      await expect(cell.locator('.math-equiv'), `${label}: ${only}`).not.toHaveClass(/math-input-ok/);
+    }
+  }
+  // a one-line answer that starts right says why: the argument needs two lines
+  const cell = await open(page, 'equiv-chain');
+  await write(page, cell, ['x^2-5*x+6=0']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-wrong')).toBeVisible();
+  await expect(feedback(cell)).toContainText('at least two lines');
+});
+
+test('an expression chain shows its check mark, and a domain is shown with the brackets of the page (not the markers of STACK)', async ({page}) => {
+  const chain = await open(page, 'equiv-mixed');
+  await write(page, chain, ['x^2+2*x+1', '= (x+1)^2']);
+  await check(chain);
+  await expect(feedback(chain).locator('.math-fb-ok')).toBeVisible();
+  await expect(chain.locator('.ctm-equiv-row').nth(1).locator('.ctm-equiv-symbol')).toContainText('checkmark');
+  const cell = await open(page, 'equiv-anystart');
+  await write(page, cell, ['1/x=1', 'x=1']);
+  await check(cell);
+  await expect(cell.locator('.ctm-equiv-row').first().locator('.ctm-equiv-domain')).toContainText('not');
+  await write(page, cell, ['sqrt(x)=2', 'x=4']);
+  await check(cell);
+  const domain = await cell.locator('.ctm-equiv-row').first().locator('.ctm-equiv-domain').textContent();
+  expect(domain).toContain('\\left[');
+  expect(await cell.textContent()).not.toMatch(/!(LEFT|RIGHT)(SQ|R)!/);
+});
+
+test('a text in quotes inside an expression is refused with a message, and the next check still works', async ({page}) => {
+  const seen = watch(page);
+  const cell = await open(page, 'equiv-anystart');
+  await write(page, cell, ['x^2=9', 'x+"ab"=0']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-err')).toBeVisible();
+  await expect(feedback(cell)).not.toContainText('could not run');
+  await expect(cell.locator('.ctm-equiv-row[data-state="invalid"] .ctm-equiv-message')).toContainText('comment');
+  await write(page, cell, ['x^2=9', 'x=3 or x=-3']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-ok')).toBeVisible();
+  expect(seen.errors).toEqual([]);
+});
+
+test('a refusal that echoes TeX of the learner is plain text; a wrong step has its arrow and no tick', async ({page}) => {
+  const cell = await open(page, 'equiv-chain');
+  await write(page, cell, ['x^2-5*x+6=0', 'x+y z\\(q\\)=0']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-err')).toBeVisible();
+  const message = cell.locator('.ctm-equiv-row[data-state="invalid"] .ctm-equiv-message').first();
+  await expect(message).toBeVisible();
+  expect(await message.locator('.katex, mjx-container, math').count()).toBe(0);
+  expect(await message.textContent()).toContain('\\(q\\)');
+  const wrong = await open(page, 'equiv-wrong-step');
+  await write(page, wrong, ['x^2=4', 'x=2']);
+  await check(wrong);
+  const row = wrong.locator('.ctm-equiv-row[data-step="wrong"]');
+  await expect(row).toHaveCount(1);
+  expect(await row.locator('.ctm-equiv-mark').evaluate(node => getComputedStyle(node).visibility)).toBe('hidden');
+  await expect(row.locator('.ctm-equiv-symbol')).toContainText('Leftarrow');
+});
+
 test('an empty answer is reported as empty', async ({page}) => {
   const cell = await open(page, 'equiv-chain');
   await cell.locator('.ctm-equiv-input').first().fill('');
@@ -176,6 +263,14 @@ for (const [name, device] of [['Pixel 7', 'Pixel 7'], ['iPhone 13', 'iPhone 13']
       await check(cell);
       await expect(feedback(cell).locator('.math-fb-ok')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      // Copy and Remove are icon buttons on the row of the box, 44px, with their words as names
+      const row = cell.locator('.ctm-equiv-row').nth(1);
+      const geometry = await row.evaluate(node => {
+        const box = node.querySelector('.ctm-equiv-input').getBoundingClientRect(), box2 = ['.ctm-equiv-copy', '.ctm-equiv-remove'].map(s => node.querySelector(s));
+        return box2.map(b => { const r = b.getBoundingClientRect(); return {dy: Math.abs((r.top + r.height / 2) - (box.top + box.height / 2)), width: r.width, height: r.height, name: b.getAttribute('aria-label')}; });
+      });
+      for (const button of geometry) { expect(button.dy).toBeLessThan(3); expect(button.width).toBeGreaterThanOrEqual(43.5); expect(button.height).toBeGreaterThanOrEqual(43.5); expect(button.name).toBeTruthy(); }
+      await cell.screenshot({path: process.env.EQUIV_SHOTS ? `${process.env.EQUIV_SHOTS}/math-exercise-v2-cell-${name.replace(' ', '-').toLowerCase()}.png` : undefined});
       const wrong = await open(page, 'equiv-wrong-step');
       await write(page, wrong, ['x^2=4', 'x=2']);
       await check(wrong);
