@@ -67,7 +67,7 @@ local BOOLEANS = {"firstline", "comments", "assume_pos", "assume_real", "calculu
   "monospace"}
 -- `final`: how the last line of the answer is checked against the last line of the model answer: its form (default), its value, or not at all.
 -- true and false are the older spellings of form and none.
-local FINAL = {form = "form", equiv = "equiv", none = "none", ["true"] = "form", ["false"] = "form"}
+local FINAL = {form = "form", equiv = "equiv", none = "none", ["true"] = "form", ["false"] = "none"}
 local INTEGERS = {insertstars = {0, 5}, checkvars = {0, 20}, minlines = {0, 20}}
 
 -- The lines of a text (the div's or the model answer's): bounded in number and length, no control characters.
