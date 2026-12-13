@@ -8,10 +8,15 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The suite takes 10-18 minutes on a hosted runner and grows with each example;
+    # 20 minutes cancelled a fully passing run on main (1cf8f3d) at the last test.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
