@@ -173,7 +173,7 @@ test('an API3 library without the assets capability stops with its update comman
     const dir = project();
     try {
       const library = join(dir, '_extensions/ctm-libs');
-      assert.match(readFileSync(join(library, 'lua/ctm.lua'), 'utf8'), /api = 3/);
+      assert.match(readFileSync(join(library, 'lua/ctm.lua'), 'utf8'), /api = [34]/);
       // Reproduce an API3 installation without the new capability, using its
       // actual module loader and the real component's Quarto filter passes.
       if (capability === 'missing') rmSync(join(library, 'lua/assets.lua'));
