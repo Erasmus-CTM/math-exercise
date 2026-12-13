@@ -39,3 +39,4 @@ __pycache__/
 /_feedback-source/
 /_jsxgraph-source/
 /_ci/
+.browser-cache/

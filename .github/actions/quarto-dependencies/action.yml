@@ -39,6 +39,12 @@ outputs:
   jsxgraph:
     description: The JSXGraph ref installed
     value: ${{ steps.refs.outputs.jsxgraph }}
+  py-exercise:
+    description: The py-exercise commit a review names (empty means main), for the page tests with several components
+    value: ${{ steps.review.outputs['py-exercise'] }}
+  pyodide-interaktiv:
+    description: The pyodide-interaktiv commit a review names (empty means main), for the page tests with several components
+    value: ${{ steps.review.outputs['pyodide-interaktiv'] }}
 runs:
   using: composite
   steps:

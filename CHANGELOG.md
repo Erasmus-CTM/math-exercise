@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **SymPy and the checkers' packages arrive in the page's start stage, before the first Check.** Each exercise adds to the page's one
+  list of Python packages (ctm-libs API level 4, `ctm.python`): SymPy for every mode that grades with it (not the drag-and-drop and
+  the equivalence reasoning ones), the exercise's `packages:`, and what its checker, or the checker of each generated variant,
+  imports (numpy, networkx, ...). The shared Python worker loads the list, with dependencies, in its background stage, once for the
+  whole page, together with what py-exercise and pyodide-interaktiv cells on the page ask for; a Check never waits for it longer than
+  it waits for the start of Python today. On a page that also has pyodide-interaktiv cells, only that extension's own packages are in the
+  start stage (its Run never waits for an exercise's packages); the rest follows in the background, and a Check that needs a package that
+  is on its way takes part in that download (every byte once). The lazy load at the first Check stays as the fallback (an older ctm-libs has no list, and
+  a package the list missed loads there). Tests: `tests/browser/preload.mjs` (one page per case, with the requests) and
+  `tests/browser/mixed.mjs` (pyodide-interaktiv cells, a py-exercise and a math-exercise on one page: each package once).
 - **Equivalence reasoning (arguments written line by line).** A fenced div `::: {.equiv #solve}` in an exercise cell, with the model
   answer in `#| answer: |` (one line of the argument on each line), makes STACK's equivalence reasoning input: ctm-libs draws it (one
   box for each line, with the check of the line under it, 44px targets and 16px text on a phone), and the argument is graded by STACK's
