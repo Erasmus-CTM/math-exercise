@@ -4,7 +4,8 @@ description: >
   the library of CTM Assessment (settings, languages, the Python runtime, AI
   feedback; `quarto add` also installs its ai-feedback alias), ctm-checkers,
   the Python checker library math-exercise grades with (its wheel and page
-  script), and the upstream JSXGraph extension (needed for graphical
+  script), ctm-stack with its staged Maxima runtime (the equivalence reasoning
+  cells grade in it), and the upstream JSXGraph extension (needed for graphical
   answers). The commits: .github/pins.json, and for review a head commit's
   `CTM-Review-Refs` trailer, read by the umbrella's
   tools/ci/review-dependencies.py (the one copy, at the pinned umbrella
@@ -19,6 +20,9 @@ inputs:
   ctm-checkers-ref:
     description: Erasmus-CTM/ctm-checkers commit (default the review ref, else the pin in .github/pins.json)
     default: ''
+  ctm-stack-ref:
+    description: Erasmus-CTM/ctm-stack commit (default the review ref, else the pin in .github/pins.json)
+    default: ''
   jsxgraph-ref:
     description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the commit CTM Assessment ships, 5cd0d1eeb85817922a75155aef135bec4c243a55)
     default: ''
@@ -29,6 +33,9 @@ outputs:
   ctm-checkers:
     description: The ctm-checkers commit installed
     value: ${{ steps.refs.outputs.ctm-checkers }}
+  ctm-stack:
+    description: The ctm-stack commit installed
+    value: ${{ steps.refs.outputs.ctm-stack }}
   jsxgraph:
     description: The JSXGraph ref installed
     value: ${{ steps.refs.outputs.jsxgraph }}
@@ -59,10 +66,11 @@ runs:
       env:
         LIBS: ${{ inputs.ctm-libs-ref || steps.review.outputs['ctm-libs'] || steps.pins.outputs['ctm-libs'] }}
         CHECKERS: ${{ inputs.ctm-checkers-ref || steps.review.outputs['ctm-checkers'] || steps.pins.outputs['ctm-checkers'] }}
+        STACK: ${{ inputs.ctm-stack-ref || steps.review.outputs['ctm-stack'] || steps.pins.outputs['ctm-stack'] }}
         JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || '5cd0d1eeb85817922a75155aef135bec4c243a55' }}
       run: |
-        { echo "ctm-libs=$LIBS"; echo "ctm-checkers=$CHECKERS"; echo "jsxgraph=$JSXGRAPH"; } >> "$GITHUB_OUTPUT"
-        echo "ctm-libs $LIBS, ctm-checkers $CHECKERS, JSXGraph $JSXGRAPH"
+        { echo "ctm-libs=$LIBS"; echo "ctm-checkers=$CHECKERS"; echo "ctm-stack=$STACK"; echo "jsxgraph=$JSXGRAPH"; } >> "$GITHUB_OUTPUT"
+        echo "ctm-libs $LIBS, ctm-checkers $CHECKERS, ctm-stack $STACK, JSXGraph $JSXGRAPH"
     - name: Fetch ctm-libs
       uses: actions/checkout@v4
       with:
@@ -77,7 +85,14 @@ runs:
         ref: ${{ steps.refs.outputs.ctm-checkers }}
         path: _ctm-checkers-source
         persist-credentials: false
-    - name: Install ctm-libs, ctm-checkers and JSXGraph
+    - name: Fetch ctm-stack
+      uses: actions/checkout@v4
+      with:
+        repository: Erasmus-CTM/ctm-stack
+        ref: ${{ steps.refs.outputs.ctm-stack }}
+        path: _ctm-stack-source
+        persist-credentials: false
+    - name: Install ctm-libs, ctm-checkers, ctm-stack and JSXGraph
       shell: bash
       run: |
         # Failures become annotations, readable without the raw log.
@@ -87,6 +102,10 @@ runs:
         test -f _extensions/ctm-libs/lua/checkers.lua || { echo "::error::this ctm-libs has no ctm.checkers (math-exercise 0.11 needs a ctm-libs from consolidation step 2 on)"; exit 1; }
         step quarto add ./_ctm-checkers-source --no-prompt
         test -f _extensions/ctm-checkers/checkers.json || { echo "::error::ctm-checkers was not installed"; find _extensions -maxdepth 3; exit 1; }
+        # ctm-stack holds the Maxima runtime that equivalence reasoning cells grade in; the runtime package is staged (hash-checked) beside the project.
+        step quarto add ./_ctm-stack-source --no-prompt
+        test -f _extensions/ctm-stack/native/equiv-assets.lua || { echo "::error::ctm-stack was not installed, or has no equivalence reasoning support"; find _extensions -maxdepth 3; exit 1; }
+        step python3 _ctm-stack-source/_extensions/ctm-stack/stage-native.py --download --output _ctm-stack-native
         # Canonical separate native producer; browser wheels stay unchanged.
         step python3 _ctm-checkers-source/tools/build_authoring.py --install-extension _extensions/ctm-checkers
         # git fetch accepts a tag, a branch or any commit GitHub serves for the
@@ -101,6 +120,8 @@ runs:
         test -n "$lua" || { echo "::error::JSXGraph extension was not installed"; find _extensions -maxdepth 3; exit 1; }
         echo "CTM_LIBS_EXTENSION=$GITHUB_WORKSPACE/_ctm-libs-source/_extensions/ctm-libs" >> "$GITHUB_ENV"
         echo "CTM_CHECKERS_EXTENSION=$GITHUB_WORKSPACE/_extensions/ctm-checkers" >> "$GITHUB_ENV"
+        echo "CTM_STACK_EXTENSION=$GITHUB_WORKSPACE/_extensions/ctm-stack" >> "$GITHUB_ENV"
+        echo "CTM_STACK_NATIVE_PACKAGE=$GITHUB_WORKSPACE/_ctm-stack-native" >> "$GITHUB_ENV"
         echo "CTM_CHECKERS_WHEEL=$GITHUB_WORKSPACE/_extensions/ctm-checkers/$(jq -r .wheel _extensions/ctm-checkers/checkers.json)" >> "$GITHUB_ENV"
         echo "CTM_VARIANTS_NATIVE=$GITHUB_WORKSPACE/_extensions/ctm-checkers/native-authoring" >> "$GITHUB_ENV"
         echo "PYTHONPATH=$GITHUB_WORKSPACE/_extensions/ctm-checkers/native-authoring:$GITHUB_WORKSPACE/_extensions/ctm-checkers/$(jq -r .wheel _extensions/ctm-checkers/checkers.json)" >> "$GITHUB_ENV"

@@ -15,6 +15,7 @@ project:
     - dynamic-matrix-tests.qmd
     - graph-theory.qmd
     - parsons-examples.qmd
+    - equiv-examples.qmd
     - examples.qmd
     - example.qmd
 
@@ -38,6 +39,8 @@ website:
         text: Open-ended assessment
       - href: parsons-examples.qmd
         text: Drag and drop
+      - href: equiv-examples.qmd
+        text: Equivalence reasoning
       - href: graphics-examples.qmd
         text: Graphical answers
       - href: vector-matrix-tests.qmd

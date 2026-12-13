@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+- **Equivalence reasoning (arguments written line by line).** A fenced div `::: {.equiv #solve}` in an exercise cell, with the model
+  answer in `#| answer: |` (one line of the argument on each line), makes STACK's equivalence reasoning input: ctm-libs draws it (one
+  box for each line, with the check of the line under it, 44px targets and 16px text on a phone), and the argument is graded by STACK's
+  own `ATEquiv` / `ATEquivFirst` in the Maxima runtime of ctm-stack, not in Pyodide (no Python is started for a page whose cells are all
+  equivalence cells). The options `firstline`, `comments`, `assume_pos`, `assume_real`, `calculus`, `hideequiv`, `hidedomain`,
+  `forbidfloat`, `final`, `insertstars`, `checkvars`, `align`, `monospace` are written on the div as `key=value`; the lines are read by the
+  shared admission of ctm-checkers (a line that is not an expression, mixed reasoning and a first line that is not the model answer's are refused
+  with a message on the line); a wrong argument is shown back as STACK's typeset argument. The runtime (about 4 MB compressed, about 26 MB when the server does not compress) is served from the page's own
+  site and is requested when the first line is checked; a page without an equiv cell carries none of it, and the page needs no connection once it is loaded
+  (with `assets: local` for the page's own maths). A new example page, `equiv-examples.qmd` ("Equivalence reasoning", in the navigation, each example with its
+  source), and `docs/equiv.md`. Needs ctm-stack (new pin in `.github/pins.json`, installed next to ctm-libs and ctm-checkers; the CI action stages the
+  runtime package) and the commits of `.github/pins.json` for ctm-libs 0.10.0 and ctm-checkers. Tests: `tests/equiv.test.mjs` (the build and
+  its refusals), `tests/browser/equiv.spec.mjs` (a correct chain, a wrong step, hostile lines, with every other origin refused, no request of
+  the runtime on a page without a cell, Pixel 7 and iPhone 13).
+  Review fixes: a cell asks for an argument by default (when the model answer has two lines or more the first line of the answer is the model answer's, `firstline`,
+  and the answer has two lines at least, the new option `minlines`; `firstline=false` and `minlines=0` turn them off; a one-line answer is marked down and says
+  why, all six published examples checked); the markers of STACK's domain TeX (`!LEFTSQ!`, `!RIGHTR!`, ...) are replaced as on a card, and an expression chain
+  and a domain `x ∉ {0}` are shown in full; a text in quotes inside an expression is refused, and a fault of STACK's test on an admitted answer is no marks and a
+  message, not "could not run"; the model answer and the lines filled in beforehand are read by the admission at build time (`equiv-admit.mjs`, with node) and
+  the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
+  runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
+  step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
+  version of ctm-stack. Audit fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
+  last line was only required to be equivalent to the model answer's and the first line of a correct argument is equivalent to its last. The last line is now compared
+  by form (STACK's `ATEqualComAss`: up to the order of terms and factors, of the parts of an `or` and of the sides of an equation); the new option `final` of a cell is
+  `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
+  `tests/browser/equiv.spec.mjs` grades trivial, unfinished and wrong arguments in every example, and the same end in another order; `docs/equiv.md` and the example page say what is
+  checked. Merge order: ctm-libs, ctm-checkers, ctm-stack, then this pull request (it needs `native/equiv-assets.lua` of ctm-stack).
+  Second review: a line that has the form of the line before it (the same line in another order, or with the sides turned) does not count toward `minlines`, and where an
+  argument may start anywhere (`firstline=false`) it may not start with the result: the result written twice, and a padding with repeated lines, are not full marks (the cell
+  says why: `repeat`, `start`), in every example of the page; the last line is compared after the plus/minus is written out as `or` and the inequalities are turned one way
+  (`x=+-2` is `x=2 or x=-2`, `2<x` is `x>2`), while `0.5` and `1/2`, `2^(1/2)` and `sqrt(2)` stay differences of form, which the message and `docs/equiv.md` say; the model answer
+  of every cell is validated and graded against itself when the page is built (ctm-stack's `native/equiv-build-check.mjs`, one Maxima start for the page), so a model answer
+  that STACK does not take as input (a list system), or that cannot have full marks (`x^2=-1` then `false`, a repeated line), stops the build, and a build without node 20 or later
+  stops with a message that says what to install (it was a warning); `tests/mutate-equiv-build.py` runs on a scratch copy and no longer changes the files of the repository.
+  `.github/pins.json` takes the heads of ctm-libs, ctm-checkers and ctm-stack of this round. One step from the given line to the result has full marks, as for STACK.
+  Third review: a line that has the form of any earlier line (not only the line just before it) does not count toward `minlines` (`A`, `B`, `A`, `B` has two lines that count), while
+  an argument that comes back to an earlier line is not refused for that; the start-at-the-result check is made only for `final=form`, so `final=equiv` and `final=none` take the
+  reverse chain (`x^2+2*x+1`, `=(x+1)^2` against `(x+1)^2`, `=x^2+2*x+1`); `docs/equiv.md` says that only exact restatements are caught (a rewrite such as `+0`, `4/2` or `1*x`
+  counts as a step) and what the build check costs (about 15 s for the first cell and 3 to 4 s for each further cell). `.github/pins.json` takes the new ctm-stack head.
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

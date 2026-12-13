@@ -319,3 +319,12 @@
 .math-parsons.math-input-ok { outline: 2px solid #198754; outline-offset: 3px; }
 .math-parsons.math-input-partial { outline: 2px solid #b58105; outline-offset: 3px; }
 .math-parsons.math-input-wrong, .math-parsons.math-input-err { outline: 2px solid #dc3545; outline-offset: 3px; }
+.math-equiv { margin: .75em 0; border-radius: .4em; }
+.math-equiv .math-equiv-static { margin: 0; padding-left: 1.6em; }
+.math-equiv.math-input-ok { outline: 2px solid #198754; outline-offset: 3px; }
+.math-equiv.math-input-wrong, .math-equiv.math-input-err { outline: 2px solid #dc3545; outline-offset: 3px; }
+.math-equiv-missing { color: #842029; }
+.math-fb-note { margin-top: .35em; }
+.math-equiv-argument { margin-top: .6em; padding: .5em .75em; border: 1px solid rgba(128, 128, 128, .45); border-radius: .4em; overflow-x: auto; max-width: 100%; }
+.math-equiv-argument-title { font-weight: 600; margin-bottom: .25em; }
+.math-equiv-argument-body.math-equiv-tex-raw { font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

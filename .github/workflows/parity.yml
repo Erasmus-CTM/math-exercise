@@ -67,6 +67,13 @@ jobs:
           ref: ${{ steps.review.outputs['ctm-checkers'] || steps.pins.outputs['ctm-checkers'] }}
           path: _ctm-checkers-source
           persist-credentials: false
+      - name: Fetch ctm-stack
+        uses: actions/checkout@v7
+        with:
+          repository: Erasmus-CTM/ctm-stack
+          ref: ${{ steps.review.outputs['ctm-stack'] || steps.pins.outputs['ctm-stack'] }}
+          path: _ctm-stack-source
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -89,6 +96,9 @@ jobs:
           CTM_COMPONENT_DEV: '1'
         run: |
           set -e
+          # The Maxima runtime of the equivalence reasoning cells (ctm-stack), staged once, hash-checked.
+          python _ctm-stack-source/_extensions/ctm-stack/stage-native.py --download --output "$PWD/_ctm-stack-native"
+          export CTM_STACK_NATIVE_PACKAGE="$PWD/_ctm-stack-native"
           # A commit or tag as it is; a branch name as fetched (origin/<branch>).
           ref="$BASE"
           git -C head rev-parse --verify --quiet "$ref^{commit}" > /dev/null || ref="origin/$BASE"
@@ -100,6 +110,7 @@ jobs:
           for build in base head; do
             (cd "$build"
              quarto add ../_ctm-libs-source --no-prompt > /dev/null
+             quarto add ../_ctm-stack-source --no-prompt > /dev/null
              quarto add ../_jsxgraph-source --no-prompt > /dev/null
              # math-exercise 0.11 and later grade with ctm-checkers; 0.10 has its own checker code.
              if grep -q 'ctm.checkers' _extensions/math-exercise/math-exercise.lua; then

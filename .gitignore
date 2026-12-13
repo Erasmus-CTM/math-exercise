@@ -20,17 +20,22 @@ __pycache__/
 
 # Locally installed dependencies (quarto add); never vendored here.
 # `quarto add` of ctm-libs also installs its ai-feedback alias; ctm-checkers
-# is the checker library math-exercise grades with.
+# is the checker library math-exercise grades with; ctm-stack holds the Maxima
+# runtime that equivalence reasoning cells grade in.
 /_extensions/ctm-libs/
 /_extensions/ctm-checkers/
+/_extensions/ctm-stack/
 /_extensions/ai-feedback/
 /_extensions/jsxgraph/
 /_extensions/*/ctm-libs/
 /_extensions/*/ctm-checkers/
+/_extensions/*/ctm-stack/
 /_extensions/*/ai-feedback/
 /_extensions/*/jsxgraph/
 /_ctm-libs-source/
 /_ctm-checkers-source/
+/_ctm-stack-source/
+/_ctm-stack-native/
 /_feedback-source/
 /_jsxgraph-source/
 /_ci/
