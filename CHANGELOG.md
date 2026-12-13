@@ -38,6 +38,10 @@
   that STACK does not take as input (a list system), or that cannot have full marks (`x^2=-1` then `false`, a repeated line), stops the build, and a build without node 20 or later
   stops with a message that says what to install (it was a warning); `tests/mutate-equiv-build.py` runs on a scratch copy and no longer changes the files of the repository.
   `.github/pins.json` takes the heads of ctm-libs, ctm-checkers and ctm-stack of this round. One step from the given line to the result has full marks, as for STACK.
+  Third review: a line that has the form of any earlier line (not only the line just before it) does not count toward `minlines` (`A`, `B`, `A`, `B` has two lines that count), while
+  an argument that comes back to an earlier line is not refused for that; the start-at-the-result check is made only for `final=form`, so `final=equiv` and `final=none` take the
+  reverse chain (`x^2+2*x+1`, `=(x+1)^2` against `(x+1)^2`, `=x^2+2*x+1`); `docs/equiv.md` says that only exact restatements are caught (a rewrite such as `+0`, `4/2` or `1*x`
+  counts as a step) and what the build check costs (about 15 s for the first cell and 3 to 4 s for each further cell). `.github/pins.json` takes the new ctm-stack head.
 - **Drag-and-drop answers on a phone.** `.github/pins.json` takes ctm-libs 0.9.1 (`180256b`): the widget stacks its regions below about
   32rem of its own width, takes taps as well as drags (tap an item to place it; tap a placed item for up, down and return), hides the
   long keyboard instructions on touch screens and shows a hint in an empty answer. Answers, grading and the STACK JSON are unchanged.

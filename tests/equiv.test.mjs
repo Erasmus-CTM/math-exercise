@@ -165,13 +165,25 @@ test('a model answer that STACK does not take as input, or that cannot have full
   const by = Object.fromEntries(results.map(r => [r.name, r]));
   refused(by.system, /does not take the model answer as input.*Lists are not allowed when reasoning by equivalence/s);
   refused(by.norealsolution, /the model answer graded against itself does not have full marks: a step does not follow/);
-  refused(by.repeats, /does not have full marks: it has lines that only repeat the line before them, so that fewer than minlines 2 lines count/);
+  refused(by.repeats, /does not have full marks: it has lines that only repeat a line before them, so that fewer than minlines 2 lines count/);
   refused(by.mixed, /does not take the model answer as input.*mix both/s);
   // a function that makes a text is refused by the admission, before the runtime starts; the others are the check of the model answers of the page, by cell and label
   refused(by.text, /equiv s, the model answer, line 2 `x=ascii\(51\)`: The function ascii makes a text/);
   refused(by.second, /equiv second-cell:s: .*graded against itself/);
   assert.doesNotMatch(by.second.output, /first-cell:s: /);
   for (const result of results.filter(result => !['text', 'second'].includes(result.name))) assert.match(result.output, /equiv solve:s: /, result.name);
+});
+
+test('a model answer that starts with its own last line stops the build where the last line is checked in form (final=form) and builds with final=equiv or final=none', { skip: skipReason }, () => {
+  const lines = ['x^2=9', 'x=3 or x=-3', 'x^2=9'];
+  const results = render({
+    form: model(lines, ' firstline=false'),
+    equiv: model(lines, ' firstline=false final=equiv'),
+    none: model(lines, ' firstline=false final=none'),
+  });
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  refused(by.form, /does not have full marks: it starts with its own last line, and the cell lets an argument start anywhere \(firstline=false\) and checks the last line in form \(final=form\)/);
+  for (const name of ['equiv', 'none']) assert.equal(by[name].status, 0, name + '\n' + by[name].output);
 });
 
 test('a model answer that STACK takes, with every option of the cell, builds; the options apply to the model answer as to a learner\'s', { skip: skipReason }, () => {
