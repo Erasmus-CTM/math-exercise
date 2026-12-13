@@ -1,6 +1,23 @@
 -- Register the component's already-parsed checker code and package array.
 -- The package collector owns Python import analysis and local subset checks.
-return function(ctm, checker, packages, label, variants)
+return function(ctm, checker, packages, label, variants, mode)
+  -- The page's Python packages (ctm-libs API 4 and later): what the exercise's checks need is
+  -- loaded in the page's start stage, before the first Check, instead of at the first Check.
+  -- SymPy grades every mode but the drag-and-drop (parsons) and the equivalence reasoning
+  -- (equiv) ones; the checker's own imports and the exercise's `packages` come with it.
+  -- An older ctm-libs has no list; Check then loads them as before.
+  if (tonumber(ctm.api) or 0) >= 4 then
+    local wanted = {}
+    for _, name in ipairs(packages) do table.insert(wanted, name) end
+    if mode ~= "parsons" and mode ~= "equiv" then table.insert(wanted, "sympy") end
+    -- A generated exercise's checker is a template; the checkers its variants send are read below.
+    ctm.python.add{packages = wanted, source = (not variants) and checker or nil, origin = "math-exercise " .. label .. " packages"}
+    if variants then
+      for _, record in ipairs(variants.variants) do
+        ctm.python.add{source = record.checker, origin = "math-exercise " .. label .. " variant " .. record.id .. " checker"}
+      end
+    end
+  end
   local imports = rawget(_G, "__ctmAuthorImports")
   if type(imports) ~= "table" or type(imports.add) ~= "function" then
     if ctm.assets and ctm.assets.mode() == "local" then

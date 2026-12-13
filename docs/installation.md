@@ -26,8 +26,11 @@ command.
 
 Requirements: Quarto 1.8.27 or later (the earliest version tested) and a browser. Students'
 browsers download Pyodide 0.28.3 and SymPy from jsDelivr: Pyodide starts loading
-in the background when a page with exercises opens and SymPy on the first
-**Check**. No `{pyodide}` block is needed; if a Pyodide extension is on the
+in the background when a page with exercises opens, and SymPy, the packages
+the page's checkers import and the exercises' `packages:` follow in that
+start stage (the page lists them when it is rendered, with the Python of the
+other CTM components on it), so the first **Check** finds them there; a package
+the list missed loads on the first **Check** as before. No `{pyodide}` block is needed; if a Pyodide extension is on the
 page, math-exercise reuses its runtime. The exercise scripts and styles are
 files the browser caches, loaded once per page.
 
