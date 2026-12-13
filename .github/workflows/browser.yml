@@ -8,10 +8,18 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # Pull requests share a group per PR (a newer push cancels the older run); every
+  # other run gets its own group, so runs on main are never queued behind or
+  # cancelled by another run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The suite takes 10-18 minutes on a hosted runner and grows with each example;
+    # 20 minutes cancelled a fully passing run on main (1cf8f3d) at the last test.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
