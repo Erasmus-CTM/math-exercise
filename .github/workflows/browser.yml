@@ -43,11 +43,12 @@ jobs:
       # with pyodide-interaktiv cells, a py-exercise and a math-exercise (the review names their commits).
       # The files come from jsDelivr and npm once and are served from the runner. A ctm-libs without the
       # page's package list (API level 4) skips both.
+      # Without a review ref, the branch the umbrella pins: pyodide-interaktiv's main has no ctm-libs of its own.
       - name: Fetch pyodide-interaktiv
         uses: actions/checkout@v7
         with:
           repository: Erasmus-CTM/pyodide-interaktiv
-          ref: ${{ steps.dependencies.outputs.pyodide-interaktiv || 'main' }}
+          ref: ${{ steps.dependencies.outputs.pyodide-interaktiv || 'feature/shared-feedback-integration' }}
           path: _pyodide-interaktiv-source
           persist-credentials: false
       - name: Fetch py-exercise

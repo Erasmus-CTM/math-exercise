@@ -1,7 +1,9 @@
 // One page with the three Python components: pyodide-interaktiv cells, a py-exercise and a
-// math-exercise. The page lists the packages of all of them once; the shared worker loads each in
-// its start stage, once, before the first Run or Check of any of them. Chromium with real Pyodide,
-// rendered by Quarto; see preload-harness.mjs for what it needs.
+// math-exercise. The page lists the packages of all of them once; the shared worker loads each once.
+// A Run does not wait for another component's packages: pyodide-interaktiv's own packages are its start
+// stage, the rest of the list follows in the background, and a Check that needs one shares its download.
+// A page of exercises only has the whole list in the start stage. Chromium with real Pyodide, rendered by
+// Quarto; see preload-harness.mjs for what it needs.
 //
 //   CTM_LIBS_EXTENSION=<ctm-libs>/_extensions/ctm-libs  CTM_CHECKERS_EXTENSION=<ctm-checkers extension folder> \
 //   CTM_PYODIDE_INTERAKTIV_EXTENSION=<pyodide-interaktiv>/_extensions/pyodide-interaktiv \
@@ -51,15 +53,19 @@ const once = async handle => {
     assert.ok(bytes <= (await H.pyodideFile(entry.file_name)).length, name + ' was fetched more than once');
   }
 };
-const packageRequests = (handle, from) => handle.log.requests.slice(from).filter(r => Object.values(packages).some(p => p.file_name === r.name)).map(r => r.name);
 
-await check('pyodide cells, a py-exercise and a math-exercise on one page: the union arrives once, before the first Run or Check', async () => {
+await check('pyodide cells, a py-exercise and a math-exercise on one page: the Run waits for its own packages only, the union arrives once', async () => {
   const h = await H.open(browser, site.base, 'mixed.html');
   const t = await H.whenReady(h);
   const atReady = fetched(h);
   results.push({label: 'mixed', ready: t, requests: h.log.requests.length, bytes: H.totalBytes(h.log), packages: atReady.length, packageBytes: H.sum(Object.values(H.fetchedPackages(h.log, packages)))});
-  assert.deepEqual(atReady, names(['pyodide_http', 'micropip', 'numpy', 'matplotlib', 'scipy', 'sympy']));
-  const at = h.log.requests.length;
+  // H1: ready follows pyodide_http, micropip and the pyodide-interaktiv cell's own closure (numpy, matplotlib); scipy (py-exercise)
+  // and SymPy (math-exercise) come after that, in the background.
+  // The background load starts as soon as stage 2 ends, so a first file of it may be in when the page notices that it is ready;
+  // what matters is that scipy and SymPy themselves (a second or more of downloading) are not.
+  const own = names(['pyodide_http', 'micropip', 'numpy', 'matplotlib']);
+  assert.ok(own.every(name => atReady.includes(name)), 'the cell\'s own packages at ready');
+  assert.deepEqual(atReady.filter(name => ['scipy', 'sympy', 'mpmath'].includes(name)), [], 'the other components\' packages are not waited for');
   // the pyodide-interaktiv cell, the py-exercise and both math-exercises are used
   const out = await H.run(h, 1);
   assert.ok(out.images + out.canvases > 0, 'the plot');
@@ -67,14 +73,20 @@ await check('pyodide cells, a py-exercise and a math-exercise on one page: the u
   await h.page.waitForSelector('.py-exercise-all-passed', {timeout: 120000});
   await h.page.fill('.math-exercise-cell input', '4');
   await h.page.click('.math-check-btn');
-  await h.page.waitForFunction(() => /correct|Correct|✓/.test(document.querySelector('.math-exercise-cell')?.innerText || ''), null, {timeout: 120000});
+  await h.page.waitForSelector('.math-exercise-cell .math-feedback-area .math-fb-ok', {timeout: 120000});
+  assert.match(await h.page.evaluate(() => document.querySelector('.math-exercise-cell .math-feedback-area').innerText), /\u2713/, 'the math answer is marked right');
+  // the union is there in the end (the background load goes on after the Checks, or the Checks shared it), each file once
+  const union = names(['pyodide_http', 'micropip', 'numpy', 'matplotlib', 'scipy', 'sympy']);
+  for (let waited = 0; JSON.stringify(fetched(h)) !== JSON.stringify(union); waited += 250) {
+    if (waited > 120000) assert.deepEqual(fetched(h), union, 'the page\'s packages did not all arrive');
+    await h.page.waitForTimeout(250);
+  }
   await h.page.waitForTimeout(500);
-  assert.deepEqual(packageRequests(h, at), [], 'no component fetched a package of the list again (the plot stays a PNG: an interactive canvas starts a second interpreter, which loads matplotlib itself)');
   assert.deepEqual(h.log.errors, []);
   await once(h); await h.context.close();
 });
 
-await check('a page without a pyodide-interaktiv cell: the exercises\' packages arrive once, each before its Check', async () => {
+await check('a page without a pyodide-interaktiv cell: the exercises\' packages arrive once, in the start stage, before the first Check', async () => {
   const h = await H.open(browser, site.base, 'exercises.html');
   await h.page.waitForSelector('.py-exercise-check');
   await h.page.evaluate(async () => { const py = await MathExerciseRuntime.ensurePyodide(); await py.whenSetup; });

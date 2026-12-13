@@ -7,7 +7,9 @@
   the equivalence reasoning ones), the exercise's `packages:`, and what its checker, or the checker of each generated variant,
   imports (numpy, networkx, ...). The shared Python worker loads the list, with dependencies, in its background stage, once for the
   whole page, together with what py-exercise and pyodide-interaktiv cells on the page ask for; a Check never waits for it longer than
-  it waits for the start of Python today. The lazy load at the first Check stays as the fallback (an older ctm-libs has no list, and
+  it waits for the start of Python today. On a page that also has pyodide-interaktiv cells, only that extension's own packages are in the
+  start stage (its Run never waits for an exercise's packages); the rest follows in the background, and a Check that needs a package that
+  is on its way takes part in that download (every byte once). The lazy load at the first Check stays as the fallback (an older ctm-libs has no list, and
   a package the list missed loads there). Tests: `tests/browser/preload.mjs` (one page per case, with the requests) and
   `tests/browser/mixed.mjs` (pyodide-interaktiv cells, a py-exercise and a math-exercise on one page: each package once).
 - **Equivalence reasoning (arguments written line by line).** A fenced div `::: {.equiv #solve}` in an exercise cell, with the model

@@ -60,20 +60,22 @@ const once = async handle => {
     assert.ok(bytes <= (await H.pyodideFile(entry.file_name)).length, name + ' was fetched more than once');
   }
 };
-// Type an answer into the first field and press Check; resolves with the exercise's feedback text.
+// Type an answer into the first field and press Check; resolves with the exercise's feedback text
+// once the exercise says the answer is right (a wrong answer or an error never shows math-fb-ok).
 async function answer(handle, text) {
   const at = handle.log.requests.length;
   await handle.page.fill('.math-exercise-cell input[type=text], .math-exercise-cell .math-input input, .math-exercise-cell input', text);
   await handle.page.click('.math-check-btn');
-  await handle.page.waitForFunction(() => /correct|Correct|incorrect|not yet|✓|✗|Not/.test(document.querySelector('.math-exercise-cell')?.innerText || ''), null, {timeout: 120000});
+  await handle.page.waitForSelector('.math-exercise-cell .math-feedback-area .math-fb-ok', {timeout: 120000});
   await handle.page.waitForTimeout(300);
-  return {late: packageRequests(handle, at), text: await handle.page.evaluate(() => document.querySelector('.math-exercise-cell').innerText)};
+  return {late: packageRequests(handle, at), text: await handle.page.evaluate(() => document.querySelector('.math-exercise-cell .math-feedback-area').innerText)};
 }
 
 await check('an exercise graded with SymPy: SymPy arrives in the start stage, before the first Check; the Check fetches nothing', async () => {
   const h = await started('equivalent');
   assert.deepEqual(h.atStart, names(['sympy']));
   const out = await answer(h, '4');
+  assert.match(out.text, /\u2713/, 'x = 4 is the right answer of 3x+2=14: ' + out.text);
   assert.deepEqual(out.late, [], 'the Check needed no download');
   assert.deepEqual(h.log.errors, []);
   await once(h); await h.context.close();
