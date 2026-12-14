@@ -5,7 +5,7 @@ import { test, expect, devices } from 'playwright/test';
 // not started for such a page.
 const PAGE = '/equiv-examples.html';
 const ORIGIN = 'http://127.0.0.1:4173';
-const RUNTIME = /\/(runtime-v3\/|equiv-worker\.js|equiv-language\.json)/;
+const RUNTIME = /\/(runtime-v4\/|equiv-worker\.js|equiv-language\.json)/;
 
 function watch(page) {
   const seen = {outside: [], runtime: [], pyodide: [], errors: []};
