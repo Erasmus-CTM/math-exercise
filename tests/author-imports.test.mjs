@@ -88,3 +88,33 @@ for (const malformed of ['boolean', 'invalid']) test('local mode diagnoses a ' +
   const cdn = run('cdn', false, malformed);
   assert.equal(cdn.status, 0, cdn.stderr);
 });
+// The page's package list (ctm.python, API level 4): SymPy for the modes that grade with it, the exercise's packages: and its checkers' imports.
+const python = fileURLToPath(new URL('./fixtures/author-imports-python.lua', import.meta.url));
+function added(api) {
+  const dir = mkdtempSync(join(tmpdir(), 'math-import-python-'));
+  try {
+    const input = join(dir, 'input.md');
+    writeFileSync(input, `---\napi: ${api}\n---\n`);
+    const result = spawnSync(quarto, ['pandoc', input, '--from', 'markdown', '--to', 'json', '--lua-filter', python], {
+      env: {...process.env, MATH_IMPORT_ADAPTER: adapter}, encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    // Pandoc's JSON writes an empty Lua table as an object.
+    const list = value => Array.isArray(value) ? value : Object.values(value);
+    return list(JSON.parse(JSON.parse(result.stdout).blocks[0].c[1])).map(call => ({...call, packages: call.packages && list(call.packages)}));
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+}
+test('the page list gets SymPy for the modes that grade with it, the packages: option, and the checkers\' imports', {skip: !available && 'Quarto required'}, () => {
+  const calls = added(4);
+  assert.deepEqual(calls.map(call => [call.origin, call.packages || null, call.source || null]), [
+    ['math-exercise equivalent packages', ['sympy'], null],
+    ['math-exercise custom packages', ['networkx', 'sympy'], 'def check(response, symbols):\n    import numpy as np'],
+    ['math-exercise drag packages', [], null],
+    ['math-exercise reasoning packages', [], null],
+    ['math-exercise generated packages', ['sympy'], null],
+    ['math-exercise generated variant v1 checker', null, 'import scipy'],
+  ]);
+});
+test('a ctm-libs without the page list (API level 3) is not asked for one', {skip: !available && 'Quarto required'}, () => {
+  assert.deepEqual(added(3), []);
+});
