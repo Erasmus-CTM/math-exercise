@@ -197,3 +197,17 @@ test('a model answer that STACK takes, with every option of the cell, builds; th
   });
   for (const result of results) assert.equal(result.status, 0, result.name + '\n' + result.output);
 });
+
+test('the fallback text of a line that only repeats an earlier line says "a line before it": the check compares a line with every line before it', () => {
+  const source = readFileSync(new URL('../_extensions/math-exercise/math-exercise.js', import.meta.url), 'utf8');
+  assert.match(source, /equivText\('checkRepeat', 'A line that only repeats a line before it \(/);
+  assert.doesNotMatch(source, /only repeats the line before it/);
+  const docs = readFileSync(new URL('../docs/equiv.md', import.meta.url), 'utf8');
+  assert.doesNotMatch(docs, /repeats\s+the line before it/);
+});
+
+test('the extension folder ships the AGPL licence text that NOTICE refers to (quarto add copies only that folder)', () => {
+  const folder = readFileSync(new URL('../_extensions/math-exercise/LICENSE', import.meta.url), 'utf8');
+  assert.match(folder, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3, 19 November 2007/);
+  assert.equal(folder, readFileSync(new URL('../LICENSE', import.meta.url), 'utf8'));
+});

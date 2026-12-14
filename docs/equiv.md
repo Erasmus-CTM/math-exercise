@@ -63,7 +63,7 @@ things of an argument, and a cell whose model answer has two lines or more (comm
    the form of a line before it, the line just before it or an earlier one (the same line in another order of terms or factors, with the sides of the equation turned, with an
    inequality turned the other way: `ATEqualComAss`), is that line written again and does not count: an answer that pads itself with the result written twice, with a line and its
    mirror, or with a line that comes back later (`A`, `B`, `A`, `B` has two lines that count) has fewer lines than the cell asks for and says so ("A line that only repeats
-   the line before it ... does not count as a step": the message names the line before, the rule is the same for an earlier line). An argument that comes back to an earlier line is not refused for that: only the lines that count are counted. Only exact
+   a line before it ... does not count as a step"). An argument that comes back to an earlier line is not refused for that: only the lines that count are counted. Only exact
    restatements are caught (up to the order of terms and factors, the sides, the plus/minus and the direction of an inequality); a trivial rewrite (`+0`, `4/2` for `2`, `1*x`
    for `x`) is another line and counts as a step. With `firstline=false` and `final=form` (the default) an argument that starts with the form of the model answer's last line,
    the result, is not an argument either ("The argument starts with the result ..."); with `final=equiv` or `final=none` that check is not made, and an argument that starts at the

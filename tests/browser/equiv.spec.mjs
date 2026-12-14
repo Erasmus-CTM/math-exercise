@@ -171,7 +171,7 @@ test('an argument is more than its result: one line, or a first line that is not
 // anywhere (firstline=false) or asked for few lines. A line that has the form of the line before it is not a step: in every example the given line written again,
 // the result written twice and three times, and the argument without its last line are not full marks, each with the message that says why.
 // One test for each cell (a check is a few seconds of Maxima).
-const REPEATS = /only repeats the line before it/, NOT_THE_END = /does not end with the result/, WRONG_FIRST_LINE = /Some lines could not be read/;
+const REPEATS = /only repeats (?:the|a) line before it/, NOT_THE_END = /does not end with the result/, WRONG_FIRST_LINE = /Some lines could not be read/;
 for (const label of LABELS) {
   test(`${label}: a trivial, repeated or unfinished argument is not full marks`, async ({page}) => {
     const cell = await open(page, label);
@@ -210,7 +210,7 @@ test('an argument that starts with the result is not full marks where it may sta
   await write(page, cell, ['x=3 or x=-3', 'x=-3 or x=3']);
   await check(cell);
   await expect(feedback(cell).locator('.math-fb-ok')).toHaveCount(0);
-  await expect(feedback(cell)).toContainText('only repeats the line before it');
+  await expect(feedback(cell)).toContainText(/only repeats (?:the|a) line before it/);
   for (const answer of [['x^2=9', 'x=3 or x=-3'], ['x^2-9=0', 'x=3 or x=-3'], ['x^2=9', '(x-3)*(x+3)=0', 'x=-3 or x=3']]) {
     await write(page, cell, answer);
     await check(cell);

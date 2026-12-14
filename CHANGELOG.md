@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **`NOTICE`** (no behaviour change): states that math-exercise stores no vendored or derived third-party file, and names the projects it works next to and where their notices are (ctm-libs: coi-serviceworker MIT; ctm-checkers: the ports of STACK's proof library).
+  Review fixes: `_extensions/math-exercise/LICENSE` carries the AGPL-3.0-or-later text (NOTICE pointed to the repository's file, which `quarto add`
+  does not copy). The fallback text of the message for a line that only repeats an earlier line (used when the page's catalogue has none), and
+  `docs/equiv.md`, now say "a line before it": the check compares a line with every line before it, not only the one just before it. The
+  browser test accepts both wordings, because this repository is built against the ctm-libs commit of `.github/pins.json`.
+
 - **SymPy and the checkers' packages arrive in the page's start stage, before the first Check.** Each exercise adds to the page's one
   list of Python packages (ctm-libs API level 4, `ctm.python`): SymPy for every mode that grades with it (not the drag-and-drop and
   the equivalence reasoning ones), the exercise's `packages:`, and what its checker, or the checker of each generated variant,
