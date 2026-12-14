@@ -1620,7 +1620,7 @@
             out.push(equivMessage('math-fb-wrong', '✗ ', L.resWrong));
             if (result.ungraded) out.push(equivMessage('math-fb-err', '⚠ ', equivText('checkUngraded', 'This argument could not be graded. Check each line again.')));
             else if (result.short) out.push(equivMessage('math-fb-note', '', result.reason === 'repeat'
-              ? equivText('checkRepeat', 'A line that only repeats the line before it (in another order, or with the sides turned) does not count as a step. Add the steps that lead from the first line to the result.')
+              ? equivText('checkRepeat', 'A line that only repeats a line before it (in another order, or with the sides turned) does not count as a step. Add the steps that lead from the first line to the result.')
               : result.reason === 'start'
                 ? equivText('checkStart', 'The argument starts with the result that the exercise asks for. Start from the expression you are given, and end with the result.')
                 : equivText('checkShort', 'An argument needs at least two lines: the expression you start from, and the result, with your steps between them.')));
