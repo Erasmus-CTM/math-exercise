@@ -43,6 +43,7 @@ the example link at the top of this README to try the rendered page.
 - [Adapt your first activity](docs/authoring.md)
 - [Install and configure the extension](docs/installation.md)
 - [Look up a specific option](docs/reference.md)
+- [Generate variants from one template](docs/build-time-variants.md) (needs Python 3 and PyYAML at build time)
 
 These guides assume you can edit and render a Quarto document. The authoring
 guide starts with the teaching task; setup details are kept separately.
@@ -55,15 +56,3 @@ Developed by the **CTM team** for the Erasmus+ project
 **“Computational Thinking makes sense of Mathematics”**
 (**2023-1-NO01-KA220-HED-000166744**).
 [Funding and acknowledgements](docs/acknowledgements.md).
-
-## Generated variants
-
-Author one template instead of repeated pools. See [build-time generation and optional review](docs/build-time-variants.md) and [the examples](generated-variants.qmd). Generated templates require Python 3 and PyYAML at build time.
-# Standalone Python worker
-
-Mathematics checkers and custom checkers use the page's shared `CTMWorker`.
-Logical operations are serialized with other Python consumers on that page;
-the check's stop-after clock starts when it acquires the interpreter. Stop
-cancels queued checks and interrupts active work, with a bounded worker restart
-when isolation is unavailable or the interrupt is ignored. Cancelled work is
-never replayed and does not overwrite a completed grade.

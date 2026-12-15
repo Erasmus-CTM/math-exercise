@@ -9,7 +9,7 @@ which installs it together with AI feedback, JSXGraph and the Python
 extensions at versions tested together. Install and list only the package:
 
 ```sh
-quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz
+quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip
 ```
 
 ```yaml

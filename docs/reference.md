@@ -147,6 +147,17 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `field-labels` | comma-separated | — | optional human-readable labels for answer fields, e.g. `S, E, M`; missing labels fall back to `Answer` or numbered field names |
 | `context` | comma-separated element IDs, or `none` | — | AI-feedback context: reference explicit `.math-exercise-context` block(s) by id, or `none` to disable the automatic context. See [AI feedback context](#ai-feedback-context) |
 | `context-text` | authored text | — | Adds explicit learning context alongside the rendered question and selected context. `context: none` suppresses it. Generated variants resolve its placeholders per variant. |
+| `save` | `false` | follows `ctm-assessment: save` | `false` does not keep this exercise's answers in the browser |
+| `similar` | `true` / `false` | follows `ai-feedback: similar` (`false`) | offer the similar practice problem button for this exercise. See [Similar practice problems](#similar-practice-problems) |
+| `harder`, `simpler`, `same` | short text | — | guidance for the AI when it makes a harder, simpler or same-level similar problem |
+| `feedback-policy` | policy name | — | the AI feedback policy of this exercise. See [AI feedback](#ai-feedback) |
+| `feedback-context` | comma-separated element IDs | — | more AI-feedback context, in the same form as `context` (a `jsxgraph:<id>` entry names a board) |
+| `answer` | notation of [Drag-and-drop answers](parsons.md) or [equivalence reasoning](equiv.md) | — | the model answer of a drag-and-drop or equivalence exercise |
+| `depends` | list of lists | — | other valid step orders for `mode: parsons` (see [parsons.md](parsons.md)) |
+| `compare` | `cells`, `column-sets`, `row-sets`, `set-columns` or `set-rows` | `cells` for matching, `column-sets` for grouping | how a grouping or matching answer is compared with the model (see [parsons.md](parsons.md)) |
+| `boards` | comma-separated iframe IDs | — | JSXGraph iframes that receive the values of a generated variant. See [Optional figures for variants](variant-figures.md) |
+| `board-title` | text | — | accessible title of those figure iframes |
+| `solution-target` | element ID | — | page element that shows the solution of a generated variant, instead of the exercise card |
 
 ---
 
@@ -932,8 +943,8 @@ The extension works **with and without** a `{pyodide}` code block:
 - **With a block:** the Pyodide extension initializes the runtime;
   math-exercise waits for that instance and reuses it.
 - **Without a block:** Pyodide starts loading in the background when the page
-  opens; SymPy is loaded on the first **Check** (that click takes a few seconds
-  longer).
+  opens; SymPy is loaded in the start stage when the page opens, so the first **Check**
+  finds it there (see [Installation](installation.md)).
 
 The checks are ctm-checkers, the Python checker library of CTM Assessment,
 installed once per runtime as its own package (`ctm_checkers`), so learner code
@@ -956,13 +967,11 @@ any component's Stop) is not repeated, and checks waiting behind it are stopped 
 project with `ctm-assessment: {stop-after: 30}`. Python running on the page itself cannot be interrupted; the
 page then has to be reloaded.
 
-Combination with
-[pyodide-interaktiv](https://github.com/Erasmus-CTM/pyodide-interaktiv):
+Python cells (pyodide-interaktiv) come with CTM Assessment. List only the
+package as the filter:
 
 ```yaml
-filters:
-  - pyodide-interaktiv
-  - math-exercise
+filters: [ctm-assessment]
 ```
 
 ## Rendered examples
