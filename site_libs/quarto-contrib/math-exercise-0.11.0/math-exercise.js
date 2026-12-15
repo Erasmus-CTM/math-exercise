@@ -1021,6 +1021,38 @@
   function parsonsIsEmpty(read) {
     return !read.used.some(function (column) { return column.some(function (cell) { return cell.length > 0; }); });
   }
+  // The arrangement of one input as plain text for the AI feedback request: what the learner sees (the items' text, TeX kept as TeX, the
+  // column headers and the row names, the order of each list) and the items not used, never the internal keys alone. An empty arrangement is ''.
+  function parsonsAnswerText(spec, read) {
+    if (!read || parsonsIsEmpty(read)) return '';
+    var byKey = {};
+    spec.items.forEach(function (item) { byKey[item.key] = item.text ? normalizeTaskMathDelimiters(item.text) : item.key; });
+    function textOf(key) { return Object.prototype.hasOwnProperty.call(byKey, key) ? byKey[key] : String(key); }
+    function listOf(keys) { return keys.map(textOf).join('; '); }
+    var lines = [], columns = read.used, headers = spec.headers || [];
+    if (read.mode === 'proof' || (!spec.columns && !spec.rows)) {
+      lines.push('Placed, in order:');
+      (columns[0] && columns[0][0] || []).forEach(function (key, i) { lines.push((i + 1) + '. ' + textOf(key)); });
+    } else if (read.mode === 'grid' || spec.rows) {
+      var index = spec.index || [];
+      var rows = columns[0] ? columns[0].length : 0;
+      for (var r = 0; r < rows; r++) {
+        var cells = columns.map(function (column, c) {
+          return (headers[c] || 'Column ' + (c + 1)) + ': ' + (column[r].length ? listOf(column[r]) : '(empty)');
+        });
+        var rowName = index[r + 1] ? ' (' + index[r + 1] + ')' : '';
+        lines.push('Row ' + (r + 1) + rowName + ' - ' + cells.join(' | '));
+      }
+    } else {
+      columns.forEach(function (column, c) {
+        var keys = column[0] || [];
+        lines.push((headers[c] || 'Column ' + (c + 1)) + ': ' + (keys.length ? listOf(keys) : '(empty)'));
+      });
+    }
+    // With clone every item stays available, so the pool says nothing about the answer.
+    if (!spec.clone && read.available && read.available.length) lines.push('Not used: ' + listOf(read.available));
+    return lines.join('\n');
+  }
   // One input of the question against its model answer; an error of the checker is a result, as for the other inputs.
   async function checkParsons(spec, read, opts, onStart) {
     if (parsonsIsEmpty(read)) return {status: 'empty', score: 0};
@@ -2060,6 +2092,10 @@
             return structuredInputs[name].rows === 0 || structuredInputs[name].cols === 0;
           });
           if (equivEditor) responses.push({label: equivData.inputs[0].name, value: equivEditor.read().text, element: null});
+          // A drag-and-drop input: its arrangement as text, under the input's name (empty while nothing is placed).
+          parsonsSpecs.forEach(function (spec) {
+            if (parsonsEditors[spec.name]) responses.push({label: spec.name, value: parsonsAnswerText(spec, parsonsEditors[spec.name].read()), element: null});
+          });
           if (!checkOpts.responseSource && !zeroSized && !responses.some(function (field) { return field.value; })) throw new Error(L.needAnswerFirst);
           var external = checkOpts.responseSource ? await collectCustomResponse(fieldIds, checkOpts, true, structuredInputs) : null;
           if (before !== localSnapshot()) throw new Error('The response changed. Request feedback again.');
@@ -2122,6 +2158,7 @@
       normalizeTaskMathDelimiters: normalizeTaskMathDelimiters,
       localizeStructuralLabel: localizeStructuralLabel,
       expressionAnswersXml: expressionAnswersXml,
+      parsonsAnswerText: parsonsAnswerText,
       structuredAssessmentXml: structuredAssessmentXml,
       structuredGroupStatus: structuredGroupStatus,
       parsePackageList: parsePackageList,
