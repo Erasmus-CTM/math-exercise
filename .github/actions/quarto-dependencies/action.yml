@@ -6,22 +6,24 @@ description: >
   the Python checker library math-exercise grades with (its wheel and page
   script), ctm-stack with its staged Maxima runtime (the equivalence reasoning
   cells grade in it), and the upstream JSXGraph extension (needed for graphical
-  answers). The commits: .github/pins.json, and for review a head commit's
+  answers). The refs: the current main of ctm-libs, ctm-checkers and ctm-stack
+  (math-exercise pins none of them), or for review an input, or a head commit's
   `CTM-Review-Refs` trailer, read by the umbrella's
-  tools/ci/review-dependencies.py (the one copy, at the pinned umbrella
-  commit). The CTM Assessment package itself is not
+  tools/ci/review-dependencies.py (the one copy, at the umbrella's main). The
+  commits that were installed are logged in the step summary. JSXGraph, which
+  another owner maintains, stays pinned. The CTM Assessment package itself is not
   installed, so later steps run as a component development build
   (CTM_COMPONENT_DEV=1). Requires Quarto, Python 3 and a checkout with the
   head commit (fetch-depth 2).
 inputs:
   ctm-libs-ref:
-    description: Erasmus-CTM/ctm-libs branch, tag or commit (default the review ref, else the pin in .github/pins.json)
+    description: Erasmus-CTM/ctm-libs branch, tag or commit (default the review ref, else main)
     default: ''
   ctm-checkers-ref:
-    description: Erasmus-CTM/ctm-checkers commit (default the review ref, else the pin in .github/pins.json)
+    description: Erasmus-CTM/ctm-checkers commit (default the review ref, else main)
     default: ''
   ctm-stack-ref:
-    description: Erasmus-CTM/ctm-stack commit (default the review ref, else the pin in .github/pins.json)
+    description: Erasmus-CTM/ctm-stack commit (default the review ref, else main)
     default: ''
   jsxgraph-ref:
     description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the commit CTM Assessment ships, 5cd0d1eeb85817922a75155aef135bec4c243a55)
@@ -48,19 +50,15 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Pinned commits (.github/pins.json)
-      id: pins
-      shell: bash
-      run: jq -r 'to_entries[] | select(.value | type == "object") | "\(.key)=\(.value.commit)"' .github/pins.json >> "$GITHUB_OUTPUT"
     - name: The umbrella's review-dependencies script
       uses: actions/checkout@v4
       with:
         repository: Erasmus-CTM/ctm-assessment
-        ref: ${{ steps.pins.outputs['ctm-assessment'] }}
+        ref: main
         path: _ci/ctm-assessment
         sparse-checkout: tools/ci
         persist-credentials: false
-    - name: Select explicit review dependencies (main keeps normal defaults)
+    - name: Select explicit review dependencies (main of each dependency by default)
       id: review
       shell: bash
       env:
@@ -70,9 +68,9 @@ runs:
       id: refs
       shell: bash
       env:
-        LIBS: ${{ inputs.ctm-libs-ref || steps.review.outputs['ctm-libs'] || steps.pins.outputs['ctm-libs'] }}
-        CHECKERS: ${{ inputs.ctm-checkers-ref || steps.review.outputs['ctm-checkers'] || steps.pins.outputs['ctm-checkers'] }}
-        STACK: ${{ inputs.ctm-stack-ref || steps.review.outputs['ctm-stack'] || steps.pins.outputs['ctm-stack'] }}
+        LIBS: ${{ inputs.ctm-libs-ref || steps.review.outputs['ctm-libs'] || 'main' }}
+        CHECKERS: ${{ inputs.ctm-checkers-ref || steps.review.outputs['ctm-checkers'] || 'main' }}
+        STACK: ${{ inputs.ctm-stack-ref || steps.review.outputs['ctm-stack'] || 'main' }}
         JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || '5cd0d1eeb85817922a75155aef135bec4c243a55' }}
       run: |
         { echo "ctm-libs=$LIBS"; echo "ctm-checkers=$CHECKERS"; echo "ctm-stack=$STACK"; echo "jsxgraph=$JSXGRAPH"; } >> "$GITHUB_OUTPUT"
@@ -98,6 +96,16 @@ runs:
         ref: ${{ steps.refs.outputs.ctm-stack }}
         path: _ctm-stack-source
         persist-credentials: false
+    - name: Dependency commits this run resolved
+      shell: bash
+      run: |
+        {
+          echo '### Dependency commits'
+          for name in ctm-libs ctm-checkers ctm-stack; do
+            echo "- $name: $(git -C "_${name}-source" rev-parse HEAD)"
+          done
+          echo "- ctm-assessment (tools/ci): $(git -C _ci/ctm-assessment rev-parse HEAD)"
+        } | tee -a "$GITHUB_STEP_SUMMARY"
     - name: Install ctm-libs, ctm-checkers, ctm-stack and JSXGraph
       shell: bash
       run: |

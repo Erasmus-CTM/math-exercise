@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // CTM_STACK_EXTENSION (an _extensions/ctm-stack folder), else the installation in this repository (`quarto add` of a ctm-stack checkout at the
-// commit of .github/pins.json installs it under _extensions/ctm-stack). Null when there is none.
+// main installs it under _extensions/ctm-stack). Null when there is none.
 const extensions = fileURLToPath(new URL('../../_extensions/', import.meta.url));
 function locate() {
   if (process.env.CTM_STACK_EXTENSION) return process.env.CTM_STACK_EXTENSION;

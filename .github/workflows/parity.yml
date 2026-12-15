@@ -2,15 +2,13 @@ name: Grading parity with math-exercise 0.10 (L2)
 
 # Step-2 design §6.1, L2: math-exercise's example site built at the pull
 # request's base and at its head, every exercise graded by the umbrella's
-# parity harness (integration/pyodide-parity at the umbrella commit in
-# .github/pins.json) with the pages' own scripts in jsdom under Pyodide
+# parity harness (integration/pyodide-parity at the umbrella's main) with the pages' own scripts in jsdom under Pyodide
 # 0.28.3: answer keys, perturbations, the audit's challenge answers, boundary
 # probes, the probes, teacher answers and authored responses of cells without
 # keys and of diagram cells, every variant's fixtures, and the authored
 # question tests. Any difference in status, score, details or feedback, or a
 # case only one build has, fails unless .github/parity-expected.json lists it
-# (run.cjs --expected). Both builds use the same ctm-libs (the commit in
-# .github/pins.json, or the review ref) and JSXGraph; the
+# (run.cjs --expected). Both builds use the same ctm-libs (its current main, or the review ref) and JSXGraph; the
 # head grades with ctm-checkers (installed for it only), the base with its own
 # checker code when it is math-exercise 0.10.
 on:
@@ -37,14 +35,11 @@ jobs:
         with:
           fetch-depth: 0
           path: head
-      - name: Pinned commits (.github/pins.json)
-        id: pins
-        run: jq -r 'to_entries[] | select(.value | type == "object") | "\(.key)=\(.value.commit)"' head/.github/pins.json >> "$GITHUB_OUTPUT"
       - name: The umbrella (its parity harness and review-dependencies script)
         uses: actions/checkout@v7
         with:
           repository: Erasmus-CTM/ctm-assessment
-          ref: ${{ steps.pins.outputs['ctm-assessment'] }}
+          ref: main
           path: umbrella
           persist-credentials: false
       - name: Select explicit review dependencies (a head commit's CTM-Review-Refs trailer)
@@ -57,23 +52,32 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: Erasmus-CTM/ctm-libs
-          ref: ${{ steps.review.outputs['ctm-libs'] || steps.pins.outputs['ctm-libs'] }}
+          ref: ${{ steps.review.outputs['ctm-libs'] || 'main' }}
           path: _ctm-libs-source
           persist-credentials: false
       - name: Fetch ctm-checkers
         uses: actions/checkout@v7
         with:
           repository: Erasmus-CTM/ctm-checkers
-          ref: ${{ steps.review.outputs['ctm-checkers'] || steps.pins.outputs['ctm-checkers'] }}
+          ref: ${{ steps.review.outputs['ctm-checkers'] || 'main' }}
           path: _ctm-checkers-source
           persist-credentials: false
       - name: Fetch ctm-stack
         uses: actions/checkout@v7
         with:
           repository: Erasmus-CTM/ctm-stack
-          ref: ${{ steps.review.outputs['ctm-stack'] || steps.pins.outputs['ctm-stack'] }}
+          ref: ${{ steps.review.outputs['ctm-stack'] || 'main' }}
           path: _ctm-stack-source
           persist-credentials: false
+      - name: Dependency commits this run resolved
+        run: |
+          {
+            echo '### Dependency commits'
+            for name in ctm-libs ctm-checkers ctm-stack; do
+              echo "- $name: $(git -C "_${name}-source" rev-parse HEAD)"
+            done
+            echo "- ctm-assessment (umbrella): $(git -C umbrella rev-parse HEAD)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
