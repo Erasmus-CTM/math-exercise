@@ -10,6 +10,11 @@
   finds the block in the source file) and the student review page of `variants-review.py` take both. The guides, examples and the example pages use the dot form; the example pages no
   longer set `engine: markdown`. Tests: `tests/dot-form-render.test.mjs` renders the same exercises in both forms and compares the cells (and, with `CTM_QUARTO_NEWER` set to a newer Quarto, renders the dot
   form there with no `engine:` and a Python without Jupyter), `tests/test_variant_wrapper.py` (the wrapper finds a dot-form block). Needs ctm-checkers with the dot form in its question tests.
+- **`options.yml` lists every `#|` option and `math-exercise:` setting** in one file next to the extension, with its type, allowed values,
+  default, a one-sentence description and an example. The documentation tables are generated from it (the new reference is built in
+  ctm-assessment). `tests/test_options.py` compares it with the options that the Lua files read, in both directions, and with the allowed
+  values and literal defaults of the `ctm.settings` calls, so an option that is added, removed or changed without the file fails CI.
+  `scripts/options_drift.py` is the shared checker (the same file is in every component repository). No behaviour changes.
 
 - **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
   enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
