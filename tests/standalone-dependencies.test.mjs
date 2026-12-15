@@ -18,7 +18,9 @@ const available = !spawnSync(quarto, ['--version']).error;
 const skip = available ? false : 'Quarto required';
 const extension = fileURLToPath(new URL('../_extensions/math-exercise', import.meta.url));
 const jsxgraph = process.env.JSXGRAPH_EXTENSION || fileURLToPath(new URL('../_extensions/jsxgraph', import.meta.url));
-const INSTALL = 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip';
+const INSTALL = 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz';
+// The bootstrap (a copy of ctm-libs' file) still prints the .tar.gz; the component's own messages print the .zip.
+const INSTALL_ZIP = INSTALL.replace('ctm-assessment.tar.gz', 'ctm-assessment.zip');
 
 function project({ withCtmLibs = true, withCheckers = withCtmLibs, withJsxgraph = false, withPackage = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'math-standalone-'));
@@ -70,7 +72,7 @@ test('without ctm-checkers, the checker library of CTM Assessment, the render st
     const r = render(dir, 'filters: [math-exercise]\n', plain);
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /math-exercise needs ctm-checkers, the checker library of CTM Assessment, which is not installed in this project/);
-    assert.ok(r.stderr.includes(INSTALL), r.stderr);
+    assert.ok(r.stderr.includes(INSTALL_ZIP), r.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -82,7 +84,7 @@ test('with a ctm-libs without ctm.checkers (before CTM Assessment 0.10) the rend
     assert.notEqual(r.status, 0);
     // No ctm-libs version in the text (the check is whether ctm.checkers exists).
     assert.match(r.stderr, /math-exercise \d+\.\d+\.\d+ needs ctm-checkers, which the ctm-libs in \S+ does not provide\. Update CTM Assessment: /);
-    assert.ok(r.stderr.includes(INSTALL.replace('Install', 'Update')), r.stderr);
+    assert.ok(r.stderr.includes(INSTALL_ZIP.replace('Install', 'Update')), r.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

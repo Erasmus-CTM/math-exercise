@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`ctm-bootstrap.lua`, a copy of ctm-libs' file; `math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`.
+- **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`. `ctm-bootstrap.lua` (a copy of ctm-libs' file, byte for byte) keeps the `.tar.gz` hint for now, because pyodide-interaktiv copies it too; the hint moves to the `.zip` together with pyodide-interaktiv later (the `.tar.gz` is still published).
 - **`options.yml` lists every `#|` option and `math-exercise:` setting** in one file next to the extension, with its type, allowed values,
   default, a one-sentence description and an example. The documentation tables are generated from it (the new reference is built in
   ctm-assessment). `tests/test_options.py` compares it with the options that the Lua files read, in both directions, and with the allowed
