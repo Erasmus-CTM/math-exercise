@@ -29,8 +29,8 @@ test('every Erasmus-CTM checkout follows main unless a review ref or an input na
       const ref = lines.slice(i, i + 4).find(x => /^\s*ref:/.test(x));
       assert.ok(ref, `${path}: ${line.trim()}`);
       assert.doesNotMatch(ref, /[0-9a-f]{40}/, `${path}: ${ref.trim()}`);
-      // A branch name, or an optional override whose default is a branch (never a commit).
-      assert.match(ref, /ref:\s*(main|\$\{\{[^}]*\|\|\s*'[\w\/-]+'\s*\}\})\s*$/, `${path}: ${ref.trim()}`);
+      // A branch name, the action's resolved ref (inputs, then review refs, then main), or an override whose default is a branch (never a commit).
+      assert.match(ref, /ref:\s*(main|\$\{\{\s*steps\.refs\.outputs\.ctm-[a-z]+\s*\}\}|\$\{\{[^}]*\|\|\s*'[\w\/-]+'\s*\}\})\s*$/, `${path}: ${ref.trim()}`);
       seen += 1;
     });
   }
