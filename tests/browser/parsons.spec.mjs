@@ -102,6 +102,14 @@ test('an input that clones keeps every item and is graded with repeated letters'
 
 // --- AI feedback (copy mode: no provider is called, the page shows the prompt it would send)
 
+// The page may reload once while its service worker takes control: wait for it before the page's scripts are used from the test.
+async function settlePage(page) {
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(2000);
+  await page.waitForLoadState('load');
+  await expect(page.locator('.ctm-parsons-item').first()).toBeVisible();
+}
+
 // The user message of the prompt that copy mode shows, parsed.
 async function copiedRequest(page, cell) {
   await page.evaluate(() => window.AIFeedback.saveConfig({...window.AIFeedback.loadConfig(), mode: 'copy'}));
@@ -130,6 +138,7 @@ test('Feedback after Check sends the arranged steps, and says nothing about inte
 
 test('Feedback without Check sends the arrangement of a matching input; with nothing placed it asks for an answer', async ({page}) => {
   const cell = await open(page, 'parsons-matching');
+  await settlePage(page);
   await page.evaluate(() => window.AIFeedback.saveConfig({...window.AIFeedback.loadConfig(), mode: 'copy'}));
   await cell.locator('.math-feedback-btn').click();
   await expect(cell.locator('.ai-feedback-output')).toContainText(/enter an answer first/i);
@@ -158,8 +167,7 @@ const flipProbe = page => page.evaluate(() => [...document.querySelectorAll('.ct
 
 test('the layout button is fully visible, with its label, in every mode and after it is used', async ({page}) => {
   await page.goto('/parsons-examples.html', {waitUntil: 'domcontentloaded'});
-  await expect(page.locator('.ctm-parsons-item').first()).toBeVisible();
-  await page.waitForTimeout(500);
+  await settlePage(page);
   for (const round of [0, 1]) {
     const probes = await flipProbe(page);
     expect(probes.map(probe => probe.mode).sort()).toEqual(['grid', 'group', 'proof', 'proof', 'proof']);
@@ -170,7 +178,7 @@ test('the layout button is fully visible, with its label, in every mode and afte
 
 test('every button the drag-and-drop input shows has a visible name', async ({page}) => {
   await page.goto('/parsons-examples.html', {waitUntil: 'domcontentloaded'});
-  await expect(page.locator('.ctm-parsons-item').first()).toBeVisible();
+  await settlePage(page);
   const cells = page.locator('.math-exercise-cell[data-mode="parsons"]');
   expect(await cells.count()).toBeGreaterThanOrEqual(5);
   for (const width of [1100, 700, 390]) {
