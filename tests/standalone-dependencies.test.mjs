@@ -18,7 +18,7 @@ const available = !spawnSync(quarto, ['--version']).error;
 const skip = available ? false : 'Quarto required';
 const extension = fileURLToPath(new URL('../_extensions/math-exercise', import.meta.url));
 const jsxgraph = process.env.JSXGRAPH_EXTENSION || fileURLToPath(new URL('../_extensions/jsxgraph', import.meta.url));
-const INSTALL = 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz';
+const INSTALL = 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip';
 
 function project({ withCtmLibs = true, withCheckers = withCtmLibs, withJsxgraph = false, withPackage = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'math-standalone-'));
@@ -183,7 +183,7 @@ test('an API3 library without the assets capability stops with its update comman
       const result = render(dir, 'filters: [math-exercise]\nctm-assessment:\n  assets: ' + mode + '\nmath-exercise:\n  feedback: false\n', plain);
       assert.notEqual(result.status, 0, mode + ': an absent capability must stop the render');
       assert.match(result.stderr, /math-exercise needs the shared assets API/);
-      assert.match(result.stderr, /Update CTM Assessment: quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.tar.gz/);
+      assert.match(result.stderr, /Update CTM Assessment: quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.zip/);
       assert.doesNotMatch(result.stderr, /attempt to index|local asset manifest is missing|META SETTINGS TRIPWIRE/);
     } finally {
       rmSync(dir, {recursive: true, force: true});
@@ -221,7 +221,7 @@ test('an older library without the shared matrix editor stops with its update co
     const result = render(dir, 'filters: [math-exercise]\nmath-exercise:\n  feedback: false\n', plain);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /math-exercise needs the shared matrix editor/);
-    assert.match(result.stderr, /Update CTM Assessment: quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.tar.gz/);
+    assert.match(result.stderr, /Update CTM Assessment: quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.zip/);
     assert.doesNotMatch(result.stderr, /attempt to index/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });

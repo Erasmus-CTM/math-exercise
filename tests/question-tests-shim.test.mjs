@@ -16,7 +16,7 @@ import { ctmCheckers, wheel } from './helpers/ctm-checkers.mjs';
 const extension = fileURLToPath(new URL('../_extensions/math-exercise', import.meta.url));
 const python = process.env.MATH_EXERCISE_PYTHON || 'python3';
 const MISSING = 'math-exercise question tests need ctm-checkers, part of CTM Assessment. '
-  + 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz\n';
+  + 'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip\n';
 const LESSON = '```{math-exercise}\n#| label: shim\n#| mode: custom\n#| vars: x\n#| checker: |\n#|   def check(response, symbols):\n'
   + '#|       return {"correct": response["raw"] == ["x"]}\n#| tests: |\n#|   def test(check, symbols):\n'
   + '#|       assert check({"raw": ["x"]}, symbols)["correct"]\nAnswer: _[]\n```\n';

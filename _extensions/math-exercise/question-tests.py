@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 
 INSTALL = ('math-exercise question tests need ctm-checkers, part of CTM Assessment. '
-           'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz')
+           'Install CTM Assessment: quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip')
 
 
 def _wheel_in(folder):

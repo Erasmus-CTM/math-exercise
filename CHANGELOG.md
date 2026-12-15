@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`ctm-bootstrap.lua`, a copy of ctm-libs' file; `math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`.
 - **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
   enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
   one response, labelled with the input's name, written as text: the items as the learner sees them (TeX kept as TeX), in the order placed;
