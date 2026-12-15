@@ -99,3 +99,89 @@ test('an input that clones keeps every item and is graded with repeated letters'
   await grade(cell);
   await expect(cell.locator('.math-feedback-area .math-fb-partial')).toBeVisible();
 });
+
+// --- AI feedback (copy mode: no provider is called, the page shows the prompt it would send)
+
+// The user message of the prompt that copy mode shows, parsed.
+async function copiedRequest(page, cell) {
+  await page.evaluate(() => window.AIFeedback.saveConfig({...window.AIFeedback.loadConfig(), mode: 'copy'}));
+  await cell.locator('.math-feedback-btn').click();
+  const prompt = cell.locator('.ai-feedback-prompt');
+  await expect(prompt).toBeVisible();
+  const text = await prompt.textContent();
+  return JSON.parse(text.slice(text.indexOf('\nUSER\n') + 6).trim());
+}
+const answerOf = request => request.responses[0].value;
+
+test('Feedback after Check sends the arranged steps, and says nothing about internal keys', async ({page}) => {
+  const cell = await open(page, 'parsons-odd-square');
+  for (const key of ['b', 'a']) await place(page, cell, key);
+  await grade(cell);
+  await expect(cell.locator('.math-feedback-area .math-fb-partial, .math-feedback-area .math-fb-wrong')).toBeVisible();
+  const request = await copiedRequest(page, cell);
+  const answer = answerOf(request);
+  expect(answer).toContain('Placed, in order:\n1. Then \\(n = 2k\\) for some integer \\(k\\).\n2. Assume \\(n\\) is even.');
+  expect(answer).toContain('Not used: So \\(n^2 = 2(2k^2)\\) is even.; Then \\(n = 2k+1\\).');
+  expect(request.task).toContain('Put the steps in order.');
+  expect(request.task).toContain('Then \\(n = 2k+1\\).');   // the distractor is in the task text as well
+  expect(request.evidence.map(item => item.label)).toContain('Private check assessment');   // Check ran: its result is used, not a new grade
+  await expect(cell.locator('.math-feedback-area')).not.toContainText('enter an answer');
+});
+
+test('Feedback without Check sends the arrangement of a matching input; with nothing placed it asks for an answer', async ({page}) => {
+  const cell = await open(page, 'parsons-matching');
+  await page.evaluate(() => window.AIFeedback.saveConfig({...window.AIFeedback.loadConfig(), mode: 'copy'}));
+  await cell.locator('.math-feedback-btn').click();
+  await expect(cell.locator('.ai-feedback-output')).toContainText(/enter an answer first/i);
+  await expect(cell.locator('.ai-feedback-prompt')).toHaveCount(0);
+  await place(page, cell, 'f1');
+  const request = await copiedRequest(page, cell);
+  const answer = answerOf(request);
+  expect(answer).toMatch(/Row 1 - Function: .* \| Derivative: /);
+  expect(answer).toContain('\\(x^2\\)');
+  expect(answer).toContain('(empty)');
+  expect(answer).toContain('Not used: \\(\\sin x\\); \\(2x\\); \\(\\cos x\\)');
+  expect(request.task).toContain('Match each function with its derivative.');
+  for (const text of ['\\(\\sin x\\)', '\\(2x\\)', '\\(\\cos x\\)']) expect(request.task).toContain(text);
+});
+
+// The layout button, fully visible in every mode: inside its widget, not covered by anything, with its label showing.
+const flipProbe = page => page.evaluate(() => [...document.querySelectorAll('.ctm-parsons')].map(widget => {
+  const button = widget.querySelector('.ctm-parsons-flip');
+  button.scrollIntoView({block: 'center'});
+  const box = button.getBoundingClientRect(), outer = widget.getBoundingClientRect(), label = button.querySelector('.ctm-parsons-flip-text').getBoundingClientRect();
+  const hit = document.elementFromPoint(box.left + 6, box.top + 6), hit2 = document.elementFromPoint(box.right - 6, box.bottom - 6);
+  const inside = r => r.left >= outer.left && r.right <= outer.right && r.top >= outer.top && r.bottom <= outer.bottom;
+  return {mode: widget.dataset.mode, shown: box.width > 0, inside: inside(box), label: label.width > 0 && inside(label) && button.querySelector('.ctm-parsons-flip-text').textContent.trim() !== '',
+    covered: !(button.contains(hit) && button.contains(hit2))};
+}));
+
+test('the layout button is fully visible, with its label, in every mode and after it is used', async ({page}) => {
+  await page.goto('/parsons-examples.html', {waitUntil: 'domcontentloaded'});
+  await expect(page.locator('.ctm-parsons-item').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  for (const round of [0, 1]) {
+    const probes = await flipProbe(page);
+    expect(probes.map(probe => probe.mode).sort()).toEqual(['grid', 'group', 'proof', 'proof', 'proof']);
+    for (const probe of probes) expect(probe, JSON.stringify(probe)).toMatchObject({shown: true, inside: true, label: true, covered: false});
+    if (round === 0) for (const flip of await page.locator('.ctm-parsons-flip').all()) { await flip.scrollIntoViewIfNeeded(); await flip.click(); }
+  }
+});
+
+test('every button the drag-and-drop input shows has a visible name', async ({page}) => {
+  await page.goto('/parsons-examples.html', {waitUntil: 'domcontentloaded'});
+  await expect(page.locator('.ctm-parsons-item').first()).toBeVisible();
+  const cells = page.locator('.math-exercise-cell[data-mode="parsons"]');
+  expect(await cells.count()).toBeGreaterThanOrEqual(5);
+  for (const width of [1100, 700, 390]) {
+    await page.setViewportSize({width, height: 1500});
+    await page.waitForTimeout(300);
+    const buttons = await page.locator('.ctm-parsons-toolbar button').evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      const text = [...node.childNodes].filter(child => !(child.nodeType === 1 && child.getAttribute('aria-hidden') === 'true')).map(child => child.textContent).join('').trim();
+      return {shown: box.width > 0 && box.height > 0, text, label: node.getAttribute('aria-label') || '', cls: node.className};
+    }));
+    expect(buttons.length).toBeGreaterThanOrEqual(5);
+    for (const button of buttons) if (button.shown) expect(button.text || button.label, `a ${button.cls} button without a name at ${width}px`).not.toBe('');
+  }
+});

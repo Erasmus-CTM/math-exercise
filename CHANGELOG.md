@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
+  enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
+  one response, labelled with the input's name, written as text: the items as the learner sees them (TeX kept as TeX), in the order placed;
+  the column headers and, for a matching, the row numbers and names, with `(empty)` for a cell without an item; and the items not used
+  (`Not used: ...`; not for an input that clones, where every item stays available). An input with nothing placed sends no value, so a
+  question with nothing placed still asks for an answer first. The request's identity and the evidence of the last Check already followed the
+  arrangement: the assessment of Check is sent while the arrangement is unchanged, and none after it changed. Tests: `tests/parsons.test.mjs`
+  (ordering, grouping, matching, clone, empty, evidence, task text) and `tests/browser/parsons.spec.mjs` (copy mode on the example page; the
+  layout button is fully visible with its label in every mode).
+
 - **`NOTICE`** (no behaviour change): states that math-exercise stores no vendored or derived third-party file, and names the projects it works next to and where their notices are (ctm-libs: coi-serviceworker MIT; ctm-checkers: the ports of STACK's proof library).
   Review fixes: `_extensions/math-exercise/LICENSE` carries the AGPL-3.0-or-later text (NOTICE pointed to the repository's file, which `quarto add`
   does not copy). The fallback text of the message for a line that only repeats an earlier line (used when the page's catalogue has none), and
