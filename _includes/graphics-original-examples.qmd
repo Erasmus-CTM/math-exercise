@@ -69,7 +69,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-pwl-monotonicity
 #| caption: Construct a non-decreasing piecewise-linear function
 #| mode: custom
@@ -275,7 +275,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-freehand-monotonicity
 #| caption: Draw a non-decreasing curve
 #| mode: custom
@@ -541,7 +541,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-editable-freehand-monotonicity
 #| caption: Draw and refine a non-decreasing curve
 #| mode: custom

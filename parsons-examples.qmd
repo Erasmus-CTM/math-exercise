@@ -13,7 +13,7 @@ shows how it is written; `docs/parsons.md` describes the syntax.
 
 The item `x` is a distractor: it is not in the answer.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: parsons-odd-square
 #| partial-credit: true
 Prove that if $n$ is even then $n^2$ is even. Put the steps in order.
@@ -31,7 +31,7 @@ Prove that if $n$ is even then $n^2$ is even. Put the steps in order.
 
 The two directions may come in either order.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: parsons-iff
 Prove that $n$ is even if and only if $n^2$ is even.
 
@@ -47,7 +47,7 @@ Prove that $n$ is even if and only if $n^2$ is even.
 
 ## Sort items into groups
 
-```{math-exercise}
+```{.math-exercise}
 #| label: parsons-groups
 #| partial-credit: true
 Sort the numbers.
@@ -63,7 +63,7 @@ Sort the numbers.
 
 ## Match functions with their derivatives
 
-```{math-exercise}
+```{.math-exercise}
 #| label: parsons-matching
 Match each function with its derivative.
 
@@ -80,7 +80,7 @@ Match each function with its derivative.
 
 With `clone`, every item stays available and can be used again; the answer may repeat a key.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: parsons-clone
 #| partial-credit: true
 Spell the word BANANA with the letters. A letter can be used as often as you like.

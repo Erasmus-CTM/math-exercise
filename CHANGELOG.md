@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`{.math-exercise}`: the exercise block has a form that renders on every Quarto.** Newer Quarto reads the name of the block `{math-exercise}` up to the hyphen as a
+  language (`math`) and sends the page to Jupyter; without Jupyter the render fails, and the setting `engine: markdown` works only in the page's own front matter. The dot form
+  `{.math-exercise}` is a class, not a language: every Quarto leaves it for the filter, so the page needs no setting. The older form works as before (on Quarto 1.8; on newer
+  Quarto it still needs `engine: markdown` on the page). Both give the same cell: nothing else of the block differs, and attributes on the opening line (`#id`, `key=value`) are not options,
+  as before, so options stay in the `#|` lines. The filter, the example-source panels (they show the opening the author wrote), the native variants wrapper (`question-variants.py`, which
+  finds the block in the source file) and the student review page of `variants-review.py` take both. The guides, examples and the example pages use the dot form; the example pages no
+  longer set `engine: markdown`. Tests: `tests/dot-form-render.test.mjs` renders the same exercises in both forms and compares the cells (and, with `CTM_QUARTO_NEWER` set to a newer Quarto, renders the dot
+  form there with no `engine:` and a Python without Jupyter), `tests/test_variant_wrapper.py` (the wrapper finds a dot-form block). `scripts/check-page-languages.py` (run by CI, and by `tests/test_page_languages.py`) reads every example page with its includes, as Quarto 1.11.9 does, and fails for a page that has a block newer Quarto reads as a language (`{math-exercise}` is read as `math`) and no `engine: markdown`. The source panels of the example pages show the whole opening line the author wrote (`#id`, other classes, `key=value`), and the reference says that anything on the opening line except the class is ignored. The CI download of Quarto 1.11.9 is checked against the release's checksums file. Needs ctm-checkers with the dot form in its question tests.
 - **`options.yml` lists every `#|` option and `math-exercise:` setting** in one file next to the extension, with its type, allowed values,
   default, a one-sentence description and an example. The documentation tables are generated from it (the new reference is built in
   ctm-assessment). `tests/test_options.py` compares it with the options that the Lua files read, in both directions, and with the allowed

@@ -299,6 +299,20 @@ class WrapperTests(unittest.TestCase):
         generated = self.call(self.request)
         self.assertEqual(generated["counters"]["tested"], 2)
 
+    def test_dot_form_block_is_an_authoritative_question(self):
+        # ```{.math-exercise} (the class form that every Quarto leaves for filters) is found like the older ```{math-exercise}.
+        (self.root / "lesson.qmd").write_text("```{.math-exercise}\n" + self.request["source"] + "\n```\n")
+        generated = self.call(self.request)
+        self.assertEqual(generated["counters"]["tested"], 2)
+
+    def test_dot_form_block_with_attributes_is_found_beside_an_older_form_block(self):
+        # Attributes after the class on the opening line are not options; the other block has another label.
+        other = self.request["source"].replace("_[{#a#}]", "_[99]").replace("label: q", "label: other")
+        (self.root / "lesson.qmd").write_text("```{.math-exercise #fence-id key=value}\n" + self.request["source"] + "\n```\n"
+            + "```{math-exercise}\n" + other + "\n```\n")
+        generated = self.call(self.request)
+        self.assertEqual(generated["counters"]["tested"], 2)
+
     def test_commented_and_raw_html_examples_are_not_authoritative_questions(self):
         example = "```{math-exercise}\n" + self.request["source"].replace("_[{#a#}]", "_[99]") + "\n```\n"
         hidden = "<!--\n" + example + "-->\n\n<pre>\n" + example + "</pre>\n\n"

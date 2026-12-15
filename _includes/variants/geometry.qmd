@@ -1,4 +1,4 @@
-```{math-exercise}
+```{.math-exercise}
 #| label: variant-geometry
 #| variables: |
 #|   radius = pick([1, 2])

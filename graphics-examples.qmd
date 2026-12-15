@@ -1,7 +1,6 @@
 ---
 title: "Graphical answers with JSXGraph"
 lang: en
-engine: markdown
 filters:
   - _filters/example-source.lua
   - jsxgraph

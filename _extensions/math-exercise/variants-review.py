@@ -168,7 +168,7 @@ class Review:
                         metadata.setdefault(component, {})["lang"] = settings["lang"]
             # JSON is a YAML subset; no authored metadata/filter is executed.
             (root / "preview.qmd").write_text("---\n" + json.dumps(metadata) + "\n---\n\n"
-                + fence + "{math-exercise}\n" + payload["source"] + "\n" + fence + "\n", encoding="utf-8")
+                + fence + "{.math-exercise}\n" + payload["source"] + "\n" + fence + "\n", encoding="utf-8")
             self.render_command([quarto, "render", "preview.qmd", "--output-dir", "site", "--output", "index.html"], root, environment)
             fresh()
             output = root / "site"

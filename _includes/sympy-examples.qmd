@@ -5,14 +5,14 @@ For example, `2*(x+1)` and `2*x+2` represent the same answer.
 
 ## Polynomial algebra
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-expand
 #| form: expanded
 #| vars: x
 Expand $(2x-3)(x+4)$: __[2*x^2+5*x-12]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-factor
 #| vars: x
 #| form: factored
@@ -21,7 +21,7 @@ Factor $x^3-4x$: __[x*(x-2)*(x+2)]
 
 ## Rational expressions
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-rational
 #| vars: x
 #| form: single_fraction
@@ -30,7 +30,7 @@ factored:
 __[(2*x+1)/(x*(x+1))]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-lowest-terms
 #| form: lowest_terms
 Reduce $84/126$ fully: _[2/3]
@@ -38,18 +38,18 @@ Reduce $84/126$ fully: _[2/3]
 
 ## Powers, roots, and constants
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-radicals
 Simplify $\sqrt{72}$: _[6*sqrt(2)]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-logarithm
 #| vars: x
 For $x\ne0$, differentiate $\log(x^2)$: __[2/x]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-exponential
 #| vars: x
 Differentiate $e^{3x}$: __[3*exp(3*x)]
@@ -57,28 +57,28 @@ Differentiate $e^{3x}$: __[3*exp(3*x)]
 
 ## Trigonometry
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-trig-identity
 #| vars: x
 #| reject: sin(x)^2+cos(x)^2
 Simplify $\sin^2(x)+\cos^2(x)$: _[1]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-trig-value
 Give the exact value of $\sin(\pi/6)$: _[1/2]
 ```
 
 ## Derivatives and integrals
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-derivative
 #| vars: x
 Differentiate $x^2\sin(x)$:
 __[2*x*sin(x)+x^2*cos(x)]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-antiderivative
 #| vars: x
 #| mode: custom
@@ -100,7 +100,7 @@ Give one real antiderivative of $3x^2-4$ (any numerical real constant is allowed
 
 ## Complex numbers
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-complex
 Compute $(1+2i)(3-i)$. Enter the imaginary unit $i$ as a capital I:
 __[5+5*I]
@@ -111,7 +111,7 @@ __[5+5*I]
 Enter the roots separated by commas. Their order does not matter; repeated
 values are counted.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-roots-set
 #| mode: set
 List all roots of $x^3-x=0$: __[-1,0,1]
@@ -124,28 +124,28 @@ the second uses a percentage of the target value. The last two compare values af
 stated number of decimal places or significant figures; they do not enforce
 the number of digits typed.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-absolute-tolerance
 #| mode: numeric
 #| tolerance: 0.001
 Approximate $\sqrt{2}$: _[sqrt(2)]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-relative-tolerance
 #| mode: numeric
 #| tolerance: 1%
 Approximate $e^5$: _[exp(5)]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-decimal-places
 #| mode: numeric
 #| decplaces: 3
 Give $\pi$ to three decimal places: _[pi]
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-significant-figures
 #| mode: numeric
 #| sigfigs: 4
@@ -154,7 +154,7 @@ Give $1/7$ to four significant figures: _[1/7]
 
 ## Requiring an exact representation
 
-```{math-exercise}
+```{.math-exercise}
 #| label: sympy-exact
 #| mode: exact
 #| vars: x

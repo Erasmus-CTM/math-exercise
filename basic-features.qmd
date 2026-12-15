@@ -1,7 +1,6 @@
 ---
 title: "Basic exercise features"
 lang: en
-engine: markdown
 filters:
   - _filters/example-source.lua
   - math-exercise
