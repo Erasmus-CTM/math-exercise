@@ -1,10 +1,10 @@
 name: Browser interactions
 on:
   pull_request:
-    paths: ['_extensions/**', '_includes/**', '*.qmd', 'tests/browser/**', 'tests/build-similar-profiles.py', 'playwright.config.mjs', 'package*.json', '.github/workflows/browser.yml', '.github/pins.json', '.github/actions/**']
+    paths: ['_extensions/**', '_includes/**', '*.qmd', 'tests/browser/**', 'tests/build-similar-profiles.py', 'playwright.config.mjs', 'package*.json', '.github/workflows/browser.yml', '.github/actions/**']
   push:
     branches: [main]
-    paths: ['_extensions/**', '_includes/**', '*.qmd', 'tests/browser/**', 'tests/build-similar-profiles.py', 'playwright.config.mjs', 'package*.json', '.github/workflows/browser.yml', '.github/pins.json', '.github/actions/**']
+    paths: ['_extensions/**', '_includes/**', '*.qmd', 'tests/browser/**', 'tests/build-similar-profiles.py', 'playwright.config.mjs', 'package*.json', '.github/workflows/browser.yml', '.github/actions/**']
   workflow_dispatch:
 permissions:
   contents: read

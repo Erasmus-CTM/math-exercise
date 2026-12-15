@@ -27,7 +27,7 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: '1.8.27'
-      - name: Install ctm-libs, ctm-checkers and JSXGraph (pins, review refs)
+      - name: Install ctm-libs, ctm-checkers and JSXGraph (main, review refs)
         uses: ./.github/actions/quarto-dependencies
 
       # question-variants.py re-runs Python isolated (-I), which ignores the

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **CI builds against the current `main` of ctm-libs, ctm-checkers and ctm-stack** (no behaviour change). `.github/pins.json` is removed: `.github/actions/quarto-dependencies` and
+  `parity.yml` check the three out at `main` (and the umbrella's `tools/ci/review-dependencies.py` and parity harness at its `main`), so a merge in a dependency needs no re-pin pull request here.
+  The action's `ctm-libs-ref`, `ctm-checkers-ref` and `ctm-stack-ref` inputs and a head commit's `CTM-Review-Refs` trailer still select other commits for a coordinated change. Each run logs the commits
+  it resolved in its step summary ("Dependency commits"). JSXGraph, which another owner maintains, stays pinned. `tests/ci-follow-main.test.mjs` keeps this in step.
 - **`NOTICE`** (no behaviour change): states that math-exercise stores no vendored or derived third-party file, and names the projects it works next to and where their notices are (ctm-libs: coi-serviceworker MIT; ctm-checkers: the ports of STACK's proof library).
   Review fixes: `_extensions/math-exercise/LICENSE` carries the AGPL-3.0-or-later text (NOTICE pointed to the repository's file, which `quarto add`
   does not copy). The fallback text of the message for a line that only repeats an earlier line (used when the page's catalogue has none), and

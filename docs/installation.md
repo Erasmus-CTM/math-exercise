@@ -67,8 +67,8 @@ library math-exercise grades with, in the browser and at build time) and
 JSXGraph (for graphical answers). All three are git-ignored here:
 
 ```sh
-quarto add ../ctm-libs --no-prompt                   # a ctm-libs checkout at the commit of .github/pins.json
-quarto add ../ctm-checkers --no-prompt               # a ctm-checkers checkout at the commit of .github/pins.json
+quarto add ../ctm-libs --no-prompt                   # a ctm-libs checkout (its main)
+quarto add ../ctm-checkers --no-prompt               # a ctm-checkers checkout (its main)
 quarto add jsxgraph/jsxgraph-quarto --no-prompt
 CTM_COMPONENT_DEV=1 quarto render
 ```
@@ -76,9 +76,9 @@ CTM_COMPONENT_DEV=1 quarto render
 `CTM_COMPONENT_DEV=1` tells the component's `ctm-bootstrap.lua` (a copy of
 ctm-libs' `bootstrap/ctm-bootstrap.lua`, kept byte-identical) that this is a
 development build; without it the render stops because the package is
-missing. CI does the same with the ctm-libs and ctm-checkers commits of
-`.github/pins.json`, or those a review commit's `CTM-Review-Refs` trailer
-names. A page with an exercise needs ctm-checkers too: without it the render
+missing. CI does the same with the current `main` of ctm-libs, ctm-checkers and
+ctm-stack (math-exercise pins none of them), or the commits that a review
+commit's `CTM-Review-Refs` trailer names, and logs the commits it resolved. A page with an exercise needs ctm-checkers too: without it the render
 stops with the CTM Assessment install command.
 
 Regression tests: install Node dependencies with `npm ci` and the three
