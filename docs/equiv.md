@@ -126,6 +126,6 @@ that writes its result twice.
 ## Installation
 
 The page needs ctm-stack next to ctm-libs and ctm-checkers (CTM Assessment installs all three) and a staged runtime package. In a
-repository that builds against the three, `.github/pins.json` pins ctm-stack, and its CI action runs `stage-native.py --download
+repository that builds against the three, its CI action installs the current ctm-stack `main`, and it runs `stage-native.py --download
 --output _ctm-stack-native`; `CTM_STACK_NATIVE_PACKAGE` names another staged package. Without ctm-stack the build stops and
 says so.

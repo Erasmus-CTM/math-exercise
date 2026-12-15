@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 // CTM_CHECKERS_EXTENSION (an _extensions/ctm-checkers folder), else the
 // installation in this repository (`quarto add` of a ctm-checkers checkout
-// at the commit of .github/pins.json installs it under _extensions/ctm-checkers).
+// of its main installs it under _extensions/ctm-checkers).
 const extensions = fileURLToPath(new URL('../../_extensions/', import.meta.url));
 function locate() {
   if (process.env.CTM_CHECKERS_EXTENSION) return process.env.CTM_CHECKERS_EXTENSION;
@@ -16,7 +16,7 @@ function locate() {
     ...(existsSync(extensions) ? readdirSync(extensions).map(owner => join(extensions, owner, 'ctm-checkers')) : [])];
   const found = candidates.find(dir => existsSync(join(dir, 'checkers.json')));
   if (!found) {
-    throw new Error('Install ctm-checkers first (quarto add of a ctm-checkers checkout at the commit of .github/pins.json), '
+    throw new Error('Install ctm-checkers first (quarto add of a ctm-checkers checkout of its main), '
       + 'or set CTM_CHECKERS_EXTENSION to its _extensions/ctm-checkers folder.');
   }
   return found;
