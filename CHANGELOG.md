@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
+  enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
+  one response, labelled with the input's name, written as text: the items as the learner sees them (TeX kept as TeX), in the order placed;
+  the column headers and, for a matching, the row numbers and names, with `(empty)` for a cell without an item; and the items not used
+  (`Not used: ...`; not for an input that clones, where every item stays available). An input with nothing placed sends no value, so a
+  question with nothing placed still asks for an answer first. The request's identity and the evidence of the last Check already followed the
+  arrangement: the assessment of Check is sent while the arrangement is unchanged, and none after it changed. Tests: `tests/parsons.test.mjs`
+  (ordering, grouping, matching, clone, empty, evidence, task text) and `tests/browser/parsons.spec.mjs` (copy mode on the example page; the
+  layout button is fully visible with its label in every mode).
+
 - **CI builds against the current `main` of ctm-libs, ctm-checkers and ctm-stack** (no behaviour change). `.github/pins.json` is removed: `.github/actions/quarto-dependencies` and
   `parity.yml` check the three out at `main` (and the umbrella's `tools/ci/review-dependencies.py` and parity harness at its `main`), so a merge in a dependency needs no re-pin pull request here.
   The action's `ctm-libs-ref`, `ctm-checkers-ref` and `ctm-stack-ref` inputs and a head commit's `CTM-Review-Refs` trailer still select other commits for a coordinated change. Each run logs the commits

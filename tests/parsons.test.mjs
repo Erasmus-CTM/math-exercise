@@ -103,10 +103,10 @@ const SPECS = [{ name: 'proof', answer: '[a, b, c]', compare: '', depends: '', c
   { key: 'a', text: 'Assume $n$ is even.' }, { key: 'b', text: 'Then $b$' }, { key: 'c', text: 'So **c**' },
   { key: 'x', text: '<img src=x onerror="window.pwned=1"> x' }] }];
 
-function pageWith(specs = SPECS, mode = 'parsons', extra = '', lang = 'en') {
+function pageWith(specs = SPECS, mode = 'parsons', extra = '', lang = 'en', feedback = false) {
   const html = `<div id="cell" class="math-exercise-cell" data-label="cell" data-context-mode="none" data-mode="${mode}" data-partial-credit="true"
     data-parsons='${JSON.stringify(specs)}' ${extra}><div class="math-exercise-question">${specs.map(s => `<div class="math-parsons" id="cell-parsons-${s.name}" data-parsons-name="${s.name}"></div>`).join('')}</div>
-    <button class="math-check-btn">Check</button><button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>`;
+    <button class="math-check-btn">Check</button>${feedback ? '<button class="math-feedback-btn">Feedback</button>' : ''}<button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>`;
   const page = loadPage(html, { lang });
   const cell = page.document.querySelector('#cell');
   cell.dataset.fields = '[]';
@@ -395,4 +395,154 @@ test('the text a screen reader gets for an item is its text before KaTeX typeset
     assert.match(said, /Assume x\^2 is even\./);
     assert.doesNotMatch(said, /x2x/);
   } finally { delete global.Node; delete global.document; page.dom.window.close(); }
+});
+
+// --- AI feedback: the arrangement of each input is part of the request (docs/parsons.md)
+
+// Presses Feedback (API mode, the HTTP request recorded by the page helper) and returns the request's JSON, or null when none was sent.
+async function askFeedback(page, cell) {
+  page.window.AIFeedback.saveConfig({ mode: 'api', storage: 'local', baseUrl: 'https://example.invalid/v1', model: 'test', apiKey: 'test-only' });
+  const count = page.requests.length, button = cell.querySelector('.math-feedback-btn');
+  button.click();
+  for (let i = 0; i < 200 && (button.disabled || page.requests.length === count); i++) await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  if (page.requests.length === count) return null;
+  const content = page.requests.at(-1).body.messages[1].content;
+  return JSON.parse(Array.isArray(content) ? content[0].text : content);
+}
+// The text of each <field label="..."> of the response, by label.
+function fieldsOf(request) {
+  const unescape = text => text.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  return Object.fromEntries([...request.responses[0].value.matchAll(/<field label="([^"]*)">([\s\S]*?)<\/field>/g)].map(m => [unescape(m[1]), unescape(m[2])]));
+}
+const press = (page, el, key) => el.dispatchEvent(new page.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+// Space on an available item adds a copy to the answer (clone), Space again drops it.
+async function cloneTo(page, cell, keys) {
+  for (const key of keys) {
+    const source = cell.querySelector('.ctm-parsons-available .ctm-parsons-item[data-key="' + key + '"]');
+    source.focus(); press(page, source, ' '); press(page, source, ' ');
+  }
+  await tick();
+}
+
+test('feedback on an ordering input sends the placed steps in order and the steps not used, as text', async () => {
+  const { page, cell } = pageWith(SPECS, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  await kb.place(['b', 'a']);
+  const request = await askFeedback(page, cell);
+  assert.ok(request, 'a request is sent: ' + cell.querySelector('.math-feedback-area').textContent);
+  const value = fieldsOf(request).proof;
+  assert.ok(value, request.responses[0].value);
+  assert.equal(value, ['Placed, in order:', '1. Then \\(b\\)', '2. Assume \\(n\\) is even.', 'Not used: So **c**; <img src=x onerror="window.pwned=1"> x'].join('\n'));
+  assert.doesNotMatch(request.responses[0].value, /\[\["|"used"/, 'the internal state is not sent');
+  assert.equal(page.window.pwned, undefined);
+  page.dom.window.close();
+});
+
+test('feedback on a grouping input sends each column under its header', async () => {
+  const specs = [{ name: 'sort', answer: '{Even: [a, c], Odd: [b, d]}', compare: '', depends: '', clone: false, transpose: false, columns: 2, headers: ['Even', 'Odd'],
+    items: [{ key: 'a', text: '$2$' }, { key: 'b', text: '$7$' }, { key: 'c', text: '$10$' }, { key: 'd', text: '$3$' }] }];
+  const { page, cell } = pageWith(specs, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  // The keyboard drops an item in the column next to the pool (Odd); 2 and 10 are moved one column to the left.
+  await kb.place(['b', 'a', 'c']);
+  for (const key of ['a', 'c']) { const li = kb.item(key); li.focus(); press(page, li, ' '); press(page, li, 'ArrowLeft'); press(page, li, ' '); }
+  await tick();
+  const request = await askFeedback(page, cell);
+  assert.ok(request, cell.querySelector('.math-feedback-area').textContent);
+  const lines = fieldsOf(request).sort.split('\n');
+  assert.equal(lines.length, 3, lines.join('|'));
+  assert.match(lines[0], /^Even: .*\\\(2\\\)/);
+  assert.match(lines[0], /\\\(10\\\)/);
+  assert.match(lines[1], /^Odd: \\\(7\\\)$/);
+  assert.equal(lines[2], 'Not used: \\(3\\)');
+  page.dom.window.close();
+});
+
+test('feedback on a matching input sends the rows, the names of the rows and the empty cells', async () => {
+  const specs = [{ name: 'match', answer: '{Function: [f1, f2], Derivative: [d1, d2]}', compare: '', depends: '', clone: false, transpose: false, columns: 2, rows: 2,
+    headers: ['Function', 'Derivative'], index: ['', 'first', 'second'],
+    items: [{ key: 'f1', text: '$x^2$' }, { key: 'f2', text: '$\\sin x$' }, { key: 'd1', text: '$2x$' }, { key: 'd2', text: '$\\cos x$' }] }];
+  const { page, cell } = pageWith(specs, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  await kb.place(['f1']);
+  const request = await askFeedback(page, cell);
+  assert.ok(request, cell.querySelector('.math-feedback-area').textContent);
+  const lines = fieldsOf(request).match.split('\n');
+  assert.equal(lines.length, 3, lines.join('|'));
+  assert.match(lines[0], /^Row 1 \(first\) - /);
+  assert.match(lines[1], /^Row 2 \(second\) - /);
+  assert.ok(lines[0].includes('Function: ') && lines[0].includes('Derivative: '), lines[0]);
+  assert.ok(lines.slice(0, 2).join('\n').includes('\\(x^2\\)'), lines.join('|'));
+  assert.ok(lines.slice(0, 2).join('\n').includes('(empty)'), 'cells without an item are said to be empty');
+  assert.equal(lines[2], 'Not used: \\(\\sin x\\); \\(2x\\); \\(\\cos x\\)');
+  page.dom.window.close();
+});
+
+test('feedback on a cloning input sends the copies in order and no list of unused items', async () => {
+  const specs = SPECS.map(s => ({ ...s, answer: '[a, b, a]', clone: true }));
+  const { page, cell } = pageWith(specs, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  await cloneTo(page, cell, ['a', 'b', 'a']);
+  const request = await askFeedback(page, cell);
+  assert.ok(request, cell.querySelector('.math-feedback-area').textContent);
+  assert.equal(fieldsOf(request).proof, ['Placed, in order:', '1. Assume \\(n\\) is even.', '2. Then \\(b\\)', '3. Assume \\(n\\) is even.'].join('\n'));
+  page.dom.window.close();
+});
+
+test('feedback with nothing placed asks for an answer first and sends no request', async () => {
+  const { page, cell } = pageWith(SPECS, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  const request = await askFeedback(page, cell);
+  assert.equal(request, null);
+  assert.match(cell.querySelector('.ai-feedback-output').textContent + cell.querySelector('.math-feedback-area').textContent, /enter an answer first/i);
+  // Placing an item and putting it back is empty again.
+  const kb = keyboard(page, cell);
+  await kb.place(['a']);
+  const first = cell.querySelector('.ctm-parsons-used .ctm-parsons-item'); first.focus(); press(page, first, 'Delete'); await tick();
+  assert.deepEqual(kb.used(), []);
+  assert.equal(await askFeedback(page, cell), null);
+  page.dom.window.close();
+});
+
+test('feedback uses the evidence of Check while the arrangement is unchanged, and none after it changed', async () => {
+  const { page, cell } = pageWith(SPECS, 'parsons', '', 'en', true);
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  const py = nativeRuntime();
+  await kb.place(['b', 'a']);
+  assert.equal((await askFeedback(page, cell)).evidence.length, 0, 'no Check yet: no evidence');
+  await check(page, cell, py);
+  assert.ok(cell.querySelector('.math-feedback-area .math-fb-partial, .math-feedback-area .math-fb-wrong'), cell.querySelector('.math-feedback-area').innerHTML);
+  page.window.mainPyodide = py;
+  let request = await askFeedback(page, cell);
+  assert.equal(request.evidence.length, 1);
+  assert.match(request.evidence[0].text, /"status"/);
+  assert.equal(py.requests.length, 1, 'Feedback does not grade again');
+  assert.match(fieldsOf(request).proof, /1\. Then \\\(b\\\)\n2\. Assume/);
+  // Moving one more step changes the arrangement: the old assessment is not sent with it.
+  await kb.place(['c']);
+  request = await askFeedback(page, cell);
+  assert.equal(request.evidence.length, 0);
+  assert.match(fieldsOf(request).proof, /3\. So \*\*c\*\*/);
+  page.dom.window.close();
+});
+
+test('the question text of the feedback request carries the instruction and every item, distractors included', async () => {
+  const { page, cell } = pageWith(SPECS, 'parsons', '', 'en', true);
+  const question = cell.querySelector('.math-exercise-question');
+  question.insertAdjacentHTML('afterbegin', '<p>Put the steps in order.</p>');
+  // The Lua filter keeps the authored question, with the static list of the items, as the question's source.
+  question.dataset.mathExerciseSource = '<p>Put the steps in order.</p><div class="math-parsons"><ul class="math-parsons-static"><li>Assume \\(n\\) is even.</li><li>Then \\(b\\)</li><li>Distractor \\(x\\)</li></ul></div>';
+  page.api.setupCell(cell);
+  const kb = keyboard(page, cell);
+  await kb.place(['a']);
+  const request = await askFeedback(page, cell);
+  assert.match(request.task, /Put the steps in order\./);
+  for (const text of ['Assume \\(n\\) is even.', 'Then \\(b\\)', 'Distractor \\(x\\)']) assert.ok(request.task.includes(text), request.task);
+  page.dom.window.close();
 });
