@@ -115,7 +115,8 @@ function M.generate(raw, question, opts, ctm, language)
   end
   assert(not reviewCandidate or #records == 1, 'The requested review candidate is no longer available; rebuild review.')
   assert(#records > 0, file .. ': ' .. label .. ': no deployable variants; generate and review candidates first.')
-  for _, warning in ipairs(response.warnings) do io.stderr:write(file .. ': ' .. label .. ': ' .. warning .. '\n') end
+  -- quarto.log.warning, not io.stderr: ctm-assessment: strict: true and the documentation build collect only what goes through it.
+  for _, warning in ipairs(response.warnings) do quarto.log.warning(file .. ': ' .. label .. ': ' .. warning) end
   local studentOptions = {}
   for key,value in pairs(opts) do
     if key ~= 'variables' and key ~= 'tests' and key ~= 'translations' and key ~= 'solution'

@@ -15,6 +15,10 @@
   ctm-assessment). `tests/test_options.py` compares it with the options that the Lua files read, in both directions, and with the allowed
   values and literal defaults of the `ctm.settings` calls, so an option that is added, removed or changed without the file fails CI.
   `scripts/options_drift.py` is the shared checker (the same file is in every component repository). No behaviour changes.
+- **Variant warnings are reported through `quarto.log.warning`.** `native-variants.lua` wrote the warnings of the variant resolver straight to
+  stderr, where `ctm-assessment: strict: true` and the documentation build do not see them. They now stop a strict render like any other warning. The text is the same.
+  `tests/test_options.py` also compares the literal defaults that the Lua code gives an option (`opts["k"] or "x"`, `opts["k"] == "true"`, the
+  vector direction) with `options.yml`, in value and in type, and compares the modes of the file with the modes the code documents, in both directions.
 
 - **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
   enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
