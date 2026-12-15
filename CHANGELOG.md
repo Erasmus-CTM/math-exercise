@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`. `ctm-bootstrap.lua` (a copy of ctm-libs' file, byte for byte) keeps the `.tar.gz` hint for now, because pyodide-interaktiv copies it too; the hint moves to the `.zip` together with pyodide-interaktiv later (the `.tar.gz` is still published).
 - **`{.math-exercise}`: the exercise block has a form that renders on every Quarto.** Newer Quarto reads the name of the block `{math-exercise}` up to the hyphen as a
   language (`math`) and sends the page to Jupyter; without Jupyter the render fails, and the setting `engine: markdown` works only in the page's own front matter. The dot form
   `{.math-exercise}` is a class, not a language: every Quarto leaves it for the filter, so the page needs no setting. The older form works as before (on Quarto 1.8; on newer

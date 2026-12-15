@@ -164,7 +164,7 @@ end
 -- ctm-checkers, once per page: an older ctm-libs has no ctm.checkers, and
 -- ctm.checkers.require stops the render when ctm-checkers is missing or has
 -- another API level, each with the command that fixes it.
-local INSTALL = "quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.tar.gz"
+local INSTALL = "quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip"
 local function requireCheckers()
   if not ctm.checkers then
     -- No ctm-libs version in the text: whether ctm.checkers exists decides.

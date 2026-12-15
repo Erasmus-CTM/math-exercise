@@ -34,7 +34,7 @@ test('local mode stops explicitly when the package collector is missing; CDN rem
   const local = run('local', true);
   assert.notEqual(local.status, 0);
   assert.match(local.stderr, /local assets need CTM Assessment's author Python collector/);
-  assert.match(local.stderr, /quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.tar.gz/);
+  assert.match(local.stderr, /quarto add https:\/\/erasmus-ctm.github.io\/ctm-assessment\/ctm-assessment.zip/);
   const cdn = run('cdn', true);
   assert.equal(cdn.status, 0, cdn.stderr);
   assert.equal(Object.keys(JSON.parse(JSON.parse(cdn.stdout).blocks[0].c[1])).length, 0);
