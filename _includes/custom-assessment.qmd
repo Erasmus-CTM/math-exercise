@@ -19,7 +19,7 @@ $f(x_2)\ge f(x_1)$ whenever $0\le x_1<x_2\le1$. This exercise accepts any
 such continuously differentiable real function whose value at 1 is strictly greater than its value at 0; there
 is no single canonical answer. Examples include `x`, `x^2`, and `x^3+x`.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: custom-monotone
 #| caption: Any non-decreasing function that rises overall
 #| vars: x
@@ -61,7 +61,7 @@ A Pythagorean triple consists of positive integers $(a,b,c)$ satisfying
 $a^2+b^2=c^2$. Any such triple is accepted, not only $(3,4,5)$, provided the
 entries are ordered as $a<b<c$.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: custom-pythagorean
 #| caption: A positive integer Pythagorean triple
 #| mode: custom
@@ -98,7 +98,7 @@ The polynomial and its proposed roots are assessed as one response. A monic
 quadratic has leading coefficient 1, so every valid answer has the form
 $p(x)=(x-r_1)(x-r_2)$ with $r_1\ne r_2$.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: custom-polynomial-roots
 #| caption: A polynomial consistent with two proposed roots
 #| vars: x
@@ -150,7 +150,7 @@ This square-root iteration is also known as the Babylonian method. Choose any
 positive starting value other than the exact root, then apply the displayed
 formula twice. For example, you may begin with $x_0=1$.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: custom-newton-sequence
 #| caption: Two consistent iterations toward sqrt(2)
 #| mode: custom
@@ -197,7 +197,7 @@ Every cell is parsed separately, then reconstructed inside the checker. Any
 integer $2\times2$ matrix with determinant 1 is accepted except the identity
 matrix $I_2=\begin{pmatrix}1&0\\0&1\end{pmatrix}$.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: custom-special-linear-matrix
 #| caption: A non-identity integer matrix with determinant 1
 #| mode: custom

@@ -7,8 +7,8 @@ end
 local function policySummaryTarget(source)
   local maxIssues=source:match('max%-issues="(%d+)"') or ''
   local integration='plain-text'
-  if source:find('```{math%-exercise}') then integration='math-exercise'
-  elseif source:find('```{py%-exercise}') then integration='py-exercise'
+  if source:find('```{%.?math%-exercise}') then integration='math-exercise'
+  elseif source:find('```{%.?py%-exercise}') then integration='py-exercise'
   elseif source:find('```{pyodide%-python}') then integration='pyodide-interaktiv' end
   local id=source:match('#|%s*label:%s*([^\n]+)') or source:match('{[^}]*#([%w_%-]+)') or ''
   local name=source:match('#|%s*feedback%-policy:%s*([^\n]+)') or source:match('feedback%-policy="([^"]+)"') or ''
@@ -77,8 +77,15 @@ end
 local function code(el)
   if not quarto.doc.is_format('html') then return end
   local opening
+  -- The panel shows the opening the author wrote: `{.math-exercise}` (dot form) or `{math-exercise}` (older pages). Only the
+  -- exercises have a dot form; `{pyodide-python}` stays as the pyodide extension spells it.
+  local exercise=false
   for _, name in ipairs({'math-exercise','py-exercise','pyodide-python'}) do
-    if el.classes:includes('{'..name..'}') or el.classes:includes(name) then opening='{'..name..'}' end
+    local dotted=name~='pyodide-python' and el.classes:includes(name)
+    if el.classes:includes('{'..name..'}') or el.classes:includes(name) then
+      opening=dotted and '{.'..name..'}' or '{'..name..'}'
+      exercise=name=='math-exercise'
+    end
   end
   local jsx=el.classes:includes('jsxgraph')
   if jsx then
@@ -91,7 +98,7 @@ local function code(el)
   if not opening then return end
   local testsPanel
   local tests=el.text:match('#|%s*tests:%s*([^\r\n]+)')
-  if opening=='{math-exercise}' and tests and tests:match('%.py$') then
+  if exercise and tests and tests:match('%.py$') then
     local base=quarto.project.directory or pandoc.path.directory(quarto.doc.input_file)
     local f=assert(io.open(pandoc.path.join({base,tests}),'r'),'Cannot read author tests: '..tests)
     local contents=f:read('*a');f:close()

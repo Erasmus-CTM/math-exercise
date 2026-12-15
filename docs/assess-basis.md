@@ -61,7 +61,7 @@ definite truth value, not an unresolved symbolic relation.
 ## Minimal column-basis example
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| mode: custom
 #| checker: |
 #|   def check(response, symbols):

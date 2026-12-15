@@ -4,7 +4,6 @@ lang: en
 format:
   html:
     toc: true
-engine: markdown
 ai-feedback:
   policy-files: feedback/policy-comparison.yml
 filters:
@@ -21,7 +20,7 @@ details.
 
 Accepts any mathematically equivalent representation.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-equivalent
 #| caption: equivalent
 Compute the area of a circle with r = 3 cm.
@@ -34,7 +33,7 @@ Try `pi*9`, `9*pi`, and `3**2*pi` – all are accepted.
 
 The strictest check mode: accepts only the canonical SymPy representation.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-exact-numeric
 #| caption: exact (numeric fraction)
 #| mode: exact
@@ -46,7 +45,7 @@ Give 6/8 fully reduced: _[3/4]
 the raw text you typed for un-reduced numeric fractions (including ones
 hidden inside expressions like `1/4 + 2/4`).
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-exact
 #| caption: exact (algebraic)
 #| vars: x
@@ -63,7 +62,7 @@ requested form".
 Rejects one specific – mathematically equivalent – expression. Useful for
 simplification tasks.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-reject
 #| caption: equivalent + reject
 #| vars: x
@@ -82,7 +81,7 @@ when full expansion is required.
 Compares numeric values instead of expressions, with an absolute or relative
 (`%`) tolerance.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-numeric-tol
 #| caption: numeric + tolerance
 #| mode: numeric
@@ -97,7 +96,7 @@ tolerance of 0.01, the wrongly rounded `3.15` would also pass.
 
 Rounds both values to N decimal places before comparing.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-numeric-dec
 #| caption: numeric + decplaces
 #| mode: numeric
@@ -111,7 +110,7 @@ Compute 1/3 to 2 decimal places: _[1/3]
 
 Rounds both values to N significant figures before comparing.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-numeric-sig
 #| caption: numeric + sigfigs
 #| mode: numeric
@@ -126,7 +125,7 @@ A segment measures 1234 mm. Give its length to 3 significant figures: _[1234]
 Literal text comparison, no SymPy parsing. Useful for terms rather than
 expressions.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-string
 #| caption: string
 #| mode: string
@@ -139,7 +138,7 @@ Only `E` is accepted – `e` or `Euler` is not.
 
 Like `string`, but case-insensitive.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-string-ci
 #| caption: string_ci
 #| mode: string_ci
@@ -153,7 +152,7 @@ What is the name of pi in SymPy notation? __[Pi]
 Comma-separated list, order doesn't matter, each element is checked
 individually like `equivalent`. Useful for "list all solutions" tasks.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-set
 #| caption: set
 #| vars: x
@@ -169,7 +168,7 @@ solution is rejected.
 With partial credit enabled, correctly matched items earn credit while missing
 items and extra guesses both lower the score.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-set-partial
 #| caption: set with partial credit
 #| vars: x
@@ -185,7 +184,7 @@ Try `1, 2`, then `1, 2, 5`, and finally all four solutions.
 This checker receives the student's parsed SymPy expression and verifies that
 it is real and continuously differentiable on $[0,1]$, its derivative is non-negative there, and the function rises overall.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-custom-monotonicity
 #| caption: custom SymPy checker
 #| vars: x
@@ -296,7 +295,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-pwl-monotonicity
 #| caption: Draw a monotonically increasing piecewise-linear function
 #| mode: custom
@@ -502,7 +501,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-freehand-monotonicity
 #| caption: Draw and fit a monotonically increasing function
 #| mode: custom
@@ -767,7 +766,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-jsxgraph-editable-freehand-monotonicity
 #| caption: Draw, adjust, and fit a monotonically increasing function
 #| mode: custom
@@ -811,7 +810,7 @@ snapped onto the recomputed red degree-five polynomial that will be assessed.
 
 In addition to correctness, requires the factored form.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-form-factored
 #| caption: form: factored
 #| vars: x
@@ -826,7 +825,7 @@ Factor x² + 3x + 2: __[(x+1)*(x+2)]
 
 Requires the fully expanded (multiplied-out) form.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-form-expanded
 #| caption: form: expanded
 #| vars: x
@@ -841,7 +840,7 @@ Expand: (x-1)(x+1) = __[x**2 - 1]
 
 Requires a single fraction instead of a sum of fractions.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-form-single-fraction
 #| caption: form: single_fraction
 #| vars: x, y
@@ -857,7 +856,7 @@ is not.
 
 Requires a fully reduced fraction.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-form-lowest-terms
 #| caption: form: lowest_terms
 #| vars: x
@@ -872,7 +871,7 @@ Reduce (x² − 1) / (x² − x) fully: __[(x+1)/x]
 raw text is checked directly, independent of SymPy's automatic reduction at
 parse time:
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-form-lowest-terms-numeric
 #| caption: form: lowest_terms (numeric fraction)
 #| mode: equivalent
@@ -893,7 +892,7 @@ that exact string too.
 Not a check mode of its own, but an orthogonal option: `pool: true` randomly
 picks one of several variants per page load.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-pool
 #| caption: pool (combined with numeric + tolerance)
 #| mode: numeric
@@ -922,7 +921,7 @@ paragraph is auto-collected as context because it sits directly above the
 exercise, in the same section: convert the given decimal integer into
 **8-bit two's complement**, not a plain unsigned binary conversion.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-context-auto
 #| caption: two's complement (auto context from this section)
 #| mode: string
@@ -943,7 +942,7 @@ The biased exponent stores the true exponent **plus the bias** (here 15), so
 it can be represented without a separate sign bit for the exponent itself.
 :::
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-context-explicit
 #| caption: IEEE-754 half precision (explicit, multiple context blocks)
 #| context: ieee-half, ieee-bias
@@ -967,7 +966,7 @@ the named YAML policies, not from different learner instructions.
 
 #### A — Guiding question
 
-```{math-exercise}
+```{.math-exercise}
 #| label: policy-question
 #| context: none
 #| feedback-policy: guiding-question
@@ -976,7 +975,7 @@ Solve $3x+2=14$: $x=$ _[4].
 
 #### B — Worked explanation
 
-```{math-exercise}
+```{.math-exercise}
 #| label: policy-worked
 #| context: none
 #| feedback-policy: worked-explanation
@@ -1053,7 +1052,7 @@ $S$, $E$, and $M$ as bit fields.
 
 Calculate the value represented by the bit pattern.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-mini-decode
 #| caption: Decode a mini floating-point number
 #| pool: true
@@ -1093,7 +1092,7 @@ The represented value is: _[5/8]
 
 Fill in the sign, exponent, and mantissa fields.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ex-mini-encode
 #| caption: Encode a number in the mini-machine format
 #| pool: true

@@ -1,4 +1,4 @@
-```{math-exercise}
+```{.math-exercise}
 #| label: variant-triangle
 #| variables: |
 #|   ab = pick([3, 4, 5])

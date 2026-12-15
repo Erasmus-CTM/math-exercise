@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **`{.math-exercise}`: the exercise block has a form that renders on every Quarto.** Newer Quarto reads the name of the block `{math-exercise}` up to the hyphen as a
+  language (`math`) and sends the page to Jupyter; without Jupyter the render fails, and the setting `engine: markdown` works only in the page's own front matter. The dot form
+  `{.math-exercise}` is a class, not a language: every Quarto leaves it for the filter, so the page needs no setting. The older form works as before (on Quarto 1.8; on newer
+  Quarto it still needs `engine: markdown` on the page). Both give the same cell: nothing else of the block differs, and attributes on the opening line (`#id`, `key=value`) are not options,
+  as before, so options stay in the `#|` lines. The filter, the example-source panels (they show the opening the author wrote), the native variants wrapper (`question-variants.py`, which
+  finds the block in the source file) and the student review page of `variants-review.py` take both. The guides, examples and the example pages use the dot form; the example pages no
+  longer set `engine: markdown`. Tests: `tests/dot-form-render.test.mjs` renders the same exercises in both forms and compares the cells (and, with `CTM_QUARTO_NEWER` set to a newer Quarto, renders the dot
+  form there with no `engine:` and a Python without Jupyter), `tests/test_variant_wrapper.py` (the wrapper finds a dot-form block). Needs ctm-checkers with the dot form in its question tests.
+
 - **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
   enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
   one response, labelled with the input's name, written as text: the items as the learner sees them (TeX kept as TeX), in the order placed;

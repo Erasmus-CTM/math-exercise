@@ -53,7 +53,7 @@ Add `tests: |` beside a `mode: custom` checker and define
 `test(check, symbols)`:
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: positive-integer
 #| mode: custom
 #| checker: |

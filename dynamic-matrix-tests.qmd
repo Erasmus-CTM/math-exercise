@@ -4,7 +4,6 @@ format:
   html:
     toc: true
     toc-title: "Contents"
-engine: markdown
 filters:
   - _filters/example-source.lua
   - math-exercise
@@ -82,7 +81,7 @@ To check a proposed basis:
 
 ### Null-space basis
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-nullspace-basis
 #| caption: A basis without announcing nullity
 #| mode: custom
@@ -114,7 +113,7 @@ $Z=$ mat{name=Z, rows=3, cols=auto, initial-cols=1, min-cols=0, max-cols=3}
 
 ### Column-space basis
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-column-space-basis
 #| caption: Compute a basis for a column space
 #| mode: custom
@@ -146,7 +145,7 @@ $B=$ mat{name=B, rows=3, cols=auto, initial-cols=1, min-cols=0, max-cols=3}
 
 ### Row-space basis
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-row-space-basis
 #| caption: Compute a basis using row vectors
 #| mode: custom
@@ -178,7 +177,7 @@ $R=$ mat{name=R, rows=auto, cols=4, initial-rows=1, min-rows=0, max-rows=3}
 
 ### Eigenspace basis
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-eigenspace-basis
 #| caption: Find a basis for an eigenspace
 #| mode: custom
@@ -211,7 +210,7 @@ $E=$ mat{name=E, rows=3, cols=auto, initial-cols=1, min-cols=0, max-cols=3}
 
 ### Basis of a polynomial subspace
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-polynomial-basis
 #| caption: Encode polynomials as coefficient vectors
 #| mode: custom
@@ -249,7 +248,7 @@ basis. Read the task before changing the initial size.
 
 ### Hessian with three variables
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-hessian
 #| caption: Build a 3 × 3 Hessian from a 2 × 2 start
 #| mode: custom
@@ -280,7 +279,7 @@ $H_f=$ mat{name=H, rows=auto, cols=auto, initial-rows=2, initial-cols=2, min-row
 
 ### Adjacency matrix of a path
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-path-adjacency
 #| caption: Let the matrix size choose the graph
 #| mode: custom
@@ -317,7 +316,7 @@ $P_n=$ mat{name=Pth, rows=auto, cols=auto, initial-rows=2, initial-cols=2, min-r
 
 ### A variable-length list of points
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-point-rows
 #| caption: Choose how many points to submit
 #| mode: custom
@@ -348,7 +347,7 @@ $P=$ mat{name=P, rows=auto, cols=2, initial-rows=2, min-rows=2, max-rows=4}
 
 ### A non-square zero matrix
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-both-dimensions
 #| caption: Choose both dimensions
 #| mode: custom
@@ -389,7 +388,7 @@ other configured dimension.
 
 ### Empty basis for a trivial null space
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-zero-columns
 #| caption: Remove the last basis-vector column
 #| mode: custom
@@ -414,7 +413,7 @@ $Z_0=$ mat{name=Z0, rows=2, cols=auto, initial-cols=1, min-cols=0, max-cols=2}
 
 ### Empty state reached by removing rows
 
-```{math-exercise}
+```{.math-exercise}
 #| label: dynamic-zero-rows
 #| caption: Test restoration of a fixed column dimension
 #| mode: custom

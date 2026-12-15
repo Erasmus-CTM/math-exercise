@@ -1,7 +1,6 @@
 ---
 title: "Graph theory constructions"
 lang: en
-engine: markdown
 filters:
   - _filters/example-source.lua
   - jsxgraph

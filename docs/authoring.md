@@ -12,7 +12,7 @@ Use GitHub’s **Download raw file** button and open the file in an editor such 
 Copy this activity into your Quarto page and adapt its task to your lesson.
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: balance-equation
 For $3x+2=14$, enter $x=$ _[4].
 ```

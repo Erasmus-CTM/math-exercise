@@ -14,7 +14,7 @@ For $ax^2+bx+c=0$, the discriminant is $D=b^2-4ac$. Its sign tells us how many
 real roots the equation has. Use this rule in the question below.
 :::
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-auto-context
 #| vars: a,b,c
 #| field-labels: Discriminant
@@ -48,7 +48,7 @@ current iterate before forming the next iterate.
 
 </details>
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-explicit-context
 #| context: newton-rule
 #| mode: numeric
@@ -58,7 +58,7 @@ For $f(x)=x^2-2$ and $x_0=1.5$, compute $x_1$: _[17/12]
 
 ## Several exercises sharing one context
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-explicit-context-second
 #| context: newton-rule
 #| vars: x
@@ -73,7 +73,7 @@ Use `context: none` when surrounding prose should not be sent with a feedback
 request. This disables both automatic collection and accidental inheritance
 from the current section.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-no-context
 #| context: none
 Compute $12/3$: _[4]
@@ -84,7 +84,7 @@ Compute $12/3$: _[4]
 Meaningful labels make hints clearer and prevent generic references such as
 “field 2”.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-field-labels
 #| vars: x
 #| field-labels: Derivative, Value at x=2, Tangent slope
@@ -108,7 +108,7 @@ L=\frac{4\pi\mu_0N^2a^2}{l}.
 $$
 :::
 
-```{math-exercise}
+```{.math-exercise}
 #| label: ai-solenoid-source
 #| caption: Turn density
 #| context: solenoid-notation

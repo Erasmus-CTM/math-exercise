@@ -5,7 +5,7 @@
 ## Basic syntax
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: my-task
 #| caption: Task title
 #| vars: x
@@ -73,7 +73,7 @@ integer or `auto`. For an automatic axis, configure `initial-rows` or
 `initial-cols` and optional `min-*`/`max-*` bounds. A minimum of zero lets the
 student select the single canonical empty matrix.
 
-```{math-exercise}
+```{.math-exercise}
 #| mode: custom
 #| checker: |
 #|   def check(response, symbols):
@@ -93,7 +93,7 @@ The checker receives a SymPy `Matrix` at
 `expressions` in the same named input record. The legacy flattened
 `response["expressions"]` remains available for backward compatibility.
 
-```{math-exercise}
+```{.math-exercise}
 #| vars: x
 Enter a vector: vec[x+1,2*x]
 Enter a matrix: mat[1,0;0,x]
@@ -105,7 +105,7 @@ Fields are empty by default. Only an activity that intentionally asks students t
 revise an existing draft should declare `initial-values`:
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| initial-values: ["40"]
 What is $6\cdot7$? _[42]
 ```
@@ -411,7 +411,7 @@ The following example demonstrates a custom checker that assesses a property
 of one symbolic expression. It does not use the matrix basis helper.
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: monotone-increasing
 #| vars: x
 #| mode: custom
@@ -463,7 +463,7 @@ cover valid answers, invalid answers, and important edge cases. SymPy names
 and the same assessment helpers as the browser checker are available.
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: positive-integer
 #| mode: custom
 #| checker: |
@@ -547,7 +547,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| mode: custom
 #| response: jsxgraph:my-board
 #| embed-response: true
@@ -677,7 +677,7 @@ variants**. One variant is picked randomly per page load and stored for the
 session.
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: circle-pool
 #| caption: Circle area
 #| pool: true
@@ -806,7 +806,7 @@ IEEE-754 half precision: 1 sign bit, 5 exponent bits (bias 15),
 10 mantissa bits.
 :::
 
-```{math-exercise}
+```{.math-exercise}
 #| label: fp-decode
 #| context: fp16
 Decode 0x3C00 as a half-precision float: _[1]
