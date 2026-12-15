@@ -116,7 +116,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: jsxgraph-cube-transform
 #| caption: Match the 3D cuboid
 #| mode: custom
@@ -208,7 +208,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: jsxgraph-polar-sector
 #| caption: Match the annular sector
 #| mode: custom
@@ -319,7 +319,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: jsxgraph-cylindrical-sector
 #| caption: Match the cylindrical-coordinate region
 #| mode: custom

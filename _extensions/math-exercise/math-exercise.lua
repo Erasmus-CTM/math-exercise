@@ -40,7 +40,7 @@ local feedbackWanted = false
 --
 -- Single-task syntax:
 --
---   ```{math-exercise}
+--   ```{.math-exercise}
 --   #| label: circle
 --   #| caption: Area
 --   #| vars: r
@@ -85,7 +85,7 @@ local feedbackWanted = false
 --
 -- Pool syntax  (#| pool: true, tasks separated by lines containing only ---):
 --
---   ```{math-exercise}
+--   ```{.math-exercise}
 --   #| label: circle-pool
 --   #| pool: true
 --   Task variant A: _[pi*9]
@@ -123,7 +123,7 @@ local feedbackWanted = false
 --   10 mantissa bits.
 --   :::
 --
---   ```{math-exercise}
+--   ```{.math-exercise}
 --   #| label: fp-decode
 --   #| context: fp16
 --   Decode 0x3C00 as a half-precision float: _[1]
@@ -864,6 +864,12 @@ local function storageContent(value)
   return "[" .. table.concat(parts, ",") .. "]"
 end
 
+-- An exercise block is written ```{.math-exercise} (the dot form, which every Quarto reads as a block for filters) or ```{math-exercise}
+-- (the form of older pages, whose class Quarto keeps with its braces). Both mean the same; nothing else of the block differs.
+local function isExerciseBlock(b)
+  return b.classes:includes("math-exercise") or b.classes:includes("{math-exercise}")
+end
+
 local function buildExercise(el, state)
   ensureSetup()
   exerciseCount = exerciseCount + 1
@@ -1358,7 +1364,7 @@ end
 ----
 local function walkBlocks(blocks, state)
   return blocks:walk({CodeBlock = function(b)
-    if b.classes:includes("{math-exercise}") then return buildExercise(b, state) end
+    if isExerciseBlock(b) then return buildExercise(b, state) end
   end})
 end
 
@@ -1390,7 +1396,7 @@ end
 local function preparePage(doc)
   if not quarto.doc.is_format("html") then return doc end
   local exercises = false
-  doc.blocks:walk({ CodeBlock = function(b) if b.classes:includes("{math-exercise}") then exercises = true end end })
+  doc.blocks:walk({ CodeBlock = function(b) if isExerciseBlock(b) then exercises = true end end })
   -- A partial/older API3 library must name the missing capability before a
   -- local settings preflight can obscure the package update diagnostic.
   if exercises then requireAssets() end

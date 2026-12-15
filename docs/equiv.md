@@ -12,7 +12,7 @@ STACK) is in [ctm-stack's design note](https://github.com/Erasmus-CTM/ctm-stack/
 ## Writing a cell
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: solve
 Solve $x^2-5x+6=0$.
 

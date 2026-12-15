@@ -118,9 +118,11 @@ def current_source(payload):
     quarto = os.environ.get("CTM_VARIANTS_QUARTO") or shutil.which("quarto")
     if not quarto:
         raise ValueError("sourceFile freshness needs Quarto on PATH (or explicit CTM_VARIANTS_QUARTO)")
-    # CommonMark preserves Quarto's literal {math-exercise} language class;
-    # Pandoc's markdown reader otherwise treats that bare-brace info as inline
-    # code. No project/component filter or authored executable code is loaded.
+    # CommonMark preserves Quarto's literal {math-exercise} language class (the
+    # older form of the block; the dot form {.math-exercise} gives the class
+    # math-exercise); Pandoc's markdown reader otherwise treats the bare-brace
+    # info as inline code. No project/component filter or authored executable
+    # code is loaded.
     parsed = subprocess.run([quarto, "pandoc", "--from", "commonmark_x", "--to", "json"],
         input=text, text=True, capture_output=True, timeout=15)
     if parsed.returncode:
@@ -131,7 +133,7 @@ def current_source(payload):
     blocks = []
     def walk(node):
         if isinstance(node, dict):
-            if node.get("t") == "CodeBlock" and "{math-exercise}" in node["c"][0][1]:
+            if node.get("t") == "CodeBlock" and ("{math-exercise}" in node["c"][0][1] or "math-exercise" in node["c"][0][1]):
                 blocks.append(node["c"][1])
             else:
                 for child in node.values():

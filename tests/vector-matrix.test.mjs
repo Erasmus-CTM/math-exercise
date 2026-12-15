@@ -219,7 +219,7 @@ test('basis examples delegate symmetric assessment to the shared helper', () => 
 });
 
 test('meaningful dynamic examples precede the empty-state edge cases', () => {
-  assert.equal((dynamicExamples.match(/```\{math-exercise\}/g) || []).length, 11);
+  assert.equal((dynamicExamples.match(/```\{\.?math-exercise\}/g) || []).length, 11);
   const edgeCases = dynamicExamples.indexOf('## Empty matrix edge cases');
   assert.ok(edgeCases > dynamicExamples.indexOf('### A non-square zero matrix'));
   assert.ok(edgeCases < dynamicExamples.indexOf('#| label: dynamic-zero-columns'));

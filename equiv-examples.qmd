@@ -27,7 +27,7 @@ When the page is built, the model answer of every example is read by STACK and g
 
 Solve the equation by writing a chain of equivalent equations. Use `or` between solutions: `x=2 or x=3`.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-chain
 Solve $x^2-5x+6=0$.
 
@@ -45,7 +45,7 @@ x^2-5*x+6=0
 The argument has to start with the line that the exercise gives. This is STACK's `ATEquivFirst`, and it is the default when the model answer has two
 lines or more; `firstline=true` says it in the source. Try writing only `x=2 or x=-2`: it is marked down, and so is an answer of one line that starts with the given line.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-firstline
 Solve $x^2-4=0$ and start from the given equation.
 
@@ -63,7 +63,7 @@ x^2-4=0
 With `comments=true` a line in double quotes is a comment: it is shown with the argument, but it is not a step, and the grade
 looks at the other lines. Try `"factorise the left side"` between two steps.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-comments
 Solve $x^2-9=0$ and say what you do in each step.
 
@@ -82,7 +82,7 @@ x^2-9=0
 With `assume_pos=true` the variables are taken to be positive, so `x=3` follows from `x^2=9`; without it the step would lose the
 solution $x=-3$.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-assume-pos
 Here $x>0$ is a length. Solve $x^2=9$.
 
@@ -99,7 +99,7 @@ x^2=9
 The step from `x^2=4` to `x=2` loses the solution $x=-2$, so it is not an equivalence. Type that argument (or any argument with a step
 that does not follow) and press Check: the answer is marked down and the line where the argument breaks is shown with a red arrow.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-wrong-step
 Solve $x^2=4$. Try writing `x=2` as the second line to see what the check says about a step that does not follow.
 
@@ -116,7 +116,7 @@ x^2=4
 An argument is a chain of expressions or a chain of equations. A line that is an expression after a line that is an equation is
 refused before the grade, with a message on the line. Write `x^2+2*x+1` and then `(x+1)^2` for a chain of expressions.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-mixed
 Rewrite $x^2+2x+1$ as a square, in steps that are equal expressions.
 
@@ -133,7 +133,7 @@ x^2+2*x+1
 With `firstline=false` the argument may start with any line, as long as every step follows and the argument ends with the result that the exercise asks for.
 Here `x^2=9` or `x^2-9=0` are both fine places to start.
 
-```{math-exercise}
+```{.math-exercise}
 #| label: equiv-anystart
 Solve $x^2=9$. Start from the equation in the form you like.
 

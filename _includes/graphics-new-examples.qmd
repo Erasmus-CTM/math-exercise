@@ -119,7 +119,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: jsxgraph-pooled-maxima
 #| caption: Click every visible local maximum
 #| mode: custom
@@ -286,7 +286,7 @@ JXG.QuartoAssessment.register({
 });
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| label: jsxgraph-period-window
 #| caption: Mark one complete period with the orange dots
 #| mode: custom

@@ -34,7 +34,7 @@ manifest `baseHash` and performs one leased atomic write after validation.
 
 For a mutation, `sourceFile` (falling back to `file`) must identify the actual
 authored file inside the project. Quarto's bundled Pandoc reads that raw file as
-`commonmark_x` and finds one uniquely labelled `{math-exercise}` CodeBlock in its
+`commonmark_x` and finds one uniquely labelled `{.math-exercise}` (or older `{math-exercise}`) CodeBlock in its
 AST, excluding code examples inside comments, raw HTML or enclosing fences.
 This reads source only, without project/component filters or execution. Quarto
 must be on PATH, or explicitly selected by `CTM_VARIANTS_QUARTO`. A downloaded request

@@ -1,4 +1,4 @@
-```{math-exercise}
+```{.math-exercise}
 #| label: variant-matrix
 #| variables: |
 #|   a = pick([2, 3])

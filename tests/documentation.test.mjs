@@ -31,5 +31,5 @@ test('basis API uses GitHub-compatible math and balanced nested fences', () => {
   assert.match(basisApi, /\$\$\n\\frac\{\\min\(r,d\)\}/);
   assert.doesNotMatch(basisApi, /\\\[|\\\]/);
   assert.doesNotMatch(basisApi, /\\\(|\\\)/);
-  assert.match(basisApi, /````markdown\n```\{math-exercise\}[\s\S]*?```\n````/);
+  assert.match(basisApi, /````markdown\n```\{\.?math-exercise\}[\s\S]*?```\n````/);
 });

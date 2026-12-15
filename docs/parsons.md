@@ -14,7 +14,7 @@ readers (ctm-libs 0.9.1, see its `docs/parsons-input.md`).
 ## Ordering a proof
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: odd-square
 #| partial-credit: true
 Put the steps of this proof in order: if $n$ is even then $n^2$ is even.
@@ -64,7 +64,7 @@ missing are reported.
 ## Grouping and matching
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: parity
 Sort the numbers.
 
@@ -107,7 +107,7 @@ usual (a copy too many or too few is a change). Repeated keys are accepted only 
 error, in the answer and in the `#| tests:`.
 
 ````markdown
-```{math-exercise}
+```{.math-exercise}
 #| label: banana
 #| partial-credit: true
 Spell the word with the letters; a letter can be used again.

@@ -213,7 +213,7 @@ var editor = JXG.QuartoGraphEditor.createBoard();
 editor.register();
 ```
 
-```{math-exercise}
+```{.math-exercise}
 #| mode: custom
 #| packages: networkx
 #| response: jsxgraph:tree-board

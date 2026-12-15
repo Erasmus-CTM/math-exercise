@@ -1,13 +1,12 @@
 ---
 title: "Norwegian Bokmål regression"
 lang: nb
-engine: markdown
 filters:
   - _filters/example-source.lua
   - math-exercise
 ---
 
-```{math-exercise}
+```{.math-exercise}
 #| label: nb-render-test
 #| caption: Norsk språk
 Hva er \(2+2\)? _[4]
