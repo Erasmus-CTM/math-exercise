@@ -2,20 +2,15 @@
 
 Graphical answers and diagram context use the upstream
 [`jsxgraph/jsxgraph-quarto`](https://github.com/jsxgraph/jsxgraph-quarto)
-extension (MIT), version 1.1.0 or later. It is a declared dependency, not a copy
-in this repository:
-
-```sh
-quarto add jsxgraph/jsxgraph-quarto
-```
+extension (MIT). Do not add it yourself. [CTM Assessment](https://github.com/Erasmus-CTM/ctm-assessment)
+installs a tested version of it, so install the package and list only
+`ctm-assessment` as the filter:
 
 ```yaml
-filters: [jsxgraph, math-exercise]   # either order
+filters: [ctm-assessment]
 ```
 
-[CTM Assessment](https://github.com/Erasmus-CTM/ctm-assessment) contains a
-tested version; the commands above are for math-exercise's own development
-builds. If an exercise refers to `jsxgraph:<id>`
+If an exercise refers to `jsxgraph:<id>`
 (`response:` or `context:`) and the extension is not installed, or no JSXGraph
 block on the page has `assessment_id="<id>"`, rendering stops with a message
 saying what to add.
