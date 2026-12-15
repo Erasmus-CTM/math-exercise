@@ -12,6 +12,61 @@ ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / "_extensions/math-exercise/question-variants.py"
 
 
+def process_state(pid, proc=Path("/proc")):
+    """The state letter of a process from /proc/<pid>/stat, read once; None when the process is gone.
+
+    A zombie can be reaped between looking for its entry and reading it, so the entry is only read, never
+    looked for first. The state follows the closing parenthesis of the command name, which may hold spaces."""
+    try:
+        text = (proc / str(pid) / "stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+    return text.rpartition(")")[2].split()[0]
+
+
+class ProcessStateTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.proc = Path(self.directory.name)
+
+    def entry(self, pid, text):
+        (self.proc / str(pid)).mkdir()
+        (self.proc / str(pid) / "stat").write_text(text)
+
+    def test_a_process_that_is_gone_is_not_an_error(self):
+        self.assertIsNone(process_state(4242, self.proc))
+
+    def test_an_entry_that_vanishes_between_looking_and_reading_is_not_an_error(self):
+        # The racy form looked for the entry first; here the entry is reported present and then cannot be read.
+        class Vanishing:
+            def __truediv__(self, other):
+                return self
+
+            def read_text(self):
+                raise FileNotFoundError("reaped")
+        self.assertIsNone(process_state(4242, Vanishing()))
+
+    def test_a_process_that_cannot_be_looked_up_is_gone(self):
+        class Lookup:
+            def __truediv__(self, other):
+                return self
+
+            def read_text(self):
+                raise ProcessLookupError("no such process")
+        self.assertIsNone(process_state(4242, Lookup()))
+
+    def test_the_state_is_read_after_the_command_name_even_when_it_holds_spaces(self):
+        self.entry(7, "7 (sleep 60) Z 1 7 7 0 -1\n")
+        self.assertEqual(process_state(7, self.proc), "Z")
+        self.entry(8, "8 (a) b) S 1 8 8 0 -1\n")
+        self.assertEqual(process_state(8, self.proc), "S")
+
+    def test_a_running_process_is_reported_as_not_a_zombie(self):
+        self.entry(9, "9 (python3) R 1 9 9 0 -1\n")
+        self.assertEqual(process_state(9, self.proc), "R")
+
+
 class WrapperTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -223,9 +278,9 @@ class WrapperTests(unittest.TestCase):
         self.assertIn(b"time budget exceeded", stderr)
         self.assertTrue(marker.is_file(), stderr.decode())
         pid = int(marker.read_text())
-        stat = Path("/proc") / str(pid) / "stat"
-        if stat.exists():
-            self.assertEqual(stat.read_text().split()[2], "Z", "descendant is still running")
+        state = process_state(pid)
+        if state is not None:  # None: already reaped, which is also a stopped descendant
+            self.assertEqual(state, "Z", "descendant is still running")
         self.assertFalse((self.root / "_variants/q.yml").exists())
 
     def test_downloaded_decision_resolves_current_file_and_rejects_changed_teacher(self):
