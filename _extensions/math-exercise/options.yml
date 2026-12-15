@@ -1,0 +1,235 @@
+# The options of math-exercise: the `#|` lines of an exercise, and the `math-exercise:` section.
+# This is the one list. The documentation tables are generated from it, and
+# tests/test_options.py fails when the code and this file disagree.
+#
+# where: cell       a `#| key: value` line at the top of a ```{math-exercise} block
+# where: settings   a key under `math-exercise:` in _quarto.yml, a profile, _metadata.yml or a page
+#                   (lang, stop-after and save are shared with the other components: see ctm-libs)
+component: math-exercise
+options:
+  # ---- the exercise ------------------------------------------------------------------
+  - key: label
+    where: cell
+    type: string
+    description: A unique name for the exercise. Saved answers and feedback are kept under it, so do not change it after students have used the page.
+    example: "label: expand-square"
+  - key: caption
+    where: cell
+    type: string
+    description: A title shown above the exercise.
+    example: "caption: Expand a square"
+  - key: mode
+    where: cell
+    type: choice
+    values: [equivalent, exact, numeric, string, string_ci, set, custom, parsons, equiv]
+    default: equivalent
+    description: How the answer is checked. The default accepts any mathematically equivalent answer.
+    example: "mode: numeric"
+  - key: vars
+    where: cell
+    type: list
+    description: The letters that count as variables in the answer, separated by commas.
+    example: "vars: x, y"
+  - key: reject
+    where: cell
+    type: string
+    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes.
+    example: "reject: (x+1)**2"
+  - key: form
+    where: cell
+    type: choice
+    values: [factored, expanded, single_fraction, lowest_terms]
+    description: The form the answer must have, in addition to being correct. Use it with the equivalent and exact modes.
+    example: "form: factored"
+  - key: tolerance
+    where: cell
+    type: string
+    description: How far a numeric answer may be from the correct one, as a number or a percentage such as 2%. Use it with the numeric mode.
+    example: "tolerance: 0.01"
+  - key: decplaces
+    where: cell
+    type: integer
+    description: Rounds both answers to this many decimal places before they are compared. Use it with the numeric mode.
+    example: "decplaces: 2"
+  - key: sigfigs
+    where: cell
+    type: integer
+    description: Rounds both answers to this many significant figures before they are compared. Use it with the numeric mode.
+    example: "sigfigs: 3"
+  - key: partial-credit
+    where: cell
+    type: boolean
+    default: false
+    description: Gives part of the credit when only some fields, or only some members of a set, are right.
+    example: "partial-credit: true"
+  - key: form-credit
+    where: cell
+    type: number
+    default: 0.5
+    description: The score, from 0 to 1, for an equivalent answer that is not in the required form.
+    example: "form-credit: 0.5"
+  - key: pool
+    where: cell
+    type: boolean
+    default: false
+    description: Turns the exercise into a pool of tasks, so each student gets one of several.
+    example: "pool: true"
+  - key: vecdir
+    where: cell
+    type: choice
+    values: [col, row]
+    default: col
+    description: Whether vectors in the exercise are written as columns or as rows.
+    example: "vecdir: row"
+  - key: field-labels
+    where: cell
+    type: list
+    description: Names for the answer fields, separated by commas. They help students and screen readers.
+    example: "field-labels: S, E, M"
+  - key: initial-values
+    where: cell
+    type: json
+    description: Text that fills the answer fields when the page opens, as a list. Use it for exercises where students improve a draft.
+    example: 'initial-values: ["40"]'
+
+  # ---- your own check --------------------------------------------------------------------
+  - key: checker
+    where: cell
+    type: text
+    description: Python code that checks the answer, for the custom mode. It defines a function check(response, symbols).
+    example: "checker: |"
+  - key: tests
+    where: cell
+    type: text
+    description: Python code, or the path to a .py file, that tests your exercise when the page is built. It defines test(check, symbols).
+    example: "tests: |"
+  - key: packages
+    where: cell
+    type: list
+    description: Extra Python packages that your checker needs, separated by commas.
+    example: "packages: networkx"
+  - key: givens
+    where: cell
+    type: text
+    description: Fixed data for a custom checker, one name = expression per line. The checker reads it as response['variables'].
+    example: "givens: |"
+  - key: similar-data
+    where: cell
+    type: list
+    description: The givens or variables that a generated similar problem may replace. Use it with the custom mode.
+    example: "similar-data: h, x0"
+  - key: variables
+    where: cell
+    type: text
+    description: Defines the variables of generated question variants. Approved variants are published with the page.
+    example: "variables: |"
+
+  # ---- drag-and-drop and equivalence reasoning --------------------------------------------
+  - key: answer
+    where: cell
+    type: text
+    description: The model answer of a drag-and-drop or equivalence-reasoning input.
+    example: "answer: [a, b, c]"
+  - key: depends
+    where: cell
+    type: json
+    description: For a drag-and-drop input, which steps each step needs, as lists of step names.
+    example: "depends: [[s1, s2, s5], [s1, s3, s5]]"
+  - key: compare
+    where: cell
+    type: string
+    description: How a drag-and-drop answer is compared with the model answer, for example by rows.
+    example: "compare: rows"
+
+  # ---- figures (JSXGraph) -----------------------------------------------------------------
+  - key: response
+    where: cell
+    type: string
+    description: Takes the answer from a JSXGraph board instead of from answer fields. Give the board as jsxgraph:id.
+    example: "response: jsxgraph:point-board"
+  - key: embed-response
+    where: cell
+    type: boolean
+    default: false
+    description: Moves the board named in response into the exercise, between the question and the buttons.
+    example: "embed-response: true"
+  - key: boards
+    where: cell
+    type: list
+    description: The ids of the JSXGraph boards that show the values of a generated variant.
+    example: "boards: tangent-board"
+  - key: board-title
+    where: cell
+    type: string
+    description: A description of the figure, read by screen readers.
+    example: "board-title: Tangent to a parabola"
+  - key: solution-target
+    where: cell
+    type: string
+    description: The id of an element on the page where the worked solution of a generated variant is shown.
+    example: "solution-target: worked-answer"
+
+  # ---- AI feedback and similar problems ---------------------------------------------------
+  - key: feedback-policy
+    where: cell
+    type: string
+    description: The name of the feedback policy for this exercise.
+    example: "feedback-policy: gentle-coach"
+  - key: generation-policy
+    where: cell
+    type: string
+    description: The name of the policy that guides similar problems for this exercise.
+    example: "generation-policy: practice"
+  - key: context
+    where: cell
+    type: list
+    description: The ids of the blocks that give the AI context, separated by commas. Use none to give no context.
+    example: "context: none"
+  - key: context-text
+    where: cell
+    type: text
+    description: Extra text that tells the AI what students are learning, next to the question.
+    example: "context-text: Students have just met the chain rule."
+  - key: feedback-context
+    where: cell
+    type: string
+    description: Extra context for the AI, for example a JSXGraph board given as jsxgraph:id.
+    example: "feedback-context: jsxgraph:point-board"
+  - key: similar
+    where: cell
+    type: boolean
+    description: Lets students ask for a similar problem on this exercise. It overrides the setting for the whole course.
+    example: "similar: true"
+  - key: harder
+    where: cell
+    type: string
+    description: Tells the AI what a harder similar problem looks like.
+    example: "harder: Use a product of two functions."
+  - key: simpler
+    where: cell
+    type: string
+    description: Tells the AI what a simpler similar problem looks like.
+    example: "simpler: Use a single power function."
+  - key: same
+    where: cell
+    type: string
+    description: Tells the AI what a similar problem of the same difficulty looks like.
+    example: "same: Change the numbers only."
+
+  # ---- saving -----------------------------------------------------------------------------
+  - key: save
+    where: cell
+    type: choice
+    values: ["true", "false"]
+    description: Whether this exercise keeps the student's answer in the browser. It overrides the page setting.
+    example: "save: false"
+
+  # ---- the math-exercise section of _quarto.yml and page metadata -----------------------------
+  - key: feedback
+    where: settings
+    section: math-exercise
+    type: choice
+    values: [auto, "true", "false"]
+    default: auto
+    description: Whether exercises have a Feedback button. Auto and true show it, false hides it.
+    example: "feedback: false"

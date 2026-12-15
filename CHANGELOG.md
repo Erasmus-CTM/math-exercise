@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **`options.yml` lists every `#|` option and `math-exercise:` setting** in one file next to the extension, with its type, allowed values,
+  default, a one-sentence description and an example. The documentation tables are generated from it (the new reference is built in
+  ctm-assessment). `tests/test_options.py` compares it with the options that the Lua files read, in both directions, and with the allowed
+  values and literal defaults of the `ctm.settings` calls, so an option that is added, removed or changed without the file fails CI.
+  `scripts/options_drift.py` is the shared checker (the same file is in every component repository). No behaviour changes.
+
 - **AI feedback now sees drag-and-drop answers.** Feedback on a question whose only inputs were drag-and-drop ones always answered "Please
   enter an answer first", because the request was built from the text fields only. Each drag-and-drop input now goes into the request as
   one response, labelled with the input's name, written as text: the items as the learner sees them (TeX kept as TeX), in the order placed;
