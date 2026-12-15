@@ -13,6 +13,11 @@ Question text with an input field: _[correct_answer]
 ```
 ````
 
+Give every option in a `#|` line at the top of the block. Anything else on the opening line
+(an `#id`, other classes, `key=value`) is ignored: it sets no option and gives the exercise no
+anchor. The older opening ```` ```{math-exercise} ```` still works on Quarto 1.8; see
+[installation](installation.md) for newer Quarto.
+
 ---
 
 ## Formatting the question text

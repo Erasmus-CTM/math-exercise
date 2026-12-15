@@ -7,8 +7,11 @@ end
 local function policySummaryTarget(source)
   local maxIssues=source:match('max%-issues="(%d+)"') or ''
   local integration='plain-text'
-  if source:find('```{%.?math%-exercise}') then integration='math-exercise'
-  elseif source:find('```{%.?py%-exercise}') then integration='py-exercise'
+  -- The opening line: the older `{math-exercise}`, or the class among the attributes of the dot form (`{#q .math-exercise key="v"}`).
+  local opening=source:match('^```[^\n]*') or ''
+  local function opens(name) return opening:find('{'..name..'}',1,true) or opening:find('%.'..name:gsub('%-','%%-')..'[%s}]') end
+  if opens('math-exercise') then integration='math-exercise'
+  elseif opens('py-exercise') then integration='py-exercise'
   elseif source:find('```{pyodide%-python}') then integration='pyodide-interaktiv' end
   local id=source:match('#|%s*label:%s*([^\n]+)') or source:match('{[^}]*#([%w_%-]+)') or ''
   local name=source:match('#|%s*feedback%-policy:%s*([^\n]+)') or source:match('feedback%-policy="([^"]+)"') or ''
@@ -74,16 +77,25 @@ local function meta(m)
     end
   end
 end
+-- The opening of a dot-form block as the author wrote it: id, classes and attributes of the fence line, so that what the panel
+-- shows is what can be copied. The older form `{math-exercise}` has no attributes.
+local function fenceOpening(el)
+  local args={}
+  if el.identifier~='' then table.insert(args,'#'..el.identifier) end
+  for _,class in ipairs(el.classes) do table.insert(args,'.'..class) end
+  for key,value in pairs(el.attributes) do table.insert(args,key..'="'..tostring(value):gsub('"','\\"')..'"') end
+  return '{'..table.concat(args,' ')..'}'
+end
 local function code(el)
   if not quarto.doc.is_format('html') then return end
   local opening
-  -- The panel shows the opening the author wrote: `{.math-exercise}` (dot form) or `{math-exercise}` (older pages). Only the
-  -- exercises have a dot form; `{pyodide-python}` stays as the pyodide extension spells it.
+  -- The panel shows the opening the author wrote: `{.math-exercise}` (dot form, with whatever else is on the fence line) or `{math-exercise}`
+  -- (older pages). Only the exercises have a dot form; `{pyodide-python}` stays as the pyodide extension spells it.
   local exercise=false
   for _, name in ipairs({'math-exercise','py-exercise','pyodide-python'}) do
-    local dotted=name~='pyodide-python' and el.classes:includes(name)
-    if el.classes:includes('{'..name..'}') or el.classes:includes(name) then
-      opening=dotted and '{.'..name..'}' or '{'..name..'}'
+    if el.classes:includes('{'..name..'}') then opening='{'..name..'}'; exercise=name=='math-exercise'
+    elseif el.classes:includes(name) then
+      opening=name=='pyodide-python' and '{'..name..'}' or fenceOpening(el)
       exercise=name=='math-exercise'
     end
   end
