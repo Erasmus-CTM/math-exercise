@@ -56,3 +56,32 @@ export function install(dir, owner = '', { checkers = true } = {}) {
 // Test projects have ctm-libs but not the CTM Assessment package, as in
 // component development: the bootstrap is told so (CTM_COMPONENT_DEV=1).
 export const renderEnv = { ...process.env, CTM_COMPONENT_DEV: '1' };
+
+// The AI-feedback settings are kept per site: ctm-libs stores them under
+// `ai-feedback-config-v2|<course>` (the course is the author's storage-key, else the site's
+// root path, else the page's folder; `AIFeedback.configKey()` returns the name on a loaded
+// page). An init script runs before the page's scripts, so this script saves the settings when
+// the page's HTML is parsed, which is before any feedback request reads them.
+export function aiConfigInitScript(config) {
+  return `(() => {
+  const config = ${JSON.stringify(config)};
+  function configKey() {
+    if (window.AIFeedback && window.AIFeedback.configKey) return window.AIFeedback.configKey();
+    let course = (window.__aiFeedbackConfig || {}).storageKey;
+    if (!course) {
+      try { course = JSON.parse(document.getElementById('ctm-store-manifest').textContent).course; } catch (error) {}
+    }
+    if (!course) {
+      const meta = document.querySelector('meta[name="quarto:offset"]');
+      try { course = new URL(meta ? meta.getAttribute('content') || './' : './', location.href).pathname; }
+      catch (error) { course = location.pathname.replace(/[^/]*$/, ''); }
+      if (!course.endsWith('/')) course += '/';
+    }
+    return 'ai-feedback-config-v2|' + encodeURIComponent(course);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const area = config.storage === 'local' ? localStorage : sessionStorage;
+    area.setItem(configKey(), JSON.stringify(config));
+  });
+})();`;
+}
