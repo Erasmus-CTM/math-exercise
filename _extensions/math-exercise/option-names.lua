@@ -11,6 +11,8 @@ local M = {}
 -- but a generated exercise carries `translations` and `solution` in its source.
 local INTERNAL = {
   ['tests-base'] = true, question = true, parsons = true, translations = true, solution = true, parameters = true,
+  -- written by authors in an exercise with `variables:` (native-variants.lua reads it as the note for the reviewer of the variants)
+  note = true,
 }
 
 -- The keys of the entries with `where: cell`. An entry is `- key: name` followed by its `where:` line.

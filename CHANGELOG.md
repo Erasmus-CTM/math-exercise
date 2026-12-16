@@ -4,10 +4,10 @@
 
 - **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
   The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
-  The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are read from its
-  source file as before and are not checked. Tests: `tests/option-names.test.mjs`.
+  The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are checked too
+  (`note`, which only such an exercise uses, is accepted). Tests: `tests/option-names.test.mjs`.
 - **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
-  allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
+  allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`, and a value that is zero up to rounding noise, such as `0.1 + 0.2 - 0.3`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
   page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.
 - **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`. `ctm-bootstrap.lua` (a copy of ctm-libs' file, byte for byte) keeps the `.tar.gz` hint for now, because pyodide-interaktiv copies it too; the hint moves to the `.zip` together with pyodide-interaktiv later (the `.tar.gz` is still published).
 - **`{.math-exercise}`: the exercise block has a form that renders on every Quarto.** Newer Quarto reads the name of the block `{math-exercise}` up to the hyphen as a

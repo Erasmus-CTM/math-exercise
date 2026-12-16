@@ -83,3 +83,18 @@ test('an exercise whose options are all listed renders without a warning', {skip
     assert.doesNotMatch(result.stderr, /is not an option of math-exercise/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('an exercise with generated variants is checked for options that are not listed, too', {skip: !available && 'Quarto required'}, () => {
+  const generated = (extra) => exercise('#| label: gen\n#| variables: |\n#|   a = pick([2])\n#| field-labels: Answer\n#| note: a={#a#}' + extra, 'Question _[{#a#}]');
+  const dir = project(generated('\n#| tolerence: 0.01'));
+  try {
+    const run = () => spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: {...renderEnv, CTM_VARIANTS: 'review'}, encoding: 'utf8', timeout: 180000});
+    const result = run();
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const warnings = result.stderr.split('\n').filter(line => /is not an option of math-exercise/.test(line));
+    assert.equal(warnings.length, 1, result.stderr);
+    assert.match(warnings[0], /gen: `#\| tolerence` is not an option of math-exercise \(did you mean `tolerance`\?\)/);
+    writeFileSync(join(dir, 'lesson.qmd'), readFileSync(join(dir, 'lesson.qmd'), 'utf8').replace('\n#| tolerence: 0.01', ''));
+    assert.doesNotMatch(run().stderr, /is not an option of math-exercise/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

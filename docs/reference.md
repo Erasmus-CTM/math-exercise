@@ -287,7 +287,10 @@ Accepts **any mathematically equivalent** representation.
 An exact key is compared with an exact answer exactly: a different number is wrong however
 small the difference, so `0` and `(1/2)**41` are not accepted for `(1/2)**40`. When a decimal number is
 involved (`0.1 + 0.2` for `0.3`), the usual noise of floating-point numbers is allowed: up to 10⁻¹⁰, and
-for values below 1 up to 10⁻¹⁰ times the value, so `1.602e-19` is not accepted for `-1.602e-19`.
+for values below 1 up to 10⁻¹⁰ times the value, so `1.602e-19` is not accepted for `-1.602e-19`. For large values
+the allowance is in proportion to the value (`6.022e23` and `6.022*10**23` are the same number). A sum of decimal
+numbers that comes to zero is zero: `0.1 + 0.2 - 0.3` and `0` accept each other, because the noise of such a sum is
+that of its terms, not of its value.
 `mode: set` compares each element the same way, with 10⁻⁸ for decimal numbers.
 
 ### `mode: equivalent` + `reject: expression`
@@ -340,8 +343,9 @@ rounding, measurement, or approximation tasks. Exactly one of the following
 options controls the allowed deviation. Without one, the answer must equal the
 correct value to within 10⁻⁸ of the correct value's size: |answer − correct| ≤ 10⁻⁸·|correct|, so
 `1.000000005` is accepted for `1`, `3.2000000001e-9` for `3.2e-9`, and `0` or `1.602e-19`
-are not accepted for `-1.602e-19`. A correct value of `0` accepts only `0`; use `tolerance`
-to accept small deviations from it:
+are not accepted for `-1.602e-19`. A correct value of `0` accepts only `0` (and a value that is zero up to rounding
+noise, such as `0.1 + 0.2 - 0.3`, or an exact number that is zero though not simplified, such as
+`sqrt(2) + sqrt(3) - sqrt(5 + 2*sqrt(6))`); use `tolerance` to accept small deviations from it:
 
 | Option | Meaning |
 |--------|---------|

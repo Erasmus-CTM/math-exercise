@@ -890,8 +890,8 @@ local function buildExercise(el, state)
 
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
   local opts, questionText = parseOptions(el.text)
-  if opts['variables'] then opts, questionText = native.parseSource(el.text)
-  else warnUnknownOptions(opts, eid) end
+  if opts['variables'] then opts, questionText = native.parseSource(el.text) end
+  warnUnknownOptions(opts, eid)
   if opts['parameters'] then
     fail('math-exercise: legacy parameters syntax was removed; use variables and review the generated candidates.')
   end
