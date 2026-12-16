@@ -154,7 +154,6 @@ local function parseItems(lines, name)
 end
 
 local COMPARISONS = {["cells"] = true, ["column-sets"] = true, ["row-sets"] = true, ["set-columns"] = true, ["set-rows"] = true}
-local COMPARE_LIST = "cells, column-sets, row-sets, set-columns, set-rows"
 local COMPARE_NEEDS_ROWS = {["cells"] = true, ["row-sets"] = true, ["set-rows"] = true}
 
 local function specOf(attrs, items, cell)
@@ -211,13 +210,20 @@ local function specOf(attrs, items, cell)
   spec.compare = attrs.compare or cell.compare or ""
   -- The ways a grouping or matching is compared (COMPARISONS of ctm-checkers' parsons/check.py); the three that read the rows of a
   -- matching need `rows`. A wrong value would otherwise build, and the learner would see "the input could not be processed" at Check.
-  if spec.compare ~= "" then
+  -- An ordering is compared step by step and ctm-checkers never reads compare for it: a cell-level compare is meant for the groupings
+  -- and matchings of the cell and is left out of an ordering's spec, but a compare written on the ordering's own div is a mistake.
+  if not spec.columns then
+    if attrs.compare ~= nil and attrs.compare:match("%S") then
+      fail("parsons " .. name .. ": compare is for a grouping or a matching (an input with columns); an ordering is compared step by step, so leave compare out")
+    end
+    spec.compare = ""
+  elseif spec.compare ~= "" then
     local way = spec.compare:match("^%s*(.-)%s*$")
     if not COMPARISONS[way] then
-      fail("parsons " .. name .. ": compare: " .. spec.compare .. " is not a way to compare the answer; use one of " .. COMPARE_LIST)
+      fail("parsons " .. name .. ": compare must be cells, column-sets, row-sets, set-columns or set-rows, not " .. spec.compare)
     end
     if COMPARE_NEEDS_ROWS[way] and not spec.rows then
-      fail("parsons " .. name .. ": compare: " .. way .. " needs a matching, so the input needs columns and rows; give rows, or use column-sets or set-columns")
+      fail("parsons " .. name .. ": compare: " .. way .. " needs rows (a matching): add rows=\"N\" to the div, or use column-sets or set-columns")
     end
     spec.compare = way
   end

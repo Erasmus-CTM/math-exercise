@@ -102,9 +102,9 @@ test('a compare that is not one of the five ways stops the build and names compa
     assert.doesNotMatch(r.output, /explicit verdict expectation/, r.name);
   }
   const by = Object.fromEntries(results.map(r => [r.name, r]));
-  assert.match(by.bad.output, /compare: rows /);
-  assert.match(by.onDiv.output, /compare: by-rows /);
-  assert.match(by.spelling.output, /compare: Set-Rows /);
+  assert.match(by.bad.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not rows/);
+  assert.match(by.onDiv.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not by-rows/);
+  assert.match(by.spelling.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not Set-Rows/);
 });
 
 test('cells, row-sets and set-rows without rows stop the build; column-sets and set-columns do not need them', () => {
@@ -114,14 +114,32 @@ test('cells, row-sets and set-rows without rows stop the build; column-sets and 
   for (const way of ['cells', 'row-sets', 'set-rows']) {
     const r = results[way.replace('-', '')];
     assert.notEqual(r.status, 0, way + ' needs rows:\n' + r.output);
-    assert.match(r.output, new RegExp('compare: ' + way + ' needs'), r.output);
-    assert.match(r.output, /rows/);
+    assert.ok(r.output.includes('compare: ' + way + ' needs rows (a matching): add rows="N" to the div, or use column-sets or set-columns'), r.output);
   }
   for (const way of ['column-sets', 'set-columns']) {
     const r = results[way.replace('-', '')];
     assert.equal(r.status, 0, way + ' is valid without rows:\n' + r.output);
     assert.equal(specsOf(r.html)[0][0].compare, way);
   }
+});
+
+// An ordering is compared step by step: ctm-checkers never reads compare for it.
+const ORDER = ['Order.', '', '::: {.parsons #proof}', '- a: first', '- b: second', ':::'].join('\n');
+
+test('compare on the div of an ordering stops the build with its own message', () => {
+  const [bad] = render({ bad: cellSource([ORDER.replace('#proof}', '#proof compare="set-rows"}'), '#| answer: [a, b]'].join('\n')) });
+  assert.notEqual(bad.status, 0, bad.output);
+  assert.match(bad.output, /compare is for a grouping or a matching \(an input with columns\); an ordering is compared step by step, so leave compare out/);
+});
+
+test('a cell-level compare applies to the groupings and matchings of the cell and is ignored for an ordering in the same cell', () => {
+  const body = [ORDER.replace('#proof}', '#proof answer="[a, b]"}'),
+    MATCH.replace('index=', 'answer="{Function: [f1, f2], Derivative: [d1, d2]}" index='), '#| compare: set-rows'].join('\n\n');
+  const [ok] = render({ mixed: cellSource(body) });
+  assert.equal(ok.status, 0, ok.output);
+  const [ordering, matching] = specsOf(ok.html)[0];
+  assert.equal(ordering.compare, '');
+  assert.equal(matching.compare, 'set-rows');
 });
 
 test('each of the five valid values of compare still builds on a matching', () => {

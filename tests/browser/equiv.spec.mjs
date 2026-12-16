@@ -109,7 +109,7 @@ test('the first line, comments between the steps, and positive variables', async
   await expect(feedback(page.locator('.math-exercise-cell[data-label="equiv-wrong-step"]')).locator('.math-fb-wrong, .math-fb-err')).toBeVisible();
 });
 
-test('a comment between the steps is typeset as text: no KaTeX error, no red \mbox', async ({page}) => {
+test('a comment between the steps is typeset as text: no red \mbox', async ({page}) => {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   const cell = await open(page, 'equiv-comments');
@@ -119,8 +119,9 @@ test('a comment between the steps is typeset as text: no KaTeX error, no red \mb
   const row = cell.locator('.ctm-equiv-row[data-state="comment"]');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('factorise the left side');
-  // KaTeX has no \mbox: without the macro the page shows the command in red (.katex-error) and the letters as squashed italics
+  // KaTeX has no \mbox: without the macro it shows the command in red (an inline colour, not .katex-error) and the letters as squashed italics
   await expect(cell.locator('.katex-error')).toHaveCount(0);
+  await expect(row.locator('.katex [style*="color"]')).toHaveCount(0);
   await expect(row.locator('.katex .text')).toContainText('factorise the left side');
   expect(await row.innerText()).not.toContain('\\mbox');
   expect(errors).toEqual([]);

@@ -94,11 +94,12 @@
   ];
 
   // KaTeX has no \mbox, which STACK writes around the text of a comment in an equivalence reasoning argument; \text is what it means.
+  // A fresh copy goes to every call: KaTeX writes \\gdef and \\global\\def into the object it is given, and one formula must not change the next.
   var KATEX_MACROS = { '\\mbox': '\\text{#1}' };
 
   function renderMathInQuestion(el) {
     if (!el || typeof renderMathInElementFn !== 'function') return;
-    renderMathInElementFn(el, { delimiters: KATEX_DELIMITERS, macros: KATEX_MACROS, throwOnError: false });
+    renderMathInElementFn(el, { delimiters: KATEX_DELIMITERS, macros: Object.assign({}, KATEX_MACROS), throwOnError: false });
   }
 
   // ---------------------------------------------------------------------------
@@ -2153,6 +2154,7 @@
       resizedDynamicMatrixShape: resizedDynamicMatrixShape,
       renderTaskText: renderTaskText,
       useMathRenderer: function (fn) { renderMathInElementFn = fn; },
+      typesetMath: renderMathInQuestion,
       setQuestionContent: setQuestionContent,
       contextText: contextText,
       questionText: questionText,

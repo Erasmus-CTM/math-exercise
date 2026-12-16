@@ -10,7 +10,7 @@
   description in `options.yml` says in plain English what each of the five values does. Tests: `tests/parsons.test.mjs`.
 - **Comments in equivalence reasoning answers no longer show a red `\mbox`.** STACK writes the text of a comment as `\mbox{...}`, which KaTeX does not know, so
   the comment appeared as a red `\mbox` followed by squashed italic letters. `math-exercise.js` now gives KaTeX the macro `\mbox` as `\text`, for every
-  formula it typesets. Test: `tests/browser/equiv.spec.mjs` (an equivalence comment in the page has no `.katex-error` and shows its text).
+  formula it typesets. Test: `tests/browser/equiv.spec.mjs` (an equivalence comment in the page has no red text and shows its text as text).
 
 - **The browser tests seed the AI-feedback settings under the per-site name.** ctm-libs now keeps the settings under
   `ai-feedback-config-v2|<course>` instead of one fixed name, so `tests/browser/similar-problems.spec.mjs` saves them through one helper
