@@ -990,9 +990,8 @@ graphics page includes
 pooled point selection, a draggable one-period window, movable piecewise-linear
 graphs, and freehand-curve assessment. The original all-in-one regression page remains
 available from the site. The complete Quarto project is rebuilt automatically
-whenever `main` changes. Feature branches matching `feature/**` are published under
-`previews/<branch-slug>/`; obsolete previews are removed by the next main
-deployment.
+whenever `main` changes. Only `main` is published; branches publish no preview,
+and each main deployment replaces the whole published site.
 
 ---
 
