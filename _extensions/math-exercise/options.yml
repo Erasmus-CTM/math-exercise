@@ -137,9 +137,10 @@ options:
     example: "depends: [[s1, s2, s5], [s1, s3, s5]]"
   - key: compare
     where: cell
-    type: string
-    description: How a drag-and-drop answer is compared with the model answer, for example by rows.
-    example: "compare: rows"
+    type: choice
+    values: [cells, column-sets, row-sets, set-columns, set-rows]
+    description: How a grouping or matching answer is compared with the model answer. The values cells, row-sets and set-rows need rows.
+    example: "compare: set-rows"
 
   # ---- figures (JSXGraph) -----------------------------------------------------------------
   - key: response
