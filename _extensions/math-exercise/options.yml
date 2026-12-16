@@ -33,7 +33,7 @@ options:
   - key: reject
     where: cell
     type: string
-    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes.
+    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes. In numeric mode it has no effect and the build warns, so use exact mode for a required form.
     example: "reject: (x+1)**2"
   - key: form
     where: cell

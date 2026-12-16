@@ -133,7 +133,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
 | `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
-| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact` |
+| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
 | `decplaces` | integer | — | only for `mode: numeric`: round both sides to N decimal places before comparing |
 | `sigfigs` | integer | — | only for `mode: numeric`: round both sides to N significant figures before comparing |

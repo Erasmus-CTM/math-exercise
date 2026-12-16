@@ -98,3 +98,15 @@ test('an exercise with generated variants is checked for options that are not li
     assert.doesNotMatch(run().stderr, /is not an option of math-exercise/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('reject in numeric mode warns, in equivalent and exact mode it does not', {skip: !available && 'Quarto required'}, () => {
+  const source = ['numeric', 'equivalent', 'exact'].map(mode => exercise(`#| label: m-${mode}\n#| mode: ${mode}\n#| reject: 2*x`, 'Answer _[2*x]')).join('');
+  const dir = project(source);
+  try {
+    const result = spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000});
+    assert.equal(result.status, 0, result.stderr);
+    const warnings = result.stderr.split('\n').filter(line => /`reject` has no effect/.test(line));
+    assert.equal(warnings.length, 1, result.stderr);
+    assert.match(warnings[0], /m-numeric: `reject` has no effect in numeric mode; use `mode: exact` for a required form\./);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

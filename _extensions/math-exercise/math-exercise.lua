@@ -282,6 +282,13 @@ local function warnUnknownOptions(opts, eid)
   end
 end
 
+-- `reject` compares the answer's form, which numeric mode does not look at: the exercise would be graded without it.
+local function warnIgnoredOptions(opts, eid)
+  if opts['mode'] == 'numeric' and (opts['reject'] or ''):match('%S') then
+    quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `reject` has no effect in numeric mode; use `mode: exact` for a required form.')
+  end
+end
+
 local function attrEsc(s)
   return s:gsub("&","&amp;"):gsub('"',"&quot;"):gsub("<","&lt;"):gsub(">","&gt;")
 end
@@ -892,6 +899,7 @@ local function buildExercise(el, state)
   local opts, questionText = parseOptions(el.text)
   if opts['variables'] then opts, questionText = native.parseSource(el.text) end
   warnUnknownOptions(opts, eid)
+  warnIgnoredOptions(opts, eid)
   if opts['parameters'] then
     fail('math-exercise: legacy parameters syntax was removed; use variables and review the generated candidates.')
   end
