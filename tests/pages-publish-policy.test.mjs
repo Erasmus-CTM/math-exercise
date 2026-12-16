@@ -19,14 +19,43 @@ test('the pages workflow is not started by branches other than main or by pull r
   assert.match(on, /branches:\s*\n\s*- main\s*\n/);
 });
 
-test('the publish step runs only for main, at the root, without keep_files', () => {
-  const step = pages.slice(pages.indexOf('peaceiris/actions-gh-pages'));
-  const before = pages.slice(0, pages.indexOf('peaceiris/actions-gh-pages'));
-  const header = before.slice(before.lastIndexOf('      - name:'));
-  assert.match(header, /if: github\.ref == 'refs\/heads\/main'/);
-  assert.match(step, /destination_dir: \.\s*$/m);
-  assert.doesNotMatch(pages, /keep_files/);
-  assert.doesNotMatch(pages, /previews|branch_slug|GITHUB_REF_NAME/);
+// The text of one top-level job, from "  name:" to the next key at the same depth.
+function job(name) {
+  const lines = pages.split('\n');
+  const start = lines.findIndex(line => line === `  ${name}:`);
+  assert.notEqual(start, -1, `job ${name} exists`);
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^ {0,2}\S/.test(lines[i]) && !/^ {2}#/.test(lines[i])) { end = i; break; }
+  }
+  return lines.slice(start, end).join('\n');
+}
+const jobNames = () => [...pages.slice(pages.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map(m => m[1]);
+
+test('the workflow can only read; only the publish job writes, from main, without a checkout', () => {
+  assert.match(pages, /^permissions:\n {2}contents: read\n/m);
+  for (const name of jobNames()) {
+    const text = job(name);
+    const permissions = text.match(/^ {4}permissions:(.*)$/m);
+    if (permissions) assert.equal(permissions[1].trim(), '', `permissions of ${name} is a mapping`);
+    if (name !== 'publish') assert.doesNotMatch(text, /contents: write/, name);
+  }
+  const publish = job('publish');
+  const condition = publish.match(/^ {4}if: (.*)$/m);
+  assert.ok(condition, 'the publish job has a condition');
+  assert.ok(condition[1].startsWith("github.ref == 'refs/heads/main'"), condition[1]);
+  assert.doesNotMatch(condition[1], /\|\|/);
+  assert.match(publish, /needs: build/);
+  assert.match(publish, /^ {4}permissions:\n {6}contents: write\n/m);
+  assert.doesNotMatch(publish, /actions\/checkout/);
+  assert.match(job('build'), /actions\/checkout@\S+\n\s+with:\n(?:\s+.*\n)*?\s+persist-credentials: false/);
+});
+
+test('the site is written at the root, whole, with no kept files or preview folder', () => {
+  const publish = job('publish');
+  assert.match(publish, /destination_dir: \.\s*$/m);
+  assert.equal(pages.split('actions-gh-pages').length - 1, 1);
+  assert.doesNotMatch(pages, /keep_files|previews|branch_slug|GITHUB_REF_NAME/);
 });
 
 test('no other workflow publishes to gh-pages', () => {
