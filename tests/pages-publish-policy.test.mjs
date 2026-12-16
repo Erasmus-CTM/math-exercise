@@ -1,6 +1,6 @@
 // Only a run for main publishes the examples site. Every site of the organisation shares one browser
 // origin, so a page published from a branch or pull request could read what the real sites save in the
-// browser. The whole site is written at the root, and nothing else is kept on gh-pages.
+// browser. The site is deployed with the Actions deploy of GitHub Pages; nothing is pushed to a gh-pages branch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -44,48 +44,61 @@ function blockKeys(text, header, indent) {
 }
 // The text of the step of a job that uses the action (a step starts with "      - ").
 function stepOf(text, action) {
-  const lines = text.split('\n');
-  const start = lines.findIndex(line => line.startsWith('      - ') && line.includes(action));
-  assert.notEqual(start, -1, `a step uses ${action}`);
-  let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    if (lines[i].startsWith('      - ')) { end = i; break; }
-  }
-  return lines.slice(start, end).join('\n');
+  const steps = text.split(/\n(?=      - )/).filter(step => step.startsWith('      - '));
+  const found = steps.find(step => step.includes(action));
+  assert.ok(found, `a step uses ${action}`);
+  return found;
 }
 const jobNames = () => [...pages.slice(pages.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map(m => m[1]);
 
-test('the workflow can only read; only the publish job writes, from main, without a checkout', () => {
+test('the workflow can only read; only the deploy job writes Pages, from main, without a checkout', () => {
   assert.match(pages, /^permissions:\n {2}contents: read\n/m);
+  assert.ok(jobNames().includes('deploy'));
   for (const name of jobNames()) {
     const text = job(name);
     const permissions = text.match(/^ {4}permissions:(.*)$/m);
     if (permissions) assert.equal(permissions[1].trim(), '', `permissions of ${name} is a mapping`);
-    if (name !== 'publish') assert.doesNotMatch(text, /contents: write/, name);
+    if (name !== 'deploy') assert.doesNotMatch(text, /(pages|id-token|contents): write/, name);
   }
-  const publish = job('publish');
-  const condition = publish.match(/^ {4}if: (.*)$/m);
-  assert.ok(condition, 'the publish job has a condition');
+  const deploy = job('deploy');
+  const condition = deploy.match(/^ {4}if: (.*)$/m);
+  assert.ok(condition, 'the deploy job has a condition');
   assert.ok(condition[1].startsWith("github.ref == 'refs/heads/main'"), condition[1]);
   assert.doesNotMatch(condition[1], /\|\|/);
-  assert.match(publish, /needs: build/);
-  assert.deepEqual(blockKeys(publish, '    permissions:', 6), ['contents: write']);
-  assert.doesNotMatch(publish, /actions\/checkout/);
+  assert.match(deploy, /needs: build/);
+  assert.deepEqual(blockKeys(deploy, '    permissions:', 6), ['pages: write', 'id-token: write']);
+  assert.equal(blockKeys(deploy, '    environment:', 6)[0], 'name: github-pages');
+  assert.doesNotMatch(deploy, /actions\/checkout/);
+  assert.match(deploy, /uses: actions\/deploy-pages@v5/);
   const checkout = stepOf(job('build'), 'actions/checkout@');
   assert.ok(blockKeys(checkout, '        with:', 10).includes('persist-credentials: false'), 'the build checkout keeps no token');
 });
 
-test('the site is written at the root, whole, with no kept files or preview folder', () => {
-  const publish = job('publish');
-  assert.match(publish, /destination_dir: \.\s*$/m);
-  assert.equal(pages.split('actions-gh-pages').length - 1, 1);
-  assert.doesNotMatch(pages, /keep_files|previews|branch_slug|GITHUB_REF_NAME/);
+test('the Pages artifact is the tested site, only for main, named by the attempt, read by the deploy under that name', () => {
+  assert.equal(pages.split('upload-pages-artifact').length - 1, 1);
+  const upload = stepOf(job('build'), 'actions/upload-pages-artifact@');
+  assert.match(upload, /upload-pages-artifact@v5/);
+  assert.match(upload, /if: success\(\) && github\.ref == 'refs\/heads\/main'/);
+  const name = upload.match(/^ {10}name: (.*)$/m);
+  assert.ok(name && name[1].includes('${{ github.run_attempt }}'), 'the artifact name carries the attempt');
+  assert.match(upload, /^ {10}path: _site\/$/m);
+  assert.ok(stepOf(job('deploy'), 'actions/deploy-pages@').includes(`artifact_name: ${name[1]}`), 'deploy-pages reads the same name');
 });
 
-test('no other workflow publishes to gh-pages', () => {
+test('a deploy of an older commit is skipped: the head check is the first step and guards the deploy', () => {
+  const deploy = job('deploy');
+  const steps = deploy.slice(deploy.indexOf('\n    steps:\n') + 12).replace(/^ {6}#.*\n/gm, '').split(/\n(?=      - )/);
+  assert.match(steps[0], /git ls-remote "https:\/\/github\.com\/\$\{GITHUB_REPOSITORY\}" refs\/heads\/main/);
+  assert.match(steps[0], /GITHUB_SHA/);
+  assert.doesNotMatch(steps[0], /secrets|token/i);
+  for (const step of steps.slice(1)) assert.match(step, /if: steps\.head\.outputs\.current == 'true'/);
+});
+
+test('the site is not pushed to a branch and no other workflow uses the Pages deploy', () => {
+  assert.doesNotMatch(pages, /peaceiris|actions-gh-pages|publish_branch|keep_files|gh-pages|previews|branch_slug|GITHUB_REF_NAME/);
   for (const name of readdirSync(workflows)) {
     if (name === 'examples-pages.yml') continue;
-    assert.doesNotMatch(read(name), /peaceiris\/actions-gh-pages|publish_branch|deploy-pages/, name);
+    assert.doesNotMatch(read(name), /peaceiris\/actions-gh-pages|publish_branch|deploy-pages|upload-pages-artifact|pages: write|id-token: write/, name);
   }
 });
 
