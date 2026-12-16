@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
+  The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
+  The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are read from its
+  source file as before and are not checked. Tests: `tests/option-names.test.mjs`.
+- **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
+  allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
+  page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.
 - **The install command in messages and docs uses the `.zip`** (no behaviour change). `quarto add .../ctm-assessment.tar.gz` fails on Windows, so the errors of the extension (`math-exercise.lua`; `author-imports.lua`; `question-tests.py`) and the installation guide print `quarto add https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip`, the same files. Tests: `tests/standalone-dependencies.test.mjs`, `tests/author-imports.test.mjs`, `tests/question-tests-shim.test.mjs`. `ctm-bootstrap.lua` (a copy of ctm-libs' file, byte for byte) keeps the `.tar.gz` hint for now, because pyodide-interaktiv copies it too; the hint moves to the `.zip` together with pyodide-interaktiv later (the `.tar.gz` is still published).
 - **`{.math-exercise}`: the exercise block has a form that renders on every Quarto.** Newer Quarto reads the name of the block `{math-exercise}` up to the hyphen as a
   language (`math`) and sends the page to Jupyter; without Jupyter the render fails, and the setting `engine: markdown` works only in the page's own front matter. The dot form
@@ -73,7 +80,7 @@
   the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
   runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
   step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
-  version of ctm-stack. Audit fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
+  version of ctm-stack. Fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
   last line was only required to be equivalent to the model answer's and the first line of a correct argument is equivalent to its last. The last line is now compared
   by form (STACK's `ATEqualComAss`: up to the order of terms and factors, of the parts of an `or` and of the sides of an equation); the new option `final` of a cell is
   `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
@@ -130,13 +137,13 @@
 - Every answer field has an accessible name, which screen readers announce:
   the exercise's `field-labels`, else the localized component or cell (`Row 1,
   column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the
-  inputs had none (CTM audit UX-1). The Lua and JS renderers name fields the
+  inputs had none. The Lua and JS renderers name fields the
   same way; dynamic matrix cells keep ctm-libs' names, now also in the first
   (Lua) render, whose size controls are localized too.
 - A restored practice problem's computed key is computed again from its recipe
   before the first check, and is labelled unverified until then. Before, an
-  edited saved key kept its computed label and was graded with (CTM audit
-  GR-4); now Check stays disabled, as for changed givens. Restoring still
+  edited saved key kept its computed label and was graded with it; now Check
+  stays disabled, as for changed givens. Restoring still
   needs neither AI nor Python. Enter in an answer field clicks Check, so a
   restored problem's checks before grading also run for Enter.
 - Similar problems accept model output that means the same: a custom-checked
