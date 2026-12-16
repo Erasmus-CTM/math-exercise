@@ -3,7 +3,7 @@ name: Grading parity with math-exercise 0.10 (L2)
 # Step-2 design §6.1, L2: math-exercise's example site built at the pull
 # request's base and at its head, every exercise graded by the umbrella's
 # parity harness (integration/pyodide-parity at the umbrella's main) with the pages' own scripts in jsdom under Pyodide
-# 0.28.3: answer keys, perturbations, the audit's challenge answers, boundary
+# 0.28.3: answer keys, perturbations, an earlier set of challenge answers, boundary
 # probes, the probes, teacher answers and authored responses of cells without
 # keys and of diagram cells, every variant's fixtures, and the authored
 # question tests. Any difference in status, score, details or feedback, or a

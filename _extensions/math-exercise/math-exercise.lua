@@ -269,6 +269,27 @@ end
 ----
 -- HTML-attribute-safe escaping
 ----
+-- An option that options.yml does not list is a misspelling: the exercise would be graded without it. quarto.log.warning is
+-- the path that `ctm-assessment: strict: true` collects.
+local function warnUnknownOptions(opts, eid)
+  local file = io.open(quarto.utils.resolve_path('options.yml'), 'r')
+  if not file then return end
+  local text = file:read('*a')
+  file:close()
+  for _, option in ipairs(dofile(quarto.utils.resolve_path('option-names.lua')).unknown(opts, text)) do
+    quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `#| ' .. option.name .. '` is not an option of math-exercise'
+      .. (option.suggestion and (' (did you mean `' .. option.suggestion .. '`?)') or '') .. ' and is ignored.')
+  end
+end
+
+-- `reject` compares the answer's form, which numeric mode does not look at: the exercise would be graded without it.
+local function warnIgnoredOptions(opts, eid)
+  local reject = (opts['reject'] or ''):gsub('^%s*(["\'])%s*%1%s*$', '')   -- `reject: ""` is no expression
+  if opts['mode'] == 'numeric' and reject:match('%S') then
+    quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `reject` has no effect in numeric mode; use `mode: exact` for a required form.')
+  end
+end
+
 local function attrEsc(s)
   return s:gsub("&","&amp;"):gsub('"',"&quot;"):gsub("<","&lt;"):gsub(">","&gt;")
 end
@@ -878,6 +899,8 @@ local function buildExercise(el, state)
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
   local opts, questionText = parseOptions(el.text)
   if opts['variables'] then opts, questionText = native.parseSource(el.text) end
+  warnUnknownOptions(opts, eid)
+  warnIgnoredOptions(opts, eid)
   if opts['parameters'] then
     fail('math-exercise: legacy parameters syntax was removed; use variables and review the generated candidates.')
   end

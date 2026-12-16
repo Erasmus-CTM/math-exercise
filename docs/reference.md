@@ -130,10 +130,10 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `label` | string | `math-exercise-N` | Unique ID of the exercise |
-| `caption` | string | — | Title shown above the exercise |
+| `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
 | `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
-| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact` |
+| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
 | `decplaces` | integer | — | only for `mode: numeric`: round both sides to N decimal places before comparing |
 | `sigfigs` | integer | — | only for `mode: numeric`: round both sides to N significant figures before comparing |
@@ -143,6 +143,8 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
+| `note` | text | — | a short note that names each generated variant in the review, written with the variables (`variables` only) |
+| `variants` | integer | `25` | the number of approved variants that the generator aims for in an exercise with `variables` |
 | `response` | `jsxgraph:iframe-id` | — | obtain arbitrary JSON from a JSXGraph assessment iframe instead of expression fields |
 | `embed-response` | `true` / `false` | `false` | move the referenced JSXGraph iframe into the exercise card, between the question and controls |
 | `partial-credit` | `true` / `false` | `false` | average multiple fields, partially score sets, and award `form-credit` for equivalent answers in the wrong form |
@@ -163,6 +165,9 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `boards` | comma-separated iframe IDs | — | JSXGraph iframes that receive the values of a generated variant, or the values of a handwritten pool of variants. See [Optional figures for variants](variant-figures.md) |
 | `board-title` | text | — | accessible title of those figure iframes |
 | `solution-target` | element ID | — | page element that shows the solution of a generated variant, instead of the exercise card |
+
+A `#|` line whose name is not in this table is not an option of math-exercise. It is ignored, and the build says so with a warning that names the exercise and the
+option the name looks like (`#| tolerence: 0.01` is `tolerance`). A site built with `ctm-assessment: strict: true` stops on the warning.
 
 ---
 
@@ -281,6 +286,15 @@ new language is added there with all its texts; see ctm-libs'
 Accepts **any mathematically equivalent** representation.
 `pi*9`, `9*pi`, `3**2 * pi` are all correct for `[pi * 9]`.
 
+An exact key is compared with an exact answer exactly: a different number is wrong however
+small the difference, so `0` and `(1/2)**41` are not accepted for `(1/2)**40`. When a decimal number is
+involved (`0.1 + 0.2` for `0.3`), the usual noise of floating-point numbers is allowed: up to 10⁻¹⁰, and
+for values below 1 up to 10⁻¹⁰ times the value, so `1.602e-19` is not accepted for `-1.602e-19`. For large values
+the allowance is in proportion to the value (`6.022e23` and `6.022*10**23` are the same number). A sum of decimal
+numbers that comes to zero is zero: `0.1 + 0.2 - 0.3` and `0` accept each other, because the noise of such a sum is
+that of its terms, not of its value.
+`mode: set` compares each element the same way, with 10⁻⁸ for decimal numbers.
+
 ### `mode: equivalent` + `reject: expression`
 
 Equivalent terms are accepted – **except** the given expression.
@@ -328,8 +342,12 @@ different representation) is rejected.
 
 Compares **numeric values** instead of symbolic expressions – useful for
 rounding, measurement, or approximation tasks. Exactly one of the following
-options controls the allowed deviation (without one, a small fixed tolerance
-applies):
+options controls the allowed deviation. Without one, the answer must equal the
+correct value to within 10⁻⁸ of the correct value's size: |answer − correct| ≤ 10⁻⁸·|correct|, so
+`1.000000005` is accepted for `1`, `3.2000000001e-9` for `3.2e-9`, and `0` or `1.602e-19`
+are not accepted for `-1.602e-19`. A correct value of `0` accepts only `0` (and a value that is zero up to rounding
+noise, such as `0.1 + 0.2 - 0.3`, or an exact number that is zero though not simplified, such as
+`sqrt(2) + sqrt(3) - sqrt(5 + 2*sqrt(6))`); use `tolerance` to accept small deviations from it:
 
 | Option | Meaning |
 |--------|---------|
@@ -348,6 +366,14 @@ Approximate π to two decimal places: _[pi]
 (≈ 0.0116) are not. With `tolerance: 0.01`, the wrongly rounded `3.15` would
 also be accepted, so choose a tolerance no larger than half a unit in the last
 requested digit.
+
+Numbers outside the range of a floating-point number (about 10³⁰⁸ and 10⁻³⁰⁸) are compared
+exactly, by the same options: `10**400 + 10**380` is not accepted for `10**400` with
+`tolerance: 0` or `tolerance: 1`, and `1e-400` is not accepted for `0` with `tolerance: 1%`.
+A number whose exponent is above 10000 (`1e20000`) is accepted only when it equals the correct
+value to the 15 digits the checker keeps of it; `tolerance`, `decplaces` and `sigfigs` do not apply
+to it. A `Sum`, `Integral` or `Limit` that reaches infinity is evaluated first, so a divergent key
+such as `Limit(x**2, x, oo)` is the infinity `oo`.
 
 ### `mode: string` / `mode: string_ci`
 

@@ -16,7 +16,7 @@ options:
   - key: caption
     where: cell
     type: string
-    description: A title shown above the exercise.
+    description: A title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title.
     example: "caption: Expand a square"
   - key: mode
     where: cell
@@ -33,7 +33,7 @@ options:
   - key: reject
     where: cell
     type: string
-    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes.
+    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes. In numeric mode it has no effect and the build warns, so use exact mode for a required form.
     example: "reject: (x+1)**2"
   - key: form
     where: cell
@@ -118,6 +118,16 @@ options:
     type: list
     description: The givens or variables that a generated similar problem may replace. Use it with the custom mode.
     example: "similar-data: h, x0"
+  - key: note
+    where: cell
+    type: text
+    description: A short note that names each generated variant in the review, written with the variables. Use it in an exercise with `variables`.
+    example: "note: a={#a#}"
+  - key: variants
+    where: cell
+    type: integer
+    description: The number of approved variants that the generator aims for in an exercise with `variables`. The default is 25.
+    example: "variants: 6"
   - key: variables
     where: cell
     type: text
