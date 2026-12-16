@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Review of generated variants by an AI agent, and the approval level `agent`.** `approval` now has three levels: `required` (the default; a person's approval),
+  `agent` (a person's or an agent's approval) and `optional` (unchanged). `question-variants.py` takes the levels from ctm-checkers (`history.APPROVAL_LEVELS`) and
+  names them when it meets another value, where it used to say only "invalid approval/render mode". New commands let an agent judge the variants without an API key:
+  `agent-export` (the proposals as JSON: values, model answers, worked solutions, feedback, tests, the template as authored and earlier decisions), `agent-decide`
+  (a decisions file and `--agent NAME`; every decision needs a reason) and `agent-approve-again` (changed variants with unchanged answers, recorded as the agent's).
+  `variants-review.py` offers them as `--agent-export FILE`, `--agent NAME --decisions FILE` and `--approve-again`, and its `--help` lists the steps, what to judge (fit, and
+  exceptional cases) and what never to do. The commands rebuild the records from the source and the saved history, as `apply` does, and accept no request file.
+  A person's decision always wins: an agent cannot change it, and a person's decision on the review page replaces an agent's. Because `apply` and a decide request on standard input
+  record a person's decision, they now refuse to run when `CLAUDECODE` or `AI_AGENT` is set; the review server, which records a person's click, is not affected, even when an agent started it.
+  The review page is given the page's level (`--approval`, else `CTM_VARIANTS`, else `ctm-assessment: variants: approval` of the page, else `required`), so variants that an agent decided read as decided at `agent`
+  and as waiting for a person at `required`. Docs: "Who approves a variant" in `docs/build-time-variants.md`. Tests: `tests/test_agent_approval.py`.
+  Needs the ctm-checkers that has the agent path (`ctm_variants.agent`), and for `approval: agent` on a page a ctm-libs that accepts the level.
+
 - **A wrong `compare` of a drag-and-drop input stops the build.** `parsons.lua` did not check the value, so a page with `compare: rows` built, and
   the learner saw "The input could not be processed" at Check; with tests the build stopped at "invalid or empty input needs an explicit verdict
   expectation", which does not name `compare`. The build now stops for a value other than `cells`, `column-sets`, `row-sets`, `set-columns` and

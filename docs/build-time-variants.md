@@ -21,6 +21,8 @@ An ordinary render defaults to required approval and refuses zero-approved
 questions. `CTM_VARIANTS=review quarto render generated-variants.qmd --profile variants-review` explicitly
 renders nonstudent proposals with a review banner and null variant identity.
 `CTM_VARIANTS=optional` is the explicit OPEN exception and emits warnings.
+`CTM_VARIANTS=agent` lets an agent's approvals publish; see
+[Who approves a variant](#who-approves-a-variant).
 Neither route records teacher decisions or invents a variant number zero.
 The approval-less authoring page is excluded from the ordinary example website;
 CI renders it separately into `_review-examples` as a review artifact only.
@@ -49,3 +51,81 @@ See [the CLI contract](native-variants-cli.md),
 installed import verification, failure/timeout semantics and remaining browser
 and live GitHub acceptance limits. There are no approvals in these examples and
 no student deployment is authorized by their focused source/build checks.
+
+## Who approves a variant
+
+A page chooses how strictly its variants are checked with `approval`. Set it for
+the whole site in `_quarto.yml` (`ctm-assessment: variants: approval: ...`) or for
+one build with `CTM_VARIANTS`.
+
+| Level | A variant publishes when |
+| --- | --- |
+| `required` (the default) | a person approved it |
+| `agent` | a person or an AI agent approved it |
+| `optional` | it passed its tests; approval is not needed, and the build warns |
+
+At every level a rejection keeps a variant out, and a change to the question
+makes every earlier decision stale, so the changed variant needs a new decision.
+The setting `agent` needs a ctm-libs that accepts it. Choose `agent` when nobody has the time to read every generated variant but you
+want each one looked at: the agent reads them all, and a person can still check
+the ones that matter.
+
+### A person's decision always wins
+
+Every decision is stored with who made it. An agent's decision carries the agent's
+name and a reason; the review page marks it, so you can see which variants an
+agent decided and why. A person can approve or reject any variant on the review
+page, and that decision replaces the agent's. An agent cannot change a variant that a
+person has already decided. At `required` an agent's approval does not publish
+anything, and the review page still lists those variants as waiting for a person.
+The buttons "Approve all passing" and "Approve again" on the review page leave
+the agent's decisions alone: a person confirms an agent's approval one variant at
+a time.
+
+### Review by an agent
+
+The agent needs no API key: it is the assistant that runs these commands. Variants
+must be generated first (`generate25more`, above). Then, with the same `--project`,
+`--file` and `--label` as for a person's review:
+
+1. Export the proposals as JSON:
+   `python _extensions/math-exercise/variants-review.py --project . --file lesson.qmd --label q --agent-export proposals.json`.
+   For each variant the export holds the values, the model answer, the worked
+   solution, the feedback, the test results and any earlier decision. It also holds the
+   template as the author wrote it, and says which variants a person has already
+   decided (`canDecide: false`).
+2. Judge every variant (see below) and write `decisions.json`: the `baseHash` of the
+   export, and for each variant its `id` and `hash` (copied from the export), a
+   `status` of `approved` or `rejected`, and a `reason` of a sentence or two. A reason is
+   required for approvals as well as rejections, because a person reads it later. A variant
+   whose tests failed cannot be approved.
+3. Record the decisions and name the model or tool that made them:
+   `... --agent "Claude Opus 5.5 via Claude Code" --decisions decisions.json`.
+   If one decision is wrong (a stale hash, a missing reason, a variant that a
+   person decided), none is recorded and every problem is listed. If the question or the
+   history changed meanwhile, export again.
+4. After an edit that does not change the answers (a reworded solution, say) the changed
+   variants lose their approval. `... --agent "..." --approve-again` approves
+   those again as the agent, for every changed approval whose model answers are
+   unchanged and whose tests pass. It does not read the new text, so use it
+   only when that is what you want.
+
+`variants-review.py --help` lists the same steps, so an agent can start there.
+The agent never edits the files in `_variants/`, and never applies a review page
+download, sends a decide request or ticks a pull request checklist: those record a
+person's decision. Inside an agent session (`CLAUDECODE` or `AI_AGENT` is set) the
+commands that record a person's decision refuse to run. The check is a guard, not a lock.
+
+### What an agent should judge
+
+- **Fit.** Does the variant keep the intent of the template: the sizes and
+  ranges of the numbers, nice numbers rather than awkward ones, and the same
+  difficulty as the other variants?
+- **Exceptional cases.** Does it hit a division by zero, a degenerate matrix, `a = b`,
+  a zero or repeated root, an answer that is also what a typical mistake gives, a model answer that the
+  checks would not accept, or a worked solution or feedback that no longer matches
+  the values?
+
+Approve only when the variant fits and hits no exceptional case; otherwise reject
+it and say which one. The page marks the decision, so a reviewing person can read
+the reason and override it.

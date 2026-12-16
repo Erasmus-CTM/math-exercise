@@ -18,7 +18,10 @@ const source=['#| label: native-q','#| vars: x','#| variables: |','#|   a = pick
   '#| solution',options.solution,'#| lang: nb',options.translations.nb.question,'#| solution',options.translations.nb.solution].join('\n');
 const question='Find $x + {@a@}$: _[{@a/2@}]. <b>literal</b>';
 
-test('native Quarto bridge enforces approval and preserves exact contexts across Lua JSON',()=>{
+// This test records a person's decision through a decide request on standard input, which the wrapper refuses inside an agent
+// session (CLAUDECODE or AI_AGENT set); it runs in CI and in a person's shell. tests/test_agent_approval.py covers the refusal.
+const inAgentSession=['CLAUDECODE','AI_AGENT'].some(name=>process.env[name]);
+test('native Quarto bridge enforces approval and preserves exact contexts across Lua JSON',{skip:inAgentSession&&'records a person\'s decision, which an agent session refuses'},()=>{
  const dir=mkdtempSync(join(tmpdir(),'math-native-variants-'));
  try{
   cpSync(new URL('../_extensions/math-exercise',import.meta.url),join(dir,'_extensions/math-exercise'),{recursive:true});

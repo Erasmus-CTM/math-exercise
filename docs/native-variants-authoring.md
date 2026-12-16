@@ -20,8 +20,10 @@ Requests supply `source`, its component-parsed `options` and `question`, plus
 `projectRoot`, `file`, `label`, `manifest`, `approval`, `renderMode` and `action`.
 The native parser checks the source/options/question agree. New syntax uses a
 `variables` block and mandatory default-language `field-labels`; `#| solution`
-and `#| lang: xx` are body separators. `approval` remains `required` by default;
-the explicitly chosen OPEN exception is existing `optional`, with warnings.
+and `#| lang: xx` are body separators. `approval` remains `required` by default (a person's approval);
+`agent` also accepts an agent's approval, and the explicitly chosen OPEN exception is
+`optional`, with warnings. Any other value stops with a message that names the three
+levels. See [Who approves a variant](build-time-variants.md#who-approves-a-variant).
 `renderMode` is explicitly `publish`, `preview` or `review`.
 
 `resolve` is read-only. Empty preview/review and explicit optional publishing
@@ -56,7 +58,7 @@ The approved variants design §3.6.i requires ordinary inline Markdown question
 rendering with raw HTML shown as text, and Pandoc solutions with raw HTML removed.
 The build emits resolved Markdown questions and strips raw HTML tokens from
 solution HTML, preserving surrounding text. Required is the ordinary build
-default; `CTM_VARIANTS=optional` explicitly selects OPEN. `CTM_VARIANTS=review`
+default; `CTM_VARIANTS=agent` accepts an agent's approvals and `CTM_VARIANTS=optional` explicitly selects OPEN. `CTM_VARIANTS=review`
 selects the nonstudent review route. Quarto 1.8.27 exposes no verified stable Lua
 preview signal, so ordinary `quarto preview` is not inferred to bypass publishing
 gates. This explicit-preview integration remains unfinished.
