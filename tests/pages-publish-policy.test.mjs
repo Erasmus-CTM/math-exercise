@@ -30,6 +30,29 @@ function job(name) {
   }
   return lines.slice(start, end).join('\n');
 }
+// The lines of a block: those after the line that equals `header`, indented by exactly `indent` spaces.
+function blockKeys(text, header, indent) {
+  const lines = text.split('\n');
+  const start = lines.indexOf(header);
+  assert.notEqual(start, -1, `${header.trim()} exists`);
+  const keys = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith(' '.repeat(indent)) || line[indent] === ' ') break;
+    keys.push(line.slice(indent).trim());
+  }
+  return keys;
+}
+// The text of the step of a job that uses the action (a step starts with "      - ").
+function stepOf(text, action) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(line => line.startsWith('      - ') && line.includes(action));
+  assert.notEqual(start, -1, `a step uses ${action}`);
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (lines[i].startsWith('      - ')) { end = i; break; }
+  }
+  return lines.slice(start, end).join('\n');
+}
 const jobNames = () => [...pages.slice(pages.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map(m => m[1]);
 
 test('the workflow can only read; only the publish job writes, from main, without a checkout', () => {
@@ -46,9 +69,10 @@ test('the workflow can only read; only the publish job writes, from main, withou
   assert.ok(condition[1].startsWith("github.ref == 'refs/heads/main'"), condition[1]);
   assert.doesNotMatch(condition[1], /\|\|/);
   assert.match(publish, /needs: build/);
-  assert.match(publish, /^ {4}permissions:\n {6}contents: write\n/m);
+  assert.deepEqual(blockKeys(publish, '    permissions:', 6), ['contents: write']);
   assert.doesNotMatch(publish, /actions\/checkout/);
-  assert.match(job('build'), /actions\/checkout@\S+\n\s+with:\n(?:\s+.*\n)*?\s+persist-credentials: false/);
+  const checkout = stepOf(job('build'), 'actions/checkout@');
+  assert.ok(blockKeys(checkout, '        with:', 10).includes('persist-credentials: false'), 'the build checkout keeps no token');
 });
 
 test('the site is written at the root, whole, with no kept files or preview folder', () => {
@@ -64,3 +88,16 @@ test('no other workflow publishes to gh-pages', () => {
     assert.doesNotMatch(read(name), /peaceiris\/actions-gh-pages|publish_branch|deploy-pages/, name);
   }
 });
+
+test('the test workflow can only read and cannot run for ever', () => {
+  const text = read('test.yml');
+  assert.match(text, /^permissions:\n {2}contents: read\n/m);
+  assert.match(job2(text, 'test'), /^ {4}timeout-minutes: \d+$/m);
+});
+
+function job2(text, name) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(line => line === `  ${name}:`);
+  assert.notEqual(start, -1);
+  return lines.slice(start, start + 8).join('\n');
+}
