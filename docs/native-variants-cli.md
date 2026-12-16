@@ -73,8 +73,8 @@ option, never part of the file. All decisions are checked first and written once
 lease; a single wrong decision records none of them.
 
 `apply` and a decide request on standard input record a person's decision. They refuse to
-run when `CLAUDECODE` or `AI_AGENT` is set, and the message points to `agent-decide`. The review
-server does not refuse: it records what a person clicked, even when an agent started the server.
+run inside an agent session, and the message points to `agent-decide`. The review
+server does not refuse: it records what a person clicked, even when an agent started the server. The check is a guard, not a lock.
 
 Commands return the ordinary JSON result on stdout; diagnostics use stderr.
 `--html` cannot overwrite the source, manifest or downloaded request. An output

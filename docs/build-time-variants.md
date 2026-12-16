@@ -113,8 +113,8 @@ must be generated first (`generate25more`, above). Then, with the same `--projec
 `variants-review.py --help` lists the same steps, so an agent can start there.
 The agent never edits the files in `_variants/`, and never applies a review page
 download, sends a decide request or ticks a pull request checklist: those record a
-person's decision. Inside an agent session (`CLAUDECODE` or `AI_AGENT` is set) the
-commands that record a person's decision refuse to run. The check is a guard, not a lock.
+person's decision. Inside an agent session the commands that record a person's decision
+refuse to run, and an agent should not try to get round the refusal. The check is a guard, not a lock.
 
 ### What an agent should judge
 

@@ -18,10 +18,7 @@ const source=['#| label: native-q','#| vars: x','#| variables: |','#|   a = pick
   '#| solution',options.solution,'#| lang: nb',options.translations.nb.question,'#| solution',options.translations.nb.solution].join('\n');
 const question='Find $x + {@a@}$: _[{@a/2@}]. <b>literal</b>';
 
-// This test records a person's decision through a decide request on standard input, which the wrapper refuses inside an agent
-// session (CLAUDECODE or AI_AGENT set); it runs in CI and in a person's shell. tests/test_agent_approval.py covers the refusal.
-const inAgentSession=['CLAUDECODE','AI_AGENT'].some(name=>process.env[name]);
-test('native Quarto bridge enforces approval and preserves exact contexts across Lua JSON',{skip:inAgentSession&&'records a person\'s decision, which an agent session refuses'},()=>{
+test('native Quarto bridge enforces approval and preserves exact contexts across Lua JSON',()=>{
  const dir=mkdtempSync(join(tmpdir(),'math-native-variants-'));
  try{
   cpSync(new URL('../_extensions/math-exercise',import.meta.url),join(dir,'_extensions/math-exercise'),{recursive:true});
@@ -63,7 +60,7 @@ test('native Quarto bridge enforces approval and preserves exact contexts across
    const requestFile=join(dir,'native-request.json');writeFileSync(requestFile,JSON.stringify(operation));
    const input=openSync(requestFile,'r');
    const output=spawnSync(process.env.QUARTO_PYTHON||'python3',[join(dir,'_extensions/math-exercise/question-variants.py'),'--stdin'],{
-    cwd:dir,env:{...renderEnv,CTM_CHECKERS_WHEEL:join(dir,'_extensions/ctm-checkers',checker.wheel)},
+    cwd:dir,env:{...renderEnv,CTM_VARIANTS_REVIEW_PAGE:'1',CTM_CHECKERS_WHEEL:join(dir,'_extensions/ctm-checkers',checker.wheel)},
     stdio:[input,'pipe','pipe'],encoding:'utf8',timeout:120000});
    closeSync(input);
    assert.equal(output.status,0,output.stdout+output.stderr);return JSON.parse(output.stdout);

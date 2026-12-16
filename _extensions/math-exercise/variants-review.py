@@ -77,8 +77,8 @@ Rules for an agent:
   - Record decisions only with --agent. Never edit the files in _variants/, never
     apply a review page download (question-variants.py apply), never send a decide
     request on standard input and never click in the review page: those record a
-    person's decision, and the commands refuse to do so inside an agent session
-    (CLAUDECODE or AI_AGENT is set). Do not unset those variables to get past it.
+    person's decision, and the commands refuse to do so inside an agent session.
+    Do not try to get round the refusal.
   - The commands read the question and the history themselves. Never write a
     request file for them.
 """
@@ -118,10 +118,12 @@ class Review:
         return self.component().current_source(dict(projectRoot=self.project,
             file=self.source, sourceFile=self.source, label=self.label))
 
-    def run(self, *arguments):
+    def run(self, *arguments, review_page=False):
+        """Run the wrapper. A person's click (review_page) is recorded as such, even when an agent started this server."""
+        environment = dict(os.environ, CTM_VARIANTS_REVIEW_PAGE="1") if review_page else None
         result = subprocess.run([sys.executable, "-I", str(self.wrapper), "--project", self.project,
             "--file", self.source, "--label", self.label, *map(str, arguments)],
-            cwd=self.wrapper.parent, capture_output=True, timeout=330)
+            cwd=self.wrapper.parent, capture_output=True, timeout=330, env=environment)
         if result.returncode:
             raise ValueError(result.stderr.decode("utf-8", "replace")[-8000:] or "native review failed")
         return result
@@ -129,28 +131,50 @@ class Review:
     def approval(self):
         """The approval level of the page this exercise is on, as the build reads it.
 
-        An explicit level wins, then the CTM_VARIANTS environment variable (as in the
-        build), then the page's metadata (ctm-assessment: variants: approval), then
-        required. When the metadata cannot be read the strictest level, required, is
-        shown: a decision of an agent then still reads as waiting for a person.
+        An explicit level wins, then CTM_VARIANTS (a wrong value stops, as in the build), then the
+        page's `ctm-assessment: variants: approval`, read with ctm-libs' own settings reader (the one
+        the build uses; it needs Quarto and the installed ctm-libs), then required. When that reader
+        cannot be run the strictest level, required, is shown: an agent's decision then still reads as
+        waiting for a person.
         """
-        if self.approval_level is None:
-            level = os.environ.get("CTM_VARIANTS")
-            if level not in APPROVAL_LEVELS:
-                level = "required"
-                quarto = os.environ.get("CTM_VARIANTS_QUARTO") or shutil.which("quarto")
-                if quarto:
-                    try:
-                        inspected = self.render_command([quarto, "inspect", self.source], self.project,
-                            dict(os.environ), timeout=30, output_limit=8 * 1024 * 1024, return_output=True)
-                        settings = json.loads(inspected)["formats"]["html"]["metadata"].get("ctm-assessment")
-                        found = settings.get("variants", {}).get("approval") if isinstance(settings, dict) else None
-                        found = found.get("approval") if isinstance(found, dict) else found
-                        level = found if found in APPROVAL_LEVELS else "required"
-                    except (ValueError, KeyError, AttributeError, TypeError):
-                        level = "required"
-            self.approval_level = level
-        return self.approval_level
+        if self.approval_level is not None:
+            return self.approval_level
+        level = os.environ.get("CTM_VARIANTS") or None
+        if level is not None and level not in APPROVAL_LEVELS + ("review",):
+            raise ValueError("CTM_VARIANTS must be required, optional, agent or review.")
+        if level not in APPROVAL_LEVELS:
+            level = self.page_setting() or "required"
+        self.approval_level = level
+        return level
+
+    def page_setting(self):
+        quarto = os.environ.get("CTM_VARIANTS_QUARTO") or shutil.which("quarto")
+        base = Path(self.wrapper).resolve().parent
+        project = Path(self.project)
+        folders = [base.parent / "ctm-libs", project / "_extensions" / "ctm-libs", *sorted((project / "_extensions").glob("*/ctm-libs"))]
+        reader = next((folder / "read-settings.ts" for folder in folders if (folder / "read-settings.ts").is_file()), None)
+        if not quarto or reader is None:
+            return None
+        try:
+            inspected = json.loads(self.render_command([quarto, "inspect", self.source], self.project, dict(os.environ),
+                timeout=30, output_limit=8 * 1024 * 1024, return_output=True))
+            metadata = inspected["formats"]["html"]["metadata"]
+            configuration = inspected.get("project", {}).get("config", {})
+            profiles = os.environ.get("QUARTO_PROFILE")
+            defaults = configuration.get("profile", {}).get("default", []) if isinstance(configuration.get("profile"), dict) else []
+            profiles = profiles.split(",") if profiles else ([defaults] if isinstance(defaults, str) else defaults)
+            section = metadata.get("ctm-assessment")
+            read = subprocess.run([quarto, "run", str(reader)], cwd=self.project, timeout=30, capture_output=True,
+                input=json.dumps({"projectDirectory": inspected.get("project", {}).get("dir", self.project),
+                    "inputFile": str(Path(self.project) / self.source), "profiles": profiles, "sections": ["ctm-assessment"],
+                    "documentMeta": {"ctm-assessment": section if isinstance(section, dict) else {}}}).encode())
+            output = json.loads(read.stdout)
+        except (ValueError, KeyError, AttributeError, TypeError, OSError, subprocess.SubprocessError):
+            return None
+        if output.get("errors"):
+            raise ValueError("; ".join(output["errors"]))
+        found = output.get("settings", {}).get("ctm-assessment", {}).get("variants.approval")
+        return found.get("value") if isinstance(found, dict) and found.get("value") in APPROVAL_LEVELS else None
 
     def agent(self, command, *, agent=None, decisions=None, output=None, reason=None):
         """Run an agent command of the wrapper (it resolves the records itself) and return its standard output."""
@@ -464,7 +488,7 @@ class Review:
             # apply reconstructs options and records from the current source,
             # validates the whole batch, then performs one leased atomic write.
             # The server records what a person clicked, even when an agent started it.
-            self.run("apply", path, "--person-click")
+            self.run("apply", path, review_page=True)
 
     def generate(self, value):
         if (type(value) is not dict or set(value) != {"action", "baseHash"}

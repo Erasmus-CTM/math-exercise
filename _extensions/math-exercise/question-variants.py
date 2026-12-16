@@ -309,8 +309,9 @@ def agent_module():
 def refuse_person_decision(payload):
     """Stop an agent from recording a person's decision from the command line.
 
-    Used by apply and by a decide request on standard input, never by the review
-    server: the server records what a person clicked, even when an agent started it.
+    Used by apply and by a decide request on standard input. The review server records
+    what a person clicked, even when an agent started it, so it starts its own child
+    process with the variable that skips this check; the check is a guard, not a lock.
     """
     agent_module().refuse_person_request(payload, os.environ)
 
@@ -517,7 +518,6 @@ def main(argv=None):
     agent.add_argument("--decisions", type=Path, metavar="FILE", help="agent-decide: the decisions JSON file")
     agent.add_argument("--output", metavar="FILE", help="agent-export: write the proposals here (default: standard output)")
     agent.add_argument("--reason", help="agent-approve-again: the reason recorded with each approval")
-    parser.add_argument("--person-click", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--connected-endpoint", help=argparse.SUPPRESS)
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--file-command", choices=("generate25more", "review", "resolve", "apply") + AGENT_COMMANDS, help=argparse.SUPPRESS)
@@ -532,8 +532,6 @@ def main(argv=None):
         parser.error("apply needs a downloaded decision JSON file")
     if args.command not in (None, "apply") and args.request_file is not None:
         parser.error("only apply accepts a downloaded decision JSON file")
-    if args.person_click and "apply" not in (args.command, args.file_command):
-        parser.error("--person-click belongs to apply")
     if args.command in AGENT_COMMANDS:
         if args.html is not None:
             parser.error("the agent commands write no review HTML")
@@ -577,8 +575,6 @@ def main(argv=None):
                 worker_args += ["--html", str(args.html.resolve())]
             if args.connected_endpoint is not None:
                 worker_args += ["--connected-endpoint", args.connected_endpoint]
-            if args.person_click:
-                worker_args.append("--person-click")
             code, stdout, stderr = supervised(raw, worker_args=worker_args)
             sys.stdout.buffer.write(stdout)
             sys.stderr.buffer.write(stderr)
@@ -601,7 +597,7 @@ def main(argv=None):
                 else:
                     print(json.dumps(result, ensure_ascii=False, allow_nan=False), file=sys.__stdout__)
                 return 0
-            if not args.person_click and payload.get("action") in ("decide", "decide-many"):
+            if os.environ.get("CTM_VARIANTS_REVIEW_PAGE") != "1" and payload.get("action") in ("decide", "decide-many"):
                 refuse_person_decision(payload)
             if args.html is not None:
                 from ctm_variants.review import _path

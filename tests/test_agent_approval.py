@@ -25,7 +25,8 @@ WITH_SOLUTION = SOURCE.replace("_[{#a#}]", "_[{#a#}]\n#| solution\nThe answer is
 
 def agent_environment(**extra):
     """The environment of an agent session, whatever shell runs the tests."""
-    environment = {key: value for key, value in os.environ.items() if key not in ("CLAUDECODE", "AI_AGENT")}
+    environment = {key: value for key, value in os.environ.items()
+                   if key not in ("CLAUDECODE", "AI_AGENT", "CTM_VARIANTS_REVIEW_PAGE", "CTM_VARIANTS")}
     environment["CLAUDECODE"] = "1"
     environment.update(extra)
     return environment
@@ -76,7 +77,7 @@ class Project:
         file = self.root / "download.json"
         file.write_text(json.dumps({"version": 1, "action": "decide-many", "label": "q", "manifest": "_variants/q.yml",
             "baseHash": review["baseHash"], "decisions": [{"id": record["id"], "hash": record["hash"], "status": status}]}))
-        self.run("apply", file, "--person-click")
+        self.run("apply", file, environment=agent_environment(CTM_VARIANTS_REVIEW_PAGE="1"))
 
     def publish(self, approval, ok=True):
         source = (self.root / "lesson.qmd").read_text().split("\n", 1)[1].rsplit("```", 1)[0].rstrip("\n")
@@ -284,7 +285,6 @@ class AgentApprovalTests(unittest.TestCase):
         self.assertEqual(entry["status"], "approved")
         self.assertNotEqual(entry.get("by"), "agent")
         self.assertNotIn("agent", entry)
-        self.assertIn("--person-click belongs to apply", project.run("review", "--person-click", ok=False))
 
     def test_the_guard_function_refuses_an_agent_session_and_lets_a_person_through(self):
         native = Path(os.environ["CTM_VARIANTS_NATIVE"])
@@ -310,10 +310,10 @@ class AgentApprovalTests(unittest.TestCase):
         review = review_server.Review(root, "lesson.qmd", "q")
         self.addCleanup(review.preview_directory.cleanup)
         calls = []
-        review.run = lambda *arguments: calls.append([str(argument) for argument in arguments])
+        review.run = lambda *arguments, **options: calls.append(([str(argument) for argument in arguments], options))
         review.decide({"baseHash": "lease", "decisions": [{"id": "a", "status": "approved"}]})
-        self.assertEqual(calls[0][0], "apply")
-        self.assertIn("--person-click", calls[0])
+        self.assertEqual(calls[0][0][0], "apply")
+        self.assertTrue(calls[0][1].get("review_page"))
 
 
 class HelpAndPageTests(unittest.TestCase):
@@ -331,9 +331,12 @@ class HelpAndPageTests(unittest.TestCase):
                        "typical mistake", "worked solution",
                        "approval: agent", "approval: required", "A person's decision on the same variant always wins",
                        "Never edit the files in _variants/", "never apply a review page download",
-                       "Do not unset those variables", "Never write a request file",
+                       "Do not try to get round the refusal", "Never write a request file",
                        "export again", "tests did not pass"):
             self.assertIn(needed, text)
+        # Nothing an agent reads names what would get past the guard.
+        for hidden in ("CLAUDECODE", "AI_AGENT", "CTM_VARIANTS_REVIEW_PAGE", "person-click", "unset"):
+            self.assertNotIn(hidden, text)
         # The steps are in order.
         steps = [text.index(marker) for marker in ("1. Export", "2. Judge", "3. Record", "4. After")]
         self.assertEqual(steps, sorted(steps))
@@ -343,6 +346,8 @@ class HelpAndPageTests(unittest.TestCase):
         for needed in ("agent-export", "agent-decide", "agent-approve-again", "--agent NAME", "--decisions", "--output",
                        "refused inside an agent session"):
             self.assertIn(needed, text)
+        for hidden in ("CLAUDECODE", "AI_AGENT", "CTM_VARIANTS_REVIEW_PAGE", "person-click"):
+            self.assertNotIn(hidden, text)
 
     def test_the_help_and_the_export_give_the_same_judging_criteria(self):
         native = Path(os.environ["CTM_VARIANTS_NATIVE"])
@@ -394,6 +399,12 @@ class ReviewPageApprovalTests(unittest.TestCase):
         self.assertEqual(page.count('data-needs="false"'), 3)
         self.assertIn("Decided by agent", page)
 
+    def test_a_wrong_build_level_stops_as_the_build_does(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CTM_VARIANTS": "sometimes"}):
+            with self.assertRaisesRegex(ValueError, "CTM_VARIANTS must be required, optional, agent or review"):
+                self.review().approval()
+
     def test_the_level_comes_from_the_build_environment_or_the_pages_settings(self):
         from unittest import mock
         with mock.patch.dict(os.environ, {"CTM_VARIANTS": "agent"}):
@@ -402,8 +413,8 @@ class ReviewPageApprovalTests(unittest.TestCase):
             self.assertEqual(self.review(approval="optional").approval(), "optional")
         with self.assertRaises(ValueError):
             self.review(approval="sometimes")
-        if not shutil.which("quarto"):
-            self.skipTest("the page settings are read with quarto inspect")
+        if not shutil.which("quarto") or not (ROOT / "_extensions/ctm-libs/read-settings.ts").is_file():
+            self.skipTest("the page settings are read with ctm-libs' reader and Quarto")
         config = self.project.root / "_quarto.yml"
         self.addCleanup(lambda: config.exists() and config.unlink())
         config.write_text("project:\n  type: default\nctm-assessment:\n  variants:\n    approval: agent\n")

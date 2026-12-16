@@ -10,11 +10,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / "_extensions/math-exercise/question-variants.py"
-# apply and a decide request on standard input record a person's decision, which the wrapper refuses to do in an agent
-# session (CLAUDECODE or AI_AGENT set). These tests exercise that path as a person would: in CI and in a person's shell.
-# tests/test_agent_approval.py covers the refusal and the review server's marked path inside an agent session.
-IN_AGENT_SESSION = any(os.environ.get(name) for name in ("CLAUDECODE", "AI_AGENT"))
-person_only = unittest.skipIf(IN_AGENT_SESSION, "records a person's decision, which an agent session refuses (CLAUDECODE or AI_AGENT is set)")
+# apply and a decide request on standard input record a person's decision, which the wrapper refuses in an agent
+# session. These tests record as the review server does for a person's click, so they run everywhere;
+# tests/test_agent_approval.py covers the refusal.
+PERSON = {"CTM_VARIANTS_REVIEW_PAGE": "1"}
 
 
 def process_state(pid, proc=Path("/proc")):
@@ -92,7 +91,7 @@ class WrapperTests(unittest.TestCase):
     def call(self, payload, *, ok=True, environment=None):
         completed = subprocess.run([sys.executable, str(WRAPPER), "--stdin"], cwd=self.root,
             input=json.dumps(payload), capture_output=True, text=True, timeout=120,
-            env=environment or dict(os.environ))
+            env=environment or dict(os.environ, **PERSON))
         if ok:
             self.assertEqual(completed.returncode, 0, completed.stderr)
             return json.loads(completed.stdout)
@@ -118,7 +117,7 @@ class WrapperTests(unittest.TestCase):
         hostile.mkdir()
         for name in ("json", "math", "ctm_variants", "ctm_checkers"):
             (hostile / (name + ".py")).write_text("raise RuntimeError('foreign lesson import')")
-        environment = dict(os.environ)
+        environment = dict(os.environ, **PERSON)
         for key in ("CTM_VARIANTS_NATIVE", "CTM_CHECKERS_WHEEL"):
             environment.pop(key, None)
         command = [sys.executable, str(component / "question-variants.py"),
@@ -134,7 +133,6 @@ class WrapperTests(unittest.TestCase):
             return completed.stderr
         return run
 
-    @person_only
     def test_installed_file_cli_generate_html_apply_download_and_current_source_refusal(self):
         cli = self.installed_cli()
         page = self.root / "review output" / "q.html"
@@ -175,7 +173,6 @@ class WrapperTests(unittest.TestCase):
             self.assertEqual((self.root / "lesson.qmd").read_bytes(), source)
             self.assertFalse((self.root / "_variants/q.yml").exists())
 
-    @person_only
     def test_installed_generate_decide_publish_and_stale_write(self):
         generated = self.call(self.request)
         self.assertEqual(generated["counters"]["tested"], 2)
@@ -225,7 +222,6 @@ class WrapperTests(unittest.TestCase):
         self.assertIn("differs from the component-parsed", self.call(dict(self.request, question="_[99]"), ok=False))
         self.assertFalse((self.root / "_variants/q.yml").exists())
 
-    @person_only
     def test_decision_cannot_implicitly_generate_or_succeed_without_current_selection(self):
         error = self.call(dict(self.request, action="decide", decision={"id": "missing", "hash": "missing", "status": "approved"}), ok=False)
         self.assertIn("current candidate", error)
@@ -291,7 +287,6 @@ class WrapperTests(unittest.TestCase):
             self.assertEqual(state, "Z", "descendant is still running")
         self.assertFalse((self.root / "_variants/q.yml").exists())
 
-    @person_only
     def test_downloaded_decision_resolves_current_file_and_rejects_changed_teacher(self):
         generated = self.call(self.request)
         selected = generated["records"][0]
