@@ -4,15 +4,14 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# Every branch writes to gh-pages. Serializing the deployments prevents one
-# preview from racing another even though each has its own destination folder;
-# a queued deployment waits, so a feature push never cancels a main deployment.
+# Only main publishes: every site of the organisation shares one browser origin,
+# so a page published from a branch or pull request could read what the real
+# sites save in the browser. Deployments are serialised; a queued one waits.
 concurrency:
   group: math-exercise-pages
   cancel-in-progress: false
@@ -24,6 +23,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
+          persist-credentials: false
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: '1.8.27'
@@ -53,24 +53,31 @@ jobs:
           test -f _site/graph-theory.html
           test -f _site/docs/graph-editor.md
 
-      - name: Select deployment directory
-        id: destination
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
-            echo "dir=." >> "${GITHUB_OUTPUT}"
-          else
-            branch_slug="${GITHUB_REF_NAME//\//-}"
-            echo "dir=previews/${branch_slug}" >> "${GITHUB_OUTPUT}"
-          fi
+      # The tested site, as it is, for the publish job.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: examples-site
+          path: _site/
+          include-hidden-files: true
+          if-no-files-found: error
 
+  # Only this job can write to the repository, and it has no checkout: it takes the
+  # tested site and writes it whole at the root of gh-pages, replacing everything
+  # else there. A manual run of another branch publishes nothing.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: examples-site
+          path: _site
       - name: Publish examples
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./_site
-          destination_dir: ${{ steps.destination.outputs.dir }}
-          # A main deployment is canonical and removes previews left by merged
-          # or deleted feature branches. Feature deployments preserve the root
-          # site and any other active previews.
-          keep_files: ${{ github.ref_name != 'main' }}
+          destination_dir: .

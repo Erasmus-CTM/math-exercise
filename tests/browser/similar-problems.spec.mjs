@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import { aiConfigInitScript } from "../helpers/ctm-libs.mjs";
 // These cases control provider/grader boundaries. COI activation/reload is
 // exercised by P13's real worker acceptance, not by this structural fixture.
 test.use({ serviceWorkers: "block" });
@@ -101,18 +102,17 @@ async function open(page, provider = {}) {
     return run.stdout.trim();
   });
   await page.addInitScript(
+    aiConfigInitScript({
+      mode: "api",
+      baseUrl: "https://provider.invalid/v1",
+      model: "fast-test",
+      generatorModel: "reasoning-test",
+      apiKey: "mock-only",
+      storage: "session",
+    }),
+  );
+  await page.addInitScript(
     ({ realPython }) => {
-      sessionStorage.setItem(
-        "ai-feedback-config-v1",
-        JSON.stringify({
-          mode: "api",
-          baseUrl: "https://provider.invalid/v1",
-          model: "fast-test",
-          generatorModel: "reasoning-test",
-          apiKey: "mock-only",
-          storage: "session",
-        }),
-      );
       window.__pythonCalls = 0;
       window.__resultEvents = [];
       document.addEventListener("ctm:result", (event) =>
