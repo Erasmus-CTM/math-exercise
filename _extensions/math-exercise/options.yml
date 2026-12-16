@@ -16,7 +16,7 @@ options:
   - key: caption
     where: cell
     type: string
-    description: A title shown above the exercise.
+    description: A title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title.
     example: "caption: Expand a square"
   - key: mode
     where: cell
@@ -118,6 +118,11 @@ options:
     type: list
     description: The givens or variables that a generated similar problem may replace. Use it with the custom mode.
     example: "similar-data: h, x0"
+  - key: variants
+    where: cell
+    type: integer
+    description: The number of approved variants that the generator aims for in an exercise with `variables`. The default is 25.
+    example: "variants: 6"
   - key: variables
     where: cell
     type: text

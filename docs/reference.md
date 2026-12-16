@@ -130,7 +130,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `label` | string | `math-exercise-N` | Unique ID of the exercise |
-| `caption` | string | — | Title shown above the exercise |
+| `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
 | `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
 | `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact` |
@@ -143,6 +143,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
+| `variants` | integer | `25` | the number of approved variants that the generator aims for in an exercise with `variables` |
 | `response` | `jsxgraph:iframe-id` | — | obtain arbitrary JSON from a JSXGraph assessment iframe instead of expression fields |
 | `embed-response` | `true` / `false` | `false` | move the referenced JSXGraph iframe into the exercise card, between the question and controls |
 | `partial-credit` | `true` / `false` | `false` | average multiple fields, partially score sets, and award `form-credit` for equivalent answers in the wrong form |

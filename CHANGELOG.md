@@ -5,7 +5,8 @@
 - **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
   The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
   The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are checked too
-  (`note`, which only such an exercise uses, is accepted). Tests: `tests/option-names.test.mjs`.
+  (`note`, which only such an exercise uses, is accepted). `options.yml` now lists `variants` (the target number of approved variants, read by the generator), which the check would otherwise
+  have reported, and `caption` says that the exercise starts closed. `tests/test_options.py` now reads the Python files of the extension too, so an option they read and the file lacks fails. Tests: `tests/option-names.test.mjs`, `tests/test_options.py`.
 - **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
   allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`, and a value that is zero up to rounding noise, such as `0.1 + 0.2 - 0.3`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
   page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.

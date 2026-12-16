@@ -16,11 +16,14 @@ import options_drift as drift  # noqa: E402
 
 EXTENSION = ROOT / '_extensions' / 'math-exercise'
 LUA = ['_extensions/math-exercise/*.lua']
+PYTHON = ['_extensions/math-exercise/*.py']
 NOT_OPTIONS = ('_extensions/math-exercise/ctm-bootstrap.lua',)  # its `opts` is the loader's, not an exercise's
 
 RULES = [
     drift.Rule(LUA, 'cell', r"""\bopts\[["'](?P<key>[a-z][a-z-]*)["']\]"""),
     drift.Rule(LUA, 'cell', r"""\bopts\.(?P<key>[a-z][a-z-]*)\b"""),
+    # the generator and the question tests read the options of a source file too: options.get("variants", 25), options["tests"]
+    drift.Rule(PYTHON, 'cell', r"""\boptions(?:\.get\(|\[)["'](?P<key>[a-z][a-z-]*)["']"""),
     # ctm-libs reads the policy options of a cell: ctm.feedback.selection(el, opts[, key])
     drift.Rule(LUA, 'cell', r"""\bfeedback\.selection\(el, opts\)""", key='feedback-policy'),
     drift.Rule(LUA, 'cell', r"""\bfeedback\.selection\(el, opts, ["'](?P<key>[a-z-]+)["']\)"""),
@@ -162,6 +165,14 @@ class Options(unittest.TestCase):
         for expected in (('cell', 'mode'), ('cell', 'tolerance'), ('cell', 'feedback-policy'), ('cell', 'generation-policy'),
                          ('cell', 'harder'), ('settings', 'feedback')):
             self.assertIn(expected, found)
+
+    def test_the_options_that_python_reads_are_found_and_must_be_listed(self):
+        found = {(read.where, read.key) for read in self.reads}
+        self.assertIn(('cell', 'variants'), found)
+        data = copy.deepcopy(self.data)
+        data['options'] = [o for o in data['options'] if o['key'] != 'variants']
+        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL)
+        self.assertTrue(any('`variants`' in p and 'does not declare' in p for p in problems), problems)
 
     def test_an_option_the_code_reads_but_the_file_lacks_is_reported(self):
         data = copy.deepcopy(self.data)
