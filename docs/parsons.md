@@ -90,13 +90,14 @@ answer lists the cells of a column top to bottom, `-` is an empty cell:
 - d2: $\cos x$
 :::
 #| answer: {Function: [f1, f2], Derivative: [d1, d2]}
-#| compare: rows
+#| compare: set-rows
 ````
 
 `compare` says how the model and the learner's answer are compared (the helpers of STACK's `matchlib.mac`): `cells` (the default of
 a matching: each cell holds the model's key), `column-sets` (the default of a grouping: the order within a column does not matter),
 `row-sets` (the order within a row does not matter), `set-columns`, `set-rows` (the order of the columns or the rows does not
-matter). Partial credit (`partial-credit: true`) is the keys in the right place less those in a wrong place, over the keys of the
+matter). `compare` is only for a grouping or a matching; an ordering is compared step by step, and a `compare` on its own div stops the build. Any other value stops the build with a message that names `compare`, the value and the valid ones, and so does `cells`, `row-sets` or
+`set-rows` on an input without `rows`. Partial credit (`partial-credit: true`) is the keys in the right place less those in a wrong place, over the keys of the
 model.
 
 ## Using an item more than once (`clone`)

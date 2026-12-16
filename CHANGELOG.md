@@ -11,6 +11,17 @@
 - **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
   allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`, and a value that is zero up to rounding noise, such as `0.1 + 0.2 - 0.3`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
   page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.
+
+- **A wrong `compare` of a drag-and-drop input stops the build.** `parsons.lua` did not check the value, so a page with `compare: rows` built, and
+  the learner saw "The input could not be processed" at Check; with tests the build stopped at "invalid or empty input needs an explicit verdict
+  expectation", which does not name `compare`. The build now stops for a value other than `cells`, `column-sets`, `row-sets`, `set-columns` and
+  `set-rows` (the ways ctm-checkers knows), and for `cells`, `row-sets` or `set-rows` on an input without `rows`, with a message that names `compare`, the
+  value and the valid values. The example of `compare` in `options.yml` and `docs/parsons.md` was `rows`, which is invalid; it is now `set-rows`, and the
+  description in `options.yml` says in plain English what each of the five values does. Tests: `tests/parsons.test.mjs`.
+- **Comments in equivalence reasoning answers no longer show a red `\mbox`.** STACK writes the text of a comment as `\mbox{...}`, which KaTeX does not know, so
+  the comment appeared as a red `\mbox` followed by squashed italic letters. `math-exercise.js` now gives KaTeX the macro `\mbox` as `\text`, for every
+  formula it typesets. Test: `tests/browser/equiv.spec.mjs` (an equivalence comment in the page has no red text and shows its text as text).
+
 - **The browser tests seed the AI-feedback settings under the per-site name.** ctm-libs now keeps the settings under
   `ai-feedback-config-v2|<course>` instead of one fixed name, so `tests/browser/similar-problems.spec.mjs` saves them through one helper
   (`aiConfigInitScript` in `tests/helpers/ctm-libs.mjs`) that uses `AIFeedback.configKey()` when the page has it and builds the same
