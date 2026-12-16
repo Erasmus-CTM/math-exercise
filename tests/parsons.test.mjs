@@ -83,6 +83,60 @@ test('mistakes in the source are refused at build time with a message', () => {
   assert.match(by.duplicate.output, /\ba\b.*(twice|duplicate|unique|more than once)|(twice|duplicate|unique|more than once).*\ba\b/is);
 });
 
+// compare: the five ways of ctm-checkers' parsons/check.py; cells, row-sets and set-rows read the rows of a matching.
+const GROUP = ['Sort.', '', '::: {.parsons #sort columns="Even|Odd"}', '- a: $2$', '- b: $7$', ':::'].join('\n');
+const MATCH = ['Match.', '', '::: {.parsons #match columns="Function|Derivative" rows="2" index="|1|2"}', '- f1: $x^2$', '- f2: $\\sin x$', '- d1: $2x$', '- d2: $\\cos x$', ':::'].join('\n');
+const MATCH_ANSWER = '#| answer: {Function: [f1, f2], Derivative: [d1, d2]}';
+const WAYS = ['cells', 'column-sets', 'row-sets', 'set-columns', 'set-rows'];
+
+test('a compare that is not one of the five ways stops the build and names compare, the value and the valid values', () => {
+  const results = render({
+    bad: cellSource([MATCH, MATCH_ANSWER, '#| compare: rows'].join('\n')),
+    onDiv: cellSource([MATCH.replace('index=', 'compare="by-rows" index='), MATCH_ANSWER].join('\n')),
+    spelling: cellSource([GROUP, '#| answer: {Even: [a], Odd: [b]}', '#| compare: Set-Rows'].join('\n')),
+  });
+  for (const r of results) {
+    assert.notEqual(r.status, 0, r.name + ' must be refused:\n' + r.output);
+    assert.match(r.output, /compare/, r.name);
+    for (const way of WAYS) assert.ok(r.output.includes(way), r.name + ' names ' + way + ':\n' + r.output);
+    assert.doesNotMatch(r.output, /explicit verdict expectation/, r.name);
+  }
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  assert.match(by.bad.output, /compare: rows /);
+  assert.match(by.onDiv.output, /compare: by-rows /);
+  assert.match(by.spelling.output, /compare: Set-Rows /);
+});
+
+test('cells, row-sets and set-rows without rows stop the build; column-sets and set-columns do not need them', () => {
+  const sources = {};
+  for (const way of WAYS) sources[way.replace('-', '')] = cellSource([GROUP, '#| answer: {Even: [a], Odd: [b]}', '#| compare: ' + way].join('\n'));
+  const results = Object.fromEntries(render(sources).map(r => [r.name, r]));
+  for (const way of ['cells', 'row-sets', 'set-rows']) {
+    const r = results[way.replace('-', '')];
+    assert.notEqual(r.status, 0, way + ' needs rows:\n' + r.output);
+    assert.match(r.output, new RegExp('compare: ' + way + ' needs'), r.output);
+    assert.match(r.output, /rows/);
+  }
+  for (const way of ['column-sets', 'set-columns']) {
+    const r = results[way.replace('-', '')];
+    assert.equal(r.status, 0, way + ' is valid without rows:\n' + r.output);
+    assert.equal(specsOf(r.html)[0][0].compare, way);
+  }
+});
+
+test('each of the five valid values of compare still builds on a matching', () => {
+  const sources = {};
+  for (const way of WAYS) sources[way.replace('-', '')] = cellSource([MATCH, MATCH_ANSWER, '#| compare: ' + way].join('\n'));
+  sources.onDiv = cellSource([MATCH.replace('index=', 'compare="set-rows" index='), MATCH_ANSWER].join('\n'));
+  sources.none = cellSource([MATCH, MATCH_ANSWER].join('\n'));
+  for (const r of render(sources)) {
+    assert.equal(r.status, 0, r.name + ':\n' + r.output);
+    const spec = specsOf(r.html)[0][0];
+    const expected = r.name === 'onDiv' ? 'set-rows' : r.name === 'none' ? '' : WAYS.find(w => w.replace('-', '') === r.name);
+    assert.equal(spec.compare, expected, r.name);
+  }
+});
+
 test('grouping and matching write the answer as a mapping', () => {
   const [ok] = render({ group: [
     cellSource(['Sort.', '', '::: {.parsons #sort columns="Even|Odd"}', '- a: $2$', '- b: $7$', '- c: $10$', '- d: $3$', ':::',

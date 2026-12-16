@@ -138,8 +138,8 @@ options:
   - key: compare
     where: cell
     type: string
-    description: How a drag-and-drop answer is compared with the model answer, for example by rows.
-    example: "compare: rows"
+    description: "How a drag-and-drop answer in columns is compared with the model answer. cells: every cell must hold the right step (a matching, needs rows). column-sets: the order within a column does not matter. row-sets: the order within a row does not matter (needs rows). set-columns: the order of the columns does not matter. set-rows: the order of the rows does not matter (needs rows). Any other value stops the build."
+    example: "compare: set-rows"
 
   # ---- figures (JSXGraph) -----------------------------------------------------------------
   - key: response
