@@ -110,3 +110,12 @@ test('reject in numeric mode warns, in equivalent and exact mode it does not', {
     assert.match(warnings[0], /m-numeric: `reject` has no effect in numeric mode; use `mode: exact` for a required form\./);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('an empty reject in numeric mode does not warn', {skip: !available && 'Quarto required'}, () => {
+  const dir = project(exercise('#| label: empty\n#| mode: numeric\n#| reject: ""', 'Answer _[2]') + exercise('#| label: blank\n#| mode: numeric\n#| reject:', 'Answer _[3]'));
+  try {
+    const result = spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000});
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /`reject` has no effect/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

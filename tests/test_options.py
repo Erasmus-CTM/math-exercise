@@ -42,6 +42,9 @@ INTERNAL = {
 }
 
 
+# Declared options that no pattern above can find: `note` is read from the resolved variant (variant_resolver.py: resolved.get("note")).
+UNREAD_OK = {('cell', None, 'note')}
+
 # The defaults the code gives an option that the author left out, written as literals:
 #   opts["key"] or "literal"      opts.key or "literal"      bool(opts, 'key', true)   integer(opts, 'key', 3)
 # Only literals count; `opts["label"] or eid` and `or nil` name no default.
@@ -158,7 +161,7 @@ class Options(unittest.TestCase):
         self.reads, self.calls = code()
 
     def test_the_file_matches_the_code_in_both_directions(self):
-        self.assertEqual(drift.compare(self.data, self.reads, self.calls, internal=INTERNAL), [])
+        self.assertEqual(drift.compare(self.data, self.reads, self.calls, internal=INTERNAL, unread_ok=UNREAD_OK), [])
 
     def test_the_extraction_finds_the_options(self):
         found = {(read.where, read.key) for read in self.reads}
@@ -171,19 +174,19 @@ class Options(unittest.TestCase):
         self.assertIn(('cell', 'variants'), found)
         data = copy.deepcopy(self.data)
         data['options'] = [o for o in data['options'] if o['key'] != 'variants']
-        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL)
+        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL, unread_ok=UNREAD_OK)
         self.assertTrue(any('`variants`' in p and 'does not declare' in p for p in problems), problems)
 
     def test_an_option_the_code_reads_but_the_file_lacks_is_reported(self):
         data = copy.deepcopy(self.data)
         data['options'] = [o for o in data['options'] if o['key'] != 'board-title']
-        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL)
+        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL, unread_ok=UNREAD_OK)
         self.assertTrue(any('`board-title`' in p and 'does not declare' in p for p in problems), problems)
 
     def test_a_declared_option_that_no_code_reads_is_reported(self):
         data = copy.deepcopy(self.data)
         data['options'].append(dict(key='never-read', where='cell', type='string', description='Nothing reads this.', example='never-read: x'))
-        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL)
+        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL, unread_ok=UNREAD_OK)
         self.assertTrue(any('`never-read`' in p and 'no code reads' in p for p in problems), problems)
 
     def test_changed_values_and_defaults_of_a_setting_are_reported(self):
@@ -192,7 +195,7 @@ class Options(unittest.TestCase):
             if option['key'] == 'feedback':
                 option['values'] = ['auto', 'true']
                 option['default'] = 'true'
-        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL)
+        problems = drift.compare(data, self.reads, self.calls, internal=INTERNAL, unread_ok=UNREAD_OK)
         self.assertTrue(any('allows' in p and '`feedback`' in p for p in problems), problems)
         self.assertTrue(any('defaults to' in p and '`feedback`' in p for p in problems), problems)
 

@@ -284,7 +284,8 @@ end
 
 -- `reject` compares the answer's form, which numeric mode does not look at: the exercise would be graded without it.
 local function warnIgnoredOptions(opts, eid)
-  if opts['mode'] == 'numeric' and (opts['reject'] or ''):match('%S') then
+  local reject = (opts['reject'] or ''):gsub('^%s*(["\'])%s*%1%s*$', '')   -- `reject: ""` is no expression
+  if opts['mode'] == 'numeric' and reject:match('%S') then
     quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `reject` has no effect in numeric mode; use `mode: exact` for a required form.')
   end
 end

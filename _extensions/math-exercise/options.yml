@@ -118,6 +118,11 @@ options:
     type: list
     description: The givens or variables that a generated similar problem may replace. Use it with the custom mode.
     example: "similar-data: h, x0"
+  - key: note
+    where: cell
+    type: text
+    description: A short note that names each generated variant in the review, written with the variables. Use it in an exercise with `variables`.
+    example: "note: a={#a#}"
   - key: variants
     where: cell
     type: integer

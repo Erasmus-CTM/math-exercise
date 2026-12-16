@@ -143,6 +143,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
+| `note` | text | — | a short note that names each generated variant in the review, written with the variables (`variables` only) |
 | `variants` | integer | `25` | the number of approved variants that the generator aims for in an exercise with `variables` |
 | `response` | `jsxgraph:iframe-id` | — | obtain arbitrary JSON from a JSXGraph assessment iframe instead of expression fields |
 | `embed-response` | `true` / `false` | `false` | move the referenced JSXGraph iframe into the exercise card, between the question and controls |
