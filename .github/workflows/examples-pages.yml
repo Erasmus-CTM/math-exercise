@@ -4,15 +4,14 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# Every branch writes to gh-pages. Serializing the deployments prevents one
-# preview from racing another even though each has its own destination folder;
-# a queued deployment waits, so a feature push never cancels a main deployment.
+# Only main publishes: every site of the organisation shares one browser origin,
+# so a page published from a branch or pull request could read what the real
+# sites save in the browser. Deployments are serialised; a queued one waits.
 concurrency:
   group: math-exercise-pages
   cancel-in-progress: false
@@ -53,24 +52,12 @@ jobs:
           test -f _site/graph-theory.html
           test -f _site/docs/graph-editor.md
 
-      - name: Select deployment directory
-        id: destination
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
-            echo "dir=." >> "${GITHUB_OUTPUT}"
-          else
-            branch_slug="${GITHUB_REF_NAME//\//-}"
-            echo "dir=previews/${branch_slug}" >> "${GITHUB_OUTPUT}"
-          fi
-
+      # The whole site is written at the root and everything else on gh-pages is
+      # replaced. A manual run of another branch publishes nothing.
       - name: Publish examples
+        if: github.ref == 'refs/heads/main'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./_site
-          destination_dir: ${{ steps.destination.outputs.dir }}
-          # A main deployment is canonical and removes previews left by merged
-          # or deleted feature branches. Feature deployments preserve the root
-          # site and any other active previews.
-          keep_files: ${{ github.ref_name != 'main' }}
+          destination_dir: .
