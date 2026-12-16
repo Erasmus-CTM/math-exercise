@@ -183,9 +183,9 @@ test('an argument is more than its result: one line, or a first line that is not
   await expect(feedback(cell)).toContainText('at least two lines');
 });
 
-// The audit of 2026-12-12 (F02): the first line of a correct argument is equivalent to its last, so the given line written again, or rewritten once without
+// The first line of a correct argument is equivalent to its last, so the given line written again, or rewritten once without
 // solving anything, had full marks when the last line was only checked by equivalence. Wrong and trivial answers are graded in the real runtime, in every cell.
-// The second review (M1): the result written twice, or padded with lines that repeat the line before them, had full marks when the cell let an argument start
+// The result written twice, or padded with lines that repeat the line before them, had full marks when the cell let an argument start
 // anywhere (firstline=false) or asked for few lines. A line that has the form of the line before it is not a step: in every example the given line written again,
 // the result written twice and three times, and the argument without its last line are not full marks, each with the message that says why.
 // One test for each cell (a check is a few seconds of Maxima).
@@ -251,7 +251,7 @@ test('the plus/minus written out and the parts of an or in another order are the
   }
 });
 
-test('the arguments of the audit are not full marks, a wrong end is not, and the same end written in another order is', async ({page}) => {
+test('a trivial argument is not full marks, a wrong end is not, and the same end written in another order is', async ({page}) => {
   const cell = await open(page, 'equiv-chain');
   for (const answer of [['x^2-5*x+6=0', 'x^2-5*x+6=0'], ['x^2-5*x+6=0', '0=x^2-5*x+6'], ['x^2-5*x+6=0', 'x^2=5*x-6'], ['x^2-5*x+6=0', '(x-2)*(x-3)=0', 'x=2 or x=4']]) {
     await write(page, cell, answer);

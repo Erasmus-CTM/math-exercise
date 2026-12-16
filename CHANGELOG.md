@@ -15,6 +15,16 @@
   and as waiting for a person at `required`. Docs: "Who approves a variant" in `docs/build-time-variants.md`. Tests: `tests/test_agent_approval.py`.
   Needs the ctm-checkers that has the agent path (`ctm_variants.agent`), and for `approval: agent` on a page a ctm-libs that accepts the level.
 
+- **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
+  The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
+  The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are checked too
+  (`note`, which only such an exercise uses, is now listed in `options.yml` and the reference). `options.yml` now lists `variants` (the target number of approved variants, read by the generator), which the check would otherwise
+  have reported, and `caption` says that the exercise starts closed. `tests/test_options.py` now reads the Python files of the extension too, so an option they read and the file lacks fails. Tests: `tests/option-names.test.mjs`, `tests/test_options.py`.
+- **`#| reject:` in `mode: numeric` is reported.** It has no effect there (numeric mode does not compare the form of an answer), so the build warns "`reject` has no effect in numeric mode; use `mode: exact` for a required form.", and `ctm-assessment: strict: true` stops on it. An empty `reject` does not warn. Grading does not change. Test: `tests/option-names.test.mjs`.
+- **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
+  allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`, and a value that is zero up to rounding noise, such as `0.1 + 0.2 - 0.3`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
+  page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.
+
 - **A wrong `compare` of a drag-and-drop input stops the build.** `parsons.lua` did not check the value, so a page with `compare: rows` built, and
   the learner saw "The input could not be processed" at Check; with tests the build stopped at "invalid or empty input needs an explicit verdict
   expectation", which does not name `compare`. The build now stops for a value other than `cells`, `column-sets`, `row-sets`, `set-columns` and
@@ -102,7 +112,7 @@
   the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
   runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
   step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
-  version of ctm-stack. Audit fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
+  version of ctm-stack. Fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
   last line was only required to be equivalent to the model answer's and the first line of a correct argument is equivalent to its last. The last line is now compared
   by form (STACK's `ATEqualComAss`: up to the order of terms and factors, of the parts of an `or` and of the sides of an equation); the new option `final` of a cell is
   `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
@@ -159,13 +169,13 @@
 - Every answer field has an accessible name, which screen readers announce:
   the exercise's `field-labels`, else the localized component or cell (`Row 1,
   column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the
-  inputs had none (CTM audit UX-1). The Lua and JS renderers name fields the
+  inputs had none. The Lua and JS renderers name fields the
   same way; dynamic matrix cells keep ctm-libs' names, now also in the first
   (Lua) render, whose size controls are localized too.
 - A restored practice problem's computed key is computed again from its recipe
   before the first check, and is labelled unverified until then. Before, an
-  edited saved key kept its computed label and was graded with (CTM audit
-  GR-4); now Check stays disabled, as for changed givens. Restoring still
+  edited saved key kept its computed label and was graded with it; now Check
+  stays disabled, as for changed givens. Restoring still
   needs neither AI nor Python. Enter in an answer field clicks Check, so a
   restored problem's checks before grading also run for Enter.
 - Similar problems accept model output that means the same: a custom-checked
