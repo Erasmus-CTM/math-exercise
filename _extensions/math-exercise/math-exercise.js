@@ -93,9 +93,12 @@
     { left: '\\[', right: '\\]', display: true  },
   ];
 
+  // KaTeX has no \mbox, which STACK writes around the text of a comment in an equivalence reasoning argument; \text is what it means.
+  var KATEX_MACROS = { '\\mbox': '\\text{#1}' };
+
   function renderMathInQuestion(el) {
     if (!el || typeof renderMathInElementFn !== 'function') return;
-    renderMathInElementFn(el, { delimiters: KATEX_DELIMITERS, throwOnError: false });
+    renderMathInElementFn(el, { delimiters: KATEX_DELIMITERS, macros: KATEX_MACROS, throwOnError: false });
   }
 
   // ---------------------------------------------------------------------------

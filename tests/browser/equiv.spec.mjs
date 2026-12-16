@@ -109,6 +109,23 @@ test('the first line, comments between the steps, and positive variables', async
   await expect(feedback(page.locator('.math-exercise-cell[data-label="equiv-wrong-step"]')).locator('.math-fb-wrong, .math-fb-err')).toBeVisible();
 });
 
+test('a comment between the steps is typeset as text: no KaTeX error, no red \mbox', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  const cell = await open(page, 'equiv-comments');
+  await write(page, cell, ['x^2-9=0', '"factorise the left side"', '(x-3)*(x+3)=0', 'x=3 or x=-3']);
+  await check(cell);
+  await expect(feedback(cell).locator('.math-fb-ok')).toBeVisible();
+  const row = cell.locator('.ctm-equiv-row[data-state="comment"]');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('factorise the left side');
+  // KaTeX has no \mbox: without the macro the page shows the command in red (.katex-error) and the letters as squashed italics
+  await expect(cell.locator('.katex-error')).toHaveCount(0);
+  await expect(row.locator('.katex .text')).toContainText('factorise the left side');
+  expect(await row.innerText()).not.toContain('\\mbox');
+  expect(errors).toEqual([]);
+});
+
 test('lines that are not input are refused with a message on the line, and no program is run', async ({page}) => {
   const seen = watch(page);
   const cell = await open(page, 'equiv-chain');

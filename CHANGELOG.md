@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A wrong `compare` of a drag-and-drop input stops the build.** `parsons.lua` did not check the value, so a page with `compare: rows` built, and
+  the learner saw "The input could not be processed" at Check; with tests the build stopped at "invalid or empty input needs an explicit verdict
+  expectation", which does not name `compare`. The build now stops for a value other than `cells`, `column-sets`, `row-sets`, `set-columns` and
+  `set-rows` (the ways ctm-checkers knows), and for `cells`, `row-sets` or `set-rows` on an input without `rows`, with a message that names `compare`, the
+  value and the valid values. The example of `compare` in `options.yml` and `docs/parsons.md` was `rows`, which is invalid; it is now `set-rows`, and the
+  description in `options.yml` says in plain English what each of the five values does. Tests: `tests/parsons.test.mjs`.
+- **Comments in equivalence reasoning answers no longer show a red `\mbox`.** STACK writes the text of a comment as `\mbox{...}`, which KaTeX does not know, so
+  the comment appeared as a red `\mbox` followed by squashed italic letters. `math-exercise.js` now gives KaTeX the macro `\mbox` as `\text`, for every
+  formula it typesets. Test: `tests/browser/equiv.spec.mjs` (an equivalence comment in the page has no `.katex-error` and shows its text).
+
 - **The browser tests seed the AI-feedback settings under the per-site name.** ctm-libs now keeps the settings under
   `ai-feedback-config-v2|<course>` instead of one fixed name, so `tests/browser/similar-problems.spec.mjs` saves them through one helper
   (`aiConfigInitScript` in `tests/helpers/ctm-libs.mjs`) that uses `AIFeedback.configKey()` when the page has it and builds the same
