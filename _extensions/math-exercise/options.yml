@@ -28,8 +28,21 @@ options:
   - key: vars
     where: cell
     type: list
-    description: The letters that count as variables in the answer, separated by commas.
-    example: "vars: x, y"
+    description: "The variables of the answer, separated by commas. After a variable you may write its kind: real, positive, nonnegative or integer, as in `x real, n integer`. Without a kind, it may be any number, even complex."
+    example: "vars: x real, n integer"
+  - key: check-domain
+    where: cell
+    type: boolean
+    default: false
+    description: Also asks that the answer is defined at the same real values as the correct one, so (x^2-1)/(x-1) is not accepted for x+1. It checks where fractions, roots and logarithms stop being defined; it cannot prove the domains equal.
+    example: "check-domain: true"
+  - key: decimals
+    where: cell
+    type: choice
+    values: [close, exact]
+    default: close
+    description: With close, a decimal that agrees to about ten digits is accepted, so 0.33333333333 is accepted for 1/3. With exact, a decimal is accepted only when it is exactly the value.
+    example: "decimals: exact"
   - key: reject
     where: cell
     type: string

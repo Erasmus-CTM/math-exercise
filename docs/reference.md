@@ -131,7 +131,9 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 |--------|------|---------|-------------|
 | `label` | string | `math-exercise-N` | Unique ID of the exercise |
 | `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
-| `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
+| `vars` | comma-separated, each with an optional kind | — | the variables of the answer, e.g. `x, y, r`. A kind after a variable says what it is: `x real, n integer`. See [Variables, domains and exact values](#variables-domains-and-exact-values) |
+| `check-domain` | `true` / `false` | `false` | also ask that the answer is defined at the same real values as the correct answer. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
+| `decimals` | `close` / `exact` | `close` | `exact` accepts a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
 | `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
@@ -649,6 +651,35 @@ Because the generated JSXGraph iframe is sandboxed with an opaque origin, the
 bridge communicates with `postMessage`; the parent never attempts direct DOM
 access. Custom checker code and board source remain visible in the generated
 page and must come from trusted document authors.
+
+### Variables, domains and exact values
+
+Three options change what "the same value" means. Each is off by default, so an exercise that does not use them is graded as before. They work with the `equivalent`, `exact` and `set` modes; in another mode the build warns that they have no effect.
+
+**A kind in `vars`: what is known about a variable.** Without a kind, a variable may be any number, even a complex one, so `Abs(x)` is not accepted for `sqrt(x^2)`. For a real `x` the two are equal.
+Write the kind after the variable, and the correct answer and the student's answer are both read with it.
+
+```
+#| vars: x real
+#| reject: sqrt(x^2)
+Simplify $\sqrt{x^2}$ for real $x$: _[Abs(x)].
+```
+
+The kinds are `real`, `positive`, `nonnegative` and `integer`. Each stands directly after its variable, and the entries are separated by commas or spaces: `vars: x positive, n integer, y`. Here `y` has no kind.
+With `x positive`, the answer `x` is accepted for `sqrt(x^2)`. This is different from the `assume_pos=true` setting of the step-by-step input (see [equiv.md](equiv.md)) and from Maxima's `assume(...)` in STACK question code; they work on other inputs.
+Only equivalence uses the kind. `reject`, `mode: exact` and `form` look at how the answer is written, with no kind, so the student's `sqrt(x^2)` is still caught by `reject: sqrt(x^2)` and still not an exact copy of `Abs(x)`.
+Only these four lowercase words are kinds; every other name is a variable, as before. A kind word with no variable before it, two kinds for one variable and a misspelt kind after a variable (`x reals`, `x Real`) stop the build and say what to write.
+
+**`check-domain: true`: the same real values.** An ordinary check accepts `(x^2-1)/(x-1)` for `x+1`, because they are equal wherever both are defined. That suits a task that asks the student to simplify.
+If the domain is part of the task, add `check-domain: true`: the answer must also be defined at the same real values as the correct answer, and `(x^2-1)/(x-1)` is then not accepted for `x+1`.
+The student is told where it differs, at the difference nearest to 0: "Your answer is not defined at x = 1, but the correct answer is." A point is written exactly when it is simple (`1`, `-7/13`, `3.14`, `π/2`) and as a decimal with "≈" otherwise (`x ≈ 1.414`). On a Norwegian or German page the decimal comma is used (`x ≈ 1,414`, `3,14`).
+The check looks at the places where a fraction, a root or a logarithm stops being defined. It finds them exactly for a fraction of polynomials (up to degree 24), on the whole real line. For any other expression, and for a polynomial of higher degree (searched only out to 300), it looks for a change of sign: closely between -30 and 30, more coarsely out to 300, and out to 3000 when the expression has `exp` or `log`.
+It cannot prove that two domains are equal. It misses a place that it does not find: one where the expression touches 0 without changing sign (`cos(x-1/3)-1`), one beyond that range, or one in a very large expression. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. In `mode: set` this check looks at each item separately. It does not check the domain of a matrix or a set written as a single mathematical object.
+
+**`decimals: exact`: the exact value.** By default (`decimals: close`) a decimal that agrees with the correct answer to about ten digits is accepted, so `0.33333333333` is accepted for `1/3`. That suits an answer from a measurement.
+If the task asks for the exact value, write `decimals: exact`: a decimal is accepted only when it is exactly the value (`0.5` for `1/2`). It does not ask for a particular way of writing the answer; for that, use `mode: exact` or `form`.
+
+In the page's request to ctm-checkers the options are `var_kinds`, `check_domain` and `decimals`; teachers write only the names above.
 
 ### Partial credit
 

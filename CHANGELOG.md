@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Three ways to ask for more than ordinary equivalence: a kind in `vars`, `check-domain` and `decimals: exact`.** All are off by default, so an existing exercise is graded as before; the page sends them to ctm-checkers only when they are set,
+  and the pool revision of an existing exercise does not change. A kind after a variable (`vars: x real, n integer`; `real`, `positive`, `nonnegative`, `integer`) reads the correct answer and the student's answer with it, so `Abs(x)` is accepted for `sqrt(x^2)`
+  when `x` is real; the kinds are taken out of `vars` before the page sees it, so every other use of `vars` reads the variables as before. `check-domain: true` also asks that the answer is defined at the same real values as the correct one, so
+  `(x^2-1)/(x-1)` is not accepted for `x+1`; the student sees where: "Your answer is not defined at x = 1, but the correct answer is." (texts in the ctm-libs catalogue; the English text is the fallback). `decimals: exact` accepts a decimal only
+  when it is exactly the value, so `0.33333333333` is not accepted for `1/3` (`decimals: close` is the default). They apply to the equivalent, exact and set modes; in another mode the build warns. A kind word in the wrong place, a misspelt kind and
+  another value of `decimals` stop the build with a message that says what to write; a value other than `true` or `false` for `check-domain` warns (a strict build stops). A page that uses them needs ctm-checkers API 1.2 and says so otherwise.
+  A similar practice problem stores only the kinds of the variables it has (so a renamed variable never leaves a kind behind), and the model is told. A point that is not exact is written with "≈" (`x ≈ 1.414`), with the decimal comma on a Norwegian or German page. Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
+  Tests: `tests/assume-domain-exact-value.test.mjs`.
+
 - **Two exercises with the same generated label stop the build, and the setup is described in one table.** A generated exercise keeps its review history in
   `_variants/<label>.yml`, one file per label for the whole project, so two pages (or a math exercise and a STACK card) with the same label
   shared one history and mixed up their approvals. `question-variants.py` now stops before anything is generated or saved and names both places
