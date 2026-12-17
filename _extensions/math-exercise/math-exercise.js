@@ -908,10 +908,18 @@
   }
   // check-domain: the point where the answer and the correct answer differ in being defined ("x = 1"), in plain words. The texts are in
   // ctm-libs' catalogue; a ctm-libs from before them gets the English text.
+  // A decimal point of the checker (1.414) in the number format of the page language (1,414 on a Norwegian or German page).
+  function pointNumber(text) {
+    if (!/^-?\d+\.\d+$/.test(text)) return text;
+    try {
+      var part = new Intl.NumberFormat(ME_CFG.lang).formatToParts(1.1).filter(function (p) { return p.type === 'decimal'; })[0];
+      return part ? text.replace('.', part.value) : text;
+    } catch (error) { return text; }
+  }
   function domainNote(res) {
     var d = res && res.domain;
     if (!d || !Array.isArray(d.point) || !d.point.length) return '';
-    var point = d.point.map(function (pair) { var v = String(pair[1]); return escHtml(String(pair[0])) + (v.charAt(0) === '\u2248' ? ' \u2248 ' + escHtml(v.slice(1).trim()) : ' = ' + escHtml(v)); }).join(', ');
+    var point = d.point.map(function (pair) { var v = String(pair[1]); return escHtml(String(pair[0])) + (v.charAt(0) === '\u2248' ? ' \u2248 ' + escHtml(pointNumber(v.slice(1).trim())) : ' = ' + escHtml(pointNumber(v))); }).join(', ');
     var gap = L.resDomainGap, extra = L.resDomainExtra;
     var text = d.answer_defined
       ? (typeof extra === 'function' ? extra(point) : 'Your answer is defined at ' + point + ', but the correct answer is not.')

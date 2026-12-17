@@ -8,7 +8,7 @@
   `(x^2-1)/(x-1)` is not accepted for `x+1`; the student sees where: "Your answer is not defined at x = 1, but the correct answer is." (texts in the ctm-libs catalogue; the English text is the fallback). `decimals: exact` accepts a decimal only
   when it is exactly the value, so `0.33333333333` is not accepted for `1/3` (`decimals: close` is the default). They apply to the equivalent, exact and set modes; in another mode the build warns. A kind word in the wrong place, a misspelt kind and
   another value of `decimals` stop the build with a message that says what to write; a value other than `true` or `false` for `check-domain` warns (a strict build stops). A page that uses them needs ctm-checkers API 1.2 and says so otherwise.
-  A similar practice problem stores only the kinds of the variables it has (so a renamed variable never leaves a kind behind), and the model is told. A point that is not exact is written with "≈" (`x ≈ 1.414`). Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
+  A similar practice problem stores only the kinds of the variables it has (so a renamed variable never leaves a kind behind), and the model is told. A point that is not exact is written with "≈" (`x ≈ 1.414`), with the decimal comma on a Norwegian or German page. Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
   Tests: `tests/assume-domain-exact-value.test.mjs`.
 
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message

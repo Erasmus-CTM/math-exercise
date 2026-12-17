@@ -113,6 +113,12 @@ test('the page tells the student the point, in their language', async () => {
   const feedback = {};
   await pageRequest({'check-domain': 'true', vars: 'x, y'}, 'x', 'x', 'x, y', 'equivalent', approx, 'en', feedback);
   assert.match(feedback.text, /not defined at x \u2248 1\.414, y = \u03c0\/2, but the correct answer is\./);
+  for (const [lang, expected] of [['en', /x \u2248 1\.414, y = 3\.14/], ['nb', /x \u2248 1,414, y = 3,14/], ['de', /x \u2248 1,414, y = 3,14/]]) {
+    const decimals = {status: 'wrong', score: 0, domain: {point: [['x', '\u2248 1.414'], ['y', '3.14']], answer_defined: false}};
+    const shown = {};
+    await pageRequest({'check-domain': 'true', vars: 'x, y'}, 'x', 'x', 'x, y', 'equivalent', decimals, lang, shown);
+    assert.match(shown.text, expected, lang);
+  }
   assert.match(texts[3], /Deine Antwort ist bei x = 1 definiert, die richtige Antwort aber nicht\./);
 });
 
