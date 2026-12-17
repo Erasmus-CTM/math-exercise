@@ -10,6 +10,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / "_extensions/math-exercise/question-variants.py"
+# apply and a decide request on standard input record a person's decision, which the wrapper refuses in an agent
+# session. These tests record as the review server does for a person's click, so they run everywhere;
+# tests/test_agent_approval.py covers the refusal.
+PERSON = {"CTM_VARIANTS_REVIEW_PAGE": "1"}
 
 
 def process_state(pid, proc=Path("/proc")):
@@ -87,7 +91,7 @@ class WrapperTests(unittest.TestCase):
     def call(self, payload, *, ok=True, environment=None):
         completed = subprocess.run([sys.executable, str(WRAPPER), "--stdin"], cwd=self.root,
             input=json.dumps(payload), capture_output=True, text=True, timeout=120,
-            env=environment or dict(os.environ))
+            env=environment or dict(os.environ, **PERSON))
         if ok:
             self.assertEqual(completed.returncode, 0, completed.stderr)
             return json.loads(completed.stdout)
@@ -113,7 +117,7 @@ class WrapperTests(unittest.TestCase):
         hostile.mkdir()
         for name in ("json", "math", "ctm_variants", "ctm_checkers"):
             (hostile / (name + ".py")).write_text("raise RuntimeError('foreign lesson import')")
-        environment = dict(os.environ)
+        environment = dict(os.environ, **PERSON)
         for key in ("CTM_VARIANTS_NATIVE", "CTM_CHECKERS_WHEEL"):
             environment.pop(key, None)
         command = [sys.executable, str(component / "question-variants.py"),

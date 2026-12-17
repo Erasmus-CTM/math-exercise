@@ -45,6 +45,37 @@ id/hash decisions, label and selected manifest must still agree. A stale lease
 or changed teacher/content hash fails without recording the decisions. Reload
 the review after applying it. No approval number zero is invented.
 
+## Commands for an AI agent
+
+```sh
+python _extensions/math-exercise/question-variants.py \
+  --project /path/to/course --file pages/lesson.qmd --label q-one agent-export --output proposals.json
+
+python _extensions/math-exercise/question-variants.py \
+  --project /path/to/course --file pages/lesson.qmd --label q-one \
+  agent-decide --agent "Claude Opus 5.5 via Claude Code" --decisions decisions.json
+
+python _extensions/math-exercise/question-variants.py \
+  --project /path/to/course --file pages/lesson.qmd --label q-one \
+  agent-approve-again --agent "Claude Opus 5.5 via Claude Code"
+```
+
+`variants-review.py` offers the same three as `--agent-export FILE`,
+`--agent NAME --decisions FILE` and `--agent NAME --approve-again`; its `--help` is the
+agent's guide, and [Who approves a variant](build-time-variants.md#who-approves-a-variant)
+explains the levels and what to judge. Like `apply`, these commands rebuild the
+current records from the source file and the saved history: they accept no request
+file, so an agent cannot hand them records or test results of its own. `agent-export`
+writes to standard output without `--output`, and refuses to overwrite the source or
+the manifest. The decisions file is `{"version": 1, "baseHash": ..., "decisions": [...]}`
+with `id`, `hash`, `status` and `reason` for each decision. The agent's name is the
+option, never part of the file. All decisions are checked first and written once, under the
+lease; a single wrong decision records none of them.
+
+`apply` and a decide request on standard input record a person's decision. They refuse to
+run inside an agent session, and the message points to `agent-decide`. The review
+server does not refuse: it records what a person clicked, even when an agent started the server. The check is a guard, not a lock.
+
 Commands return the ordinary JSON result on stdout; diagnostics use stderr.
 `--html` cannot overwrite the source, manifest or downloaded request. An output
 failure after a completed native mutation can leave the manifest saved: rerun

@@ -88,8 +88,9 @@ class ServerTests(unittest.TestCase):
             review = review_server.Review(root, "lesson.qmd", "q")
             self.addCleanup(review.preview_directory.cleanup)
             captured = []
-            def run(*args):
+            def run(*args, **options):
                 self.assertEqual(args[0], "apply")
+                self.assertTrue(options.get("review_page"), "a person's click is marked as the review page's own")
                 captured.append(json.loads(Path(args[1]).read_text()))
             review.run = run
             value = {"baseHash": "lease", "decisions": [{"id": "a", "status": "approved"}]}

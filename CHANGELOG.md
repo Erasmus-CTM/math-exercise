@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Review of generated variants by an AI agent, and the approval level `agent`.** `approval` now has three levels: `required` (the default; a person's approval),
+  `agent` (a person's or an agent's approval) and `optional` (unchanged). `question-variants.py` takes the levels from ctm-checkers (`history.APPROVAL_LEVELS`) and
+  names them when it meets another value, where it used to say only "invalid approval/render mode". New commands let an agent judge the variants without an API key:
+  `agent-export` (the proposals as JSON: values, model answers, worked solutions, feedback, tests, the template as authored and earlier decisions), `agent-decide`
+  (a decisions file and `--agent NAME`; every decision needs a reason) and `agent-approve-again` (changed variants with unchanged answers, recorded as the agent's).
+  `variants-review.py` offers them as `--agent-export FILE`, `--agent NAME --decisions FILE` and `--approve-again`, and its `--help` lists the steps, what to judge (fit, and
+  exceptional cases) and what never to do. The commands rebuild the records from the source and the saved history, as `apply` does, and accept no request file.
+  A person's decision always wins: an agent cannot change it, and a person's decision on the review page replaces an agent's. Because `apply` and a decide request on standard input
+  record a person's decision, they now refuse to run inside an agent session (a guard, not a lock); the review server, which records a person's click, is not affected, even when an agent started it.
+  The review page is given the page's level (`--approval`, else `CTM_VARIANTS`, else `ctm-assessment: variants: approval` of the page, read with ctm-libs' own settings reader, else `required`; a wrong `CTM_VARIANTS` stops with the build's message), so variants that an agent decided read as decided at `agent`
+  and as waiting for a person at `required`. Docs: "Who approves a variant" in `docs/build-time-variants.md`. Tests: `tests/test_agent_approval.py`.
+  Needs the ctm-checkers that has the agent path (`ctm_variants.agent`), and for `approval: agent` on a page a ctm-libs that accepts the level.
+
 - **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
   The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
   The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are checked too
