@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import {createHash, X509Certificate} from 'node:crypto';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {chromium} from 'playwright';
@@ -42,12 +43,14 @@ const metadata = {date:new Date().toISOString(), profile:process.env.CTM_BENCH_P
   logicalCpus:os.cpus().length, runnerMemoryBytes:os.totalmem(),
   refs:{baseline:ref(baseExtension),fresh:ref(H.ROOT),libs:ref(H.LIBS),checkers:process.env.CTM_BENCH_CHECKERS_REF || ref(checkers)},
   quarto:spawnSync(H.QUARTO,['--version'],{encoding:'utf8'}).stdout?.trim(),complete:false};
-let cdn, browser;
+let cdn, browser, launch;
 let cdnBytes=0, cdnRequests=0;
 function total(){return {bytes:cdnBytes,requests:cdnRequests};}
 function delta(before){return {bytes:cdnBytes-before.bytes,requests:cdnRequests-before.requests};}
 async function context(){
-  return browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',ignoreHTTPSErrors:true});
+  // A unique temporary Chromium profile per trial starts cold and supports
+  // a real HTTP disk cache for the second page. Playwright removes it on close.
+  return chromium.launchPersistentContext('',{...launch,viewport:{width:1280,height:900},serviceWorkers:'block'});
 }
 async function open(ctx, build, scenario) {
   const page=await ctx.newPage(), errors=[], external=[], warnings=[];
@@ -59,7 +62,7 @@ async function open(ctx, build, scenario) {
     globalThis.__workerBench={events,workers,clicked:null};
     const NativeWorker=Worker;
     globalThis.Worker=class extends NativeWorker{
-      constructor(url,options){super(url,options);if(String(url).includes('pyodide-worker-core.js'))workers.push(performance.now());}
+      constructor(url,options){super(url,options);if(options?.name==='ctm-grading'||String(url).includes('pyodide-worker-core.js'))workers.push(performance.now());}
     };
     document.addEventListener('click',e=>{if(e.target.closest?.('.math-check-btn'))__workerBench.clicked=performance.now();},true);
     document.addEventListener('ctm:result',e=>{if(e.detail.component==='math-exercise')events.push({t:performance.now(),click:__workerBench.clicked,status:e.detail.status,score:e.detail.score});});
@@ -127,6 +130,10 @@ function writeReport(){
     const format=g=>fmt(g.medianMs)+' ('+fmt(g.minMs)+'–'+fmt(g.maxMs)+')';
     md.push('| '+scenario+' | '+stage+' | '+paired.length+' | '+format(b)+' | '+format(f)+' | '+(paired.length?fmt(quantile(paired,.5)):'–')+' |');
   }
+  for(const [build] of builds)for(const scenario of scenarios)for(const stage of ['cold-first','same-page-repeat','warm-cache-new-page']){
+    const totals=transfers.filter(t=>t.build===build&&t.stage===stage&&t.scenario===scenario);
+    md.push('',[build,scenario,stage].join(' ')+' across all trials used '+totals.reduce((v,t)=>v+t.requests,0)+' CDN requests and '+totals.reduce((v,t)=>v+t.bytes,0)+' response body bytes.');
+  }
   md.push('','Change is the median paired fresh-minus-baseline difference. Browser/runner metadata, raw check timings, worker counts and completed CDN response body lengths (not wire bytes) are in the JSON artifact. These are controlled Chromium measurements, not device-memory measurements or latency guarantees.');
   const summary=md.join('\n')+'\n';fs.writeFileSync(path.join(reportDir,'summary.md'),summary);
   fs.writeFileSync(path.join(reportDir,'samples.json'),JSON.stringify({metadata,samples,transfers,groups},null,2)+'\n');
@@ -154,15 +161,24 @@ try{
   });
   // No context.route(): it would disable HTTP caching. All files come from
   // local servers; DNS refuses every other host.
-  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),
-    args:['--no-proxy-server','--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:'+cdn.port+', EXCLUDE 127.0.0.1, MAP * ~NOTFOUND']});
+  const cache=process.env.CTM_TEST_CACHE||path.join(H.ROOT,'.browser-cache');
+  const cert=new X509Certificate(fs.readFileSync(path.join(cache,'cert','cdn.crt')));
+  const spki=createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64');
+  launch={...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),
+    args:['--ignore-certificate-errors-spki-list='+spki,'--no-proxy-server','--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:'+cdn.port+', EXCLUDE 127.0.0.1, MAP * ~NOTFOUND']};
+  browser=await chromium.launch(launch);
   metadata.browser=browser.version();
   // Prime the server's file cache (not the measured browser contexts), so
   // first-time upstream downloads/unpacking cannot bias one implementation.
   const lock=await H.lockPackages();
   assert.equal(lock.sympy.version,metadata.sympy,'benchmark must use the pinned SymPy version');
-  for(const scenario of scenarios)for(const [build] of builds){const ctx=await context();try{
+  for(const scenario of scenarios)for(const [build] of builds){const ctx=await browser.newContext({serviceWorkers:'block'});try{
     const h=await open(ctx,build,scenario);await check(h,build,scenario,0,'prime',0,false);
+    if(build==='fresh'){
+      const before=total();
+      await check(h,build,scenario,0,'same-page-repeat',1,false);
+      assert.deepEqual(delta(before),{requests:0,bytes:0},'repeats must also work without a disk cache');
+    }
   }finally{await ctx.close();}}
   for(let trial=1;trial<=trials;trial++)for(const scenario of scenarios){
     // Alternate the measurement order to reduce systematic warm-up/run-order bias.
@@ -174,7 +190,9 @@ try{
         transfers.push({build,scenario,trial,stage:'cold-first',...delta(started)});
         started=total();
         for(let i=1;i<=repeatChecks;i++)await check(h,build,scenario,trial,'same-page-repeat',i);
-        transfers.push({build,scenario,trial,stage:'same-page-repeat',...delta(started)});
+        const repeated=delta(started);
+        transfers.push({build,scenario,trial,stage:'same-page-repeat',...repeated});
+        if(build==='fresh')assert.deepEqual(repeated,{requests:0,bytes:0},scenario+' repeats must reuse downloaded files');
         await h.page.close();
         started=total();h=await open(ctx,build,scenario);
         await check(h,build,scenario,trial,'warm-cache-new-page',0);
