@@ -290,7 +290,8 @@ def request(payload):
             raise ValueError("source changed while variants were resolved; reload before saving")
         token = history.write(path, value, base_hash=payload["baseHash"])
     return {"version": 1, "manifest": value, "baseHash": token, "records": output,
-            "deployableIds": selected["ids"], "warnings": selected["warnings"], "counters": counters}
+            "deployableIds": selected["ids"], "warnings": selected["warnings"],
+            "notes": selected.get("notes", []), "counters": counters}
 
 
 AGENT_COMMANDS = ("agent-export", "agent-decide", "agent-approve-again")

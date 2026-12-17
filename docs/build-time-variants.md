@@ -70,6 +70,10 @@ The setting `agent` needs a ctm-libs that accepts it. Choose `agent` when nobody
 want each one looked at: the agent reads them all, and a person can still check
 the ones that matter.
 
+At `agent` the build tells you how many of the published variants only an agent approved. That is
+a note, not a warning, because you chose the level: a strict build (`ctm-assessment: strict: true`) does not stop on it.
+At `optional` the build still warns about the unapproved variants, and a strict build stops.
+
 ### A person's decision always wins
 
 Every decision is stored with who made it. An agent's decision carries the agent's

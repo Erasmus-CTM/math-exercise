@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
+  "N of N published variants were approved by an agent only" is now logged as information, and a strict build (`ctm-assessment: strict: true`)
+  no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
+  `question-variants.py` passes on the `notes` of ctm-checkers and `native-variants.lua` logs them as information; with an older ctm-checkers that has no notes
+  the message stays a warning. Needs the ctm-checkers that returns notes. Docs: "Who approves a variant" in `docs/build-time-variants.md`.
+  Tests: `tests/agent-level-strict-render.test.mjs` (a strict render passes at `agent` and stops at `optional`), `tests/test_agent_approval.py`.
+
 - **The READMEs link to the new documentation site, and a stale statement is fixed** (documentation only, no change to the code). The README and docs/README point to the new documentation (draft). `docs/graph-editor.md` lists only `ctm-assessment` as the filter, as the other guides do.
 - **Review of generated variants by an AI agent, and the approval level `agent`.** `approval` now has three levels: `required` (the default; a person's approval),
   `agent` (a person's or an agent's approval) and `optional` (unchanged). `question-variants.py` takes the levels from ctm-checkers (`history.APPROVAL_LEVELS`) and
