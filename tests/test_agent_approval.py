@@ -235,6 +235,29 @@ class AgentApprovalTests(unittest.TestCase):
         self.assertEqual(project.publish("agent")[0], {"1", "2", "3"})
         self.assertIn("only an agent's approval", project.publish("required", ok=False))
 
+    def test_the_review_script_exports_and_records_an_agents_decisions_end_to_end(self):
+        project = self.project
+        base = [sys.executable, str(REVIEW), "--project", str(project.root), "--file", "lesson.qmd", "--label", "q"]
+
+        def review(*arguments, ok=True):
+            completed = subprocess.run([*base, *map(str, arguments)], cwd=project.root, capture_output=True, text=True,
+                                       timeout=240, env=agent_environment())
+            self.assertEqual(completed.returncode == 0, ok, completed.stdout + completed.stderr)
+            return completed.stdout if ok else completed.stderr
+        exported = json.loads(review("--agent-export", "-"))
+        file = project.root / "decisions.json"
+        decisions = [{"id": item["id"], "hash": item["hash"], "status": "rejected" if item["variables"]["a"] == "1" else "approved",
+                      "reason": "Checked."} for item in exported["proposals"]]
+        file.write_text(json.dumps({"version": 1, "baseHash": exported["baseHash"], "decisions": decisions}))
+        result = json.loads(review("--agent", AGENT, "--decisions", file))
+        self.assertEqual((len(result["approved"]), len(result["rejected"])), (2, 1))
+        stored = project.decisions()
+        self.assertEqual({entry["by"] for entry in stored.values()}, {"agent"})
+        self.assertEqual({entry["agent"] for entry in stored.values()}, {AGENT})
+        self.assertEqual(project.publish("agent")[0], {"2", "3"})
+        self.assertIn("need --agent", review("--decisions", file, ok=False))
+        self.assertIn("--agent goes with", review("--agent", AGENT, ok=False))
+
     def test_the_agent_commands_resolve_the_records_themselves(self):
         project = self.project
         request = project.root / "request.json"

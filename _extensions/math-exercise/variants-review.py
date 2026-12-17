@@ -596,7 +596,7 @@ def main():
     agent_mode = [bool(args.agent_export), bool(args.decisions), args.approve_again]
     if sum(agent_mode) > 1:
         parser.error("use one of --agent-export, --decisions, --approve-again")
-    if (args.decisions or args.approve_again) != bool(args.agent):
+    if bool(args.decisions or args.approve_again) != bool(args.agent):
         parser.error("--decisions and --approve-again need --agent NAME, and --agent goes with one of them")
     if args.reason and not args.approve_again:
         parser.error("--reason goes with --approve-again")
