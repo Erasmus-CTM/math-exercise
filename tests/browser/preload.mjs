@@ -70,7 +70,7 @@ const once = async handle => {
 // once the exercise says the answer is right (a wrong answer or an error never shows math-fb-ok).
 async function answer(handle, text) {
   const at = handle.log.requests.length;
-  await handle.page.fill('.math-exercise-cell input[type=text], .math-exercise-cell .math-input input, .math-exercise-cell input', text);
+  await handle.page.fill('.math-exercise-cell textarea.math-input, .math-exercise-cell input[type=text], .math-exercise-cell .math-input input, .math-exercise-cell input', text);
   await handle.page.click('.math-check-btn');
   await handle.page.waitForSelector('.math-exercise-cell .math-feedback-area .math-fb-ok', {timeout: 120000});
   await handle.page.waitForTimeout(300);
