@@ -32,14 +32,14 @@ const expected = {
     matrix: ['Row 1, column 1', 'Row 1, column 2', 'Row 2, column 1', 'Row 2, column 2'],
     several: ['Answer field 1, Component 1', 'Answer field 1, Component 2',
       'Answer field 2, Row 1, column 1', 'Answer field 2, Row 2, column 1', 'Answer field 3'],
-    dynamic: ['B, Rows 1, Columns 1', 'B, Rows 2, Columns 1'], pool: ['Answer']},
+    dynamic: ['B, row 1, column 1', 'B, row 2, column 1'], pool: ['Answer']},
   nb: {single: ['Svar'], labelled: ['Slope', 'Intercept'],
     numbered: ['Svarfelt 1', 'Svarfelt 2', 'Svarfelt 3'],
     vector: ['Komponent 1', 'Komponent 2'],
     matrix: ['Rad 1, kolonne 1', 'Rad 1, kolonne 2', 'Rad 2, kolonne 1', 'Rad 2, kolonne 2'],
     several: ['Svarfelt 1, Komponent 1', 'Svarfelt 1, Komponent 2',
       'Svarfelt 2, Rad 1, kolonne 1', 'Svarfelt 2, Rad 2, kolonne 1', 'Svarfelt 3'],
-    dynamic: ['B, Rader 1, Kolonner 1', 'B, Rader 2, Kolonner 1'], pool: ['Svar']},
+    dynamic: ['B, rad 1, kolonne 1', 'B, rad 2, kolonne 1'], pool: ['Svar']},
 };
 const names = root => [...root.querySelectorAll('input.math-input, textarea.math-input')]
   .map(input => input.getAttribute('aria-label'));
