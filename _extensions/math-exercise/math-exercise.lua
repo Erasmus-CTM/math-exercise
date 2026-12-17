@@ -282,13 +282,92 @@ local function warnUnknownOptions(opts, eid)
   end
 end
 
+-- What `vars` says about each variable: `vars: x real, n integer`. A kind word stands directly after its variable; the entries are
+-- separated by commas or spaces. Returns the names as `vars` always meant them (the text itself when no kind is written, so that
+-- every existing exercise is as before) and the kinds as `x real, n integer`, or "". A kind word with no variable before it, two kinds
+-- for one variable and a misspelt kind stop the build, with a message for the teacher. The same rules are in ctm-checkers (parsing.parse_vars).
+local KIND_WORDS = {real = true, positive = true, nonnegative = true, integer = true}
+local function distance(a, b)
+  local row = {}
+  for j = 0, #b do row[j] = j end
+  for i = 1, #a do
+    local previous, diagonal = row[0], row[0]
+    row[0] = i
+    for j = 1, #b do
+      previous = row[j]
+      row[j] = math.min(row[j] + 1, row[j - 1] + 1, diagonal + (a:sub(i, i) == b:sub(j, j) and 0 or 1))
+      diagonal = previous
+    end
+  end
+  return row[#b]
+end
+local function misspeltKind(word)
+  local lowered = word:lower()
+  for kind in pairs(KIND_WORDS) do
+    local d = distance(lowered, kind)
+    if d > 0 and ((#lowered >= 5 and d == 1) or (#lowered >= 6 and #kind >= 7 and d <= 2)) then return kind end
+  end
+  return nil
+end
+local function parseVars(text, where)
+  local names, kinds, order, last = {}, {}, {}, nil
+  local seen = {}
+  for token in (text or ''):gsub(',', ' '):gmatch('%S+') do
+    local word = token:lower()
+    if KIND_WORDS[word] then
+      if not last then
+        fail(where .. ': in `vars`, the word `' .. token .. '` must stand after a variable, for example `x ' .. word .. '`.')
+      end
+      if kinds[last] then
+        fail(where .. ': in `vars`, `' .. last .. '` has two kinds (`' .. kinds[last] .. '` and `' .. word .. '`). Write one kind for each variable, for example `x real, n integer`.')
+      end
+      kinds[last] = word
+    else
+      local close = misspeltKind(token)
+      if close then
+        fail(where .. ': in `vars`, `' .. token .. '` is not a kind of number. Did you mean `' .. close .. '`? The kinds are real, positive, nonnegative and integer, written after the variable: `vars: x real, n integer`.')
+      end
+      if not seen[token] then seen[token] = true; names[#names + 1] = token end
+      last = token
+    end
+  end
+  for _, name in ipairs(names) do
+    if kinds[name] then order[#order + 1] = name .. ' ' .. kinds[name] end
+  end
+  if #order == 0 then return text or '', '' end
+  return table.concat(names, ', '), table.concat(order, ', ')
+end
+
+-- `true` and `false` are the only values of a switch such as `check-domain`: another word (`yes`, `True`) would leave the option off without a word.
+local function trimmed(value)
+  if value == nil then return '' end
+  return (value:gsub('^%s+', ''):gsub('%s+$', ''))
+end
+local function isSwitchValue(value)
+  value = trimmed(value)
+  return value == '' or value == 'true' or value == 'false'
+end
+
 -- `reject` compares the answer's form, which numeric mode does not look at: the exercise would be graded without it.
+-- The options that make equivalence stricter (kinds in `vars`, `check-domain`, `decimals: exact`) belong to the equivalent, exact and set modes.
 local function warnIgnoredOptions(opts, eid)
   local mode = opts['mode'] or 'equivalent'
-  for _, name in ipairs({'assume', 'same-domain', 'exact-value'}) do
-    local value = (opts[name] or ''):gsub('%s', '')
-    if value ~= '' and value ~= 'false' and not (mode == 'equivalent' or mode == 'exact' or mode == 'set') then
-      quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `' .. name .. '` has no effect in ' .. mode .. ' mode; it applies to the equivalent, exact and set modes.')
+  local label = 'math-exercise: ' .. (opts['label'] or eid) .. ': '
+  if not isSwitchValue(opts['check-domain']) then
+    quarto.log.warning(label .. '`check-domain: ' .. opts['check-domain'] .. '` is not understood and is ignored. Write `check-domain: true` or `check-domain: false`.')
+  end
+  local decimals = trimmed(opts['decimals'])
+  if decimals ~= '' and decimals ~= 'close' and decimals ~= 'exact' then
+    fail(label .. '`decimals: ' .. opts['decimals'] .. '` is not understood. Write `decimals: close` (the default) or `decimals: exact`.')
+  end
+  if not (mode == 'equivalent' or mode == 'exact' or mode == 'set') then
+    local _, kinds = parseVars(opts['vars'] and opts['vars'] or '', (label:gsub(': $', '')))
+    local used = {}
+    if kinds ~= '' then used[#used + 1] = 'a kind in `vars`' end
+    if trimmed(opts['check-domain']) == 'true' then used[#used + 1] = '`check-domain`' end
+    if decimals == 'exact' then used[#used + 1] = '`decimals: exact`' end
+    for _, name in ipairs(used) do
+      quarto.log.warning(label .. name .. ' has no effect in ' .. mode .. ' mode; it applies to the equivalent, exact and set modes.')
     end
   end
   local reject = (opts['reject'] or ''):gsub('^%s*(["\'])%s*%1%s*$', '')   -- `reject: ""` is no expression
@@ -956,7 +1035,7 @@ local function buildExercise(el, state)
     if #found > 0 then
       if #parsonsSpecs > 0 then fail('math-exercise: an equiv input does not combine with a parsons input in one exercise') end
       if #found > 1 then fail('math-exercise: an exercise has one equiv input (the model answer is the one answer: of the cell)') end
-      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars', 'assume', 'same-domain', 'exact-value'}) do
+      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars', 'check-domain', 'decimals'}) do
         if opts[key] ~= nil then fail('math-exercise: an equiv input does not combine with the option ' .. key .. ':') end
       end
       if opts['pool'] == 'true' then fail('math-exercise: an equiv input does not combine with a pool') end
@@ -1054,10 +1133,12 @@ local function buildExercise(el, state)
   assert(not state.questionIds[questionId], 'math-exercise: duplicate question id: ' .. questionId)
   state.questionIds[questionId] = true
   local questionAttr = ' id="' .. attrEsc(questionId) .. '" class="math-exercise-question ai-feedback-context"'
-  local vars      = opts["vars"]      or ""
-  local assume    = opts["assume"]    or ""
-  local sameDomain = (opts["same-domain"] == "true")
-  local exactValue = (opts["exact-value"] == "true")
+  local varsText = opts["vars"] or ""
+  local vars, varKinds = parseVars(varsText, 'math-exercise: ' .. (opts['label'] or eid))
+  local checkDomain = (opts["check-domain"] == "true")
+  local decimals  = opts["decimals"]  or "close"
+  -- The options of API level 1.2 of ctm-checkers: an older ctm-checkers would ignore them and grade as before.
+  if varKinds ~= "" or checkDomain or decimals == "exact" then ctm.checkers.require("math-exercise", "1.2") end
   local mode      = opts["mode"]      or "equivalent"
   local reject    = opts["reject"]    or ""
   local tolerance = opts["tolerance"] or ""
@@ -1195,9 +1276,9 @@ local function buildExercise(el, state)
              .. ' data-mode="'      .. attrEsc(mode)      .. '"'
              .. ' data-reject="'    .. attrEsc(reject)    .. '"'
              .. ' data-vars="'      .. attrEsc(vars)      .. '"'
-             .. (assume ~= "" and (' data-assume="' .. attrEsc(assume) .. '"') or "")
-             .. (sameDomain and ' data-same-domain="true"' or "")
-             .. (exactValue and ' data-exact-value="true"' or "")
+             .. (varKinds ~= "" and (' data-var-kinds="' .. attrEsc(varKinds) .. '"') or "")
+             .. (checkDomain and ' data-check-domain="true"' or "")
+             .. (decimals == "exact" and ' data-decimals="exact"' or "")
              .. ' data-tolerance="' .. attrEsc(tolerance) .. '"'
              .. ' data-decplaces="' .. attrEsc(decplaces) .. '"'
              .. ' data-sigfigs="'   .. attrEsc(sigfigs)   .. '"'
@@ -1259,7 +1340,7 @@ local function buildExercise(el, state)
         grading = {mode = mode, reject = reject, tolerance = tolerance,
           decplaces = decplaces, sigfigs = sigfigs, form = form, vars = vars,
           -- (left out when not set, so that the revision of an existing exercise does not change)
-          assume = assume ~= "" and assume or nil, sameDomain = sameDomain or nil, exactValue = exactValue or nil,
+          varKinds = varKinds ~= "" and varKinds or nil, checkDomain = checkDomain or nil, decimals = decimals == "exact" and "exact" or nil,
           checker = record and record.checker or checker, packages = packages,
           response = response, partialCredit = partialCredit, formCredit = formCredit,
           vecdir = vecdir, fieldLabels = fieldLabels}

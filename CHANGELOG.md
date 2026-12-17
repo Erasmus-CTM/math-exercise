@@ -2,12 +2,14 @@
 
 ## Unreleased
 
-- **Three options for exercises where ordinary equivalence is not what the task asks: `assume`, `same-domain` and `exact-value`.** All three are off by default, so an existing exercise is graded as before,
-  and the page sends them to ctm-checkers only when they are set. `assume: real` (or `positive`, `nonnegative`, `integer`, or named: `assume: x positive, y integer`) reads the correct answer and
-  the student's answer with the same assumption, so `Abs(x)` is accepted for `sqrt(x^2)` when `x` is real. `same-domain: true` also asks that the answer is defined at the same real values as the correct one,
-  so `(x^2-1)/(x-1)` is not accepted for `x+1`. `exact-value: true` accepts a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. They apply to the equivalent, exact and set modes;
-  in another mode the build warns that they have no effect. The lines are in `options.yml` and in "Variables, domains and exact values" in `docs/reference.md`. The pool revision of an existing exercise does not change.
-  Tests: `tests/assume-domain-exact-value.test.mjs`. Needs the ctm-checkers that reads the three request fields.
+- **Three ways to ask for more than ordinary equivalence: a kind in `vars`, `check-domain` and `decimals: exact`.** All are off by default, so an existing exercise is graded as before; the page sends them to ctm-checkers only when they are set,
+  and the pool revision of an existing exercise does not change. A kind after a variable (`vars: x real, n integer`; `real`, `positive`, `nonnegative`, `integer`) reads the correct answer and the student's answer with it, so `Abs(x)` is accepted for `sqrt(x^2)`
+  when `x` is real; the kinds are taken out of `vars` before the page sees it, so every other use of `vars` reads the variables as before. `check-domain: true` also asks that the answer is defined at the same real values as the correct one, so
+  `(x^2-1)/(x-1)` is not accepted for `x+1`; the student sees where: "Your answer is not defined at x = 1, but the correct answer is." (texts in the ctm-libs catalogue; the English text is the fallback). `decimals: exact` accepts a decimal only
+  when it is exactly the value, so `0.33333333333` is not accepted for `1/3` (`decimals: close` is the default). They apply to the equivalent, exact and set modes; in another mode the build warns. A kind word in the wrong place, a misspelt kind and
+  another value of `decimals` stop the build with a message that says what to write; a value other than `true` or `false` for `check-domain` warns (a strict build stops). A page that uses them needs ctm-checkers API 1.2 and says so otherwise.
+  Similar practice problems keep the kinds of the variables that the new problem has too, and the model is told. Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
+  Tests: `tests/assume-domain-exact-value.test.mjs`.
 
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
