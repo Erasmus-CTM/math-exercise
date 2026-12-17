@@ -52,6 +52,29 @@ test('a field that cannot be read earns zero, shows its message, and the saved s
   expect((await saved(page, 'two-fields-partial')).result.status).toBe('partial');
 });
 
+// Typing slips the checker refuses before it reads them (not just the ones it reports): the field earns zero, says
+// so, and the other fields are graded and saved, also after a reload.
+for (const slip of ['(', 'x=', 'sin(', '@']) {
+  test(`a refused text "${slip}" in one field earns zero, the other field keeps its share, saved and after a reload`, async ({page}) => {
+    const cell = await open(page, 'two-fields-partial');
+    await cell.locator('.math-input').nth(0).fill('5');
+    await cell.locator('.math-input').nth(1).fill(slip);
+    await check(cell);
+    await expect(cell.locator('.math-fb-score')).toContainText(/50\s*%/);
+    await expect(cell.locator('.math-fb-ok')).toHaveCount(1);
+    await expect(cell.locator('.math-fb-err')).toHaveCount(1);
+    await expect(cell.locator('.math-exercise-status')).toHaveText('1 of 2 correct. Overall score: 50%.');
+    await expect.poll(async () => (await saved(page, 'two-fields-partial'))?.result?.score).toBe(0.5);
+    expect((await saved(page, 'two-fields-partial')).result.status).toBe('partial');
+    await page.reload({waitUntil: 'domcontentloaded'});
+    const again = page.locator('.math-exercise-cell[data-label="two-fields-partial"]');
+    await again.locator('.math-exercise-toggle').click();
+    await expect(again.locator('.math-input').nth(1)).toHaveValue(slip);
+    await expect(again.locator('.math-saved-result')).toContainText(/50\s*%/);
+    expect((await saved(page, 'two-fields-partial')).result.score).toBe(0.5);
+  });
+}
+
 test('a page with no answer at all is not saved as an attempt', async ({page}) => {
   const cell = await open(page, 'two-fields-partial');
   await cell.locator('.math-check-btn').click();

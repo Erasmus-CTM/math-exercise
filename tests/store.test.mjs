@@ -232,6 +232,33 @@ test('an unreadable field earns zero like a blank one; nothing checked at all is
   p.dom.window.close(); q.dom.window.close();
 });
 
+test('a text the checker refuses is that field\'s own zero; a stop or a failed load still ends the check', async () => {
+  const refuse = () => { throw new Error('PythonError: Traceback (most recent call last):\nValueError: SyntaxError: unsupported input'); };
+  const p = page({labels: ['a', 'b', 'c'], question: two + '<input class="math-input" id="e-f3" data-answer="42">', partial: true});
+  const [a, b, c] = p.cell.querySelectorAll('.math-input');
+  a.value = '42'; b.value = '('; c.value = '42';
+  p.verdict(request => request.student === '(' ? refuse() : {status: 'correct', score: 1});
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 2 / 3});
+  assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 67/);
+  assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 2);
+  // Every field refused: nothing could be checked.
+  a.value = 'x='; c.value = '@';
+  p.verdict(refuse);
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  // A runtime that did not load is not the learner's fault: the whole check shows the error and saves nothing new.
+  a.value = '42'; b.value = '42'; c.value = '42';
+  const before = p.events.length;
+  p.verdict(() => { throw new Error('Python did not finish loading'); });
+  await check(p);
+  assert.equal(p.events.length, before);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+  assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+  p.dom.window.close();
+});
+
 test('one aggregation gives the percentage and the saved grade', () => {
   const p = page({labels: ['a']});
   const aggregate = (results, options) => plain(p.w.__mathExerciseTestApi.aggregateResults(results, options));

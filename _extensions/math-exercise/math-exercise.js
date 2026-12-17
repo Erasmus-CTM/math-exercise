@@ -214,6 +214,15 @@
   // Convert low-level errors into localized, human-readable messages
   // ---------------------------------------------------------------------------
 
+  // True when the checker refused the learner's text itself (it raises before
+  // reading it), and not when the runtime was stopped, replaced or not loaded.
+  function refusedStudentText(err) {
+    if (!err || err.cancelled || err.restarted) return false;
+    var msg = String(err && err.message || err);
+    if (/did not finish loading|Failed to load|stopped by the learner/i.test(msg)) return false;
+    return /ValueError/.test(msg) && /SyntaxError: unsupported input/.test(msg);
+  }
+
   function friendlyError(raw) {
     var msg = String(raw || '');
     if (/did not finish loading|Failed to load: https?:/.test(msg))
@@ -1966,7 +1975,16 @@
           if (!el) continue;
           var prefix = fieldIds.length > 1 ? escHtml(fieldLabel(i)) + ': ' : '';
           waitingForPython();
-          var res    = await checkField(el, mode, checkOpts, onRunning);
+          var res;
+          try { res = await checkField(el, mode, checkOpts, onRunning); }
+          catch (fieldError) {
+            // The checker refuses some typed text before it reads it (an
+            // unclosed bracket, "x=", "@"). That is this field's own problem:
+            // it earns zero and the other fields are still checked. A stop,
+            // a restart or a failed load still ends the whole check.
+            if (!refusedStudentText(fieldError) || stoppedSince(checkEpoch)) throw fieldError;
+            res = { status: 'error', score: 0, message: String(fieldError) };
+          }
           cancelSlow();
           if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
           results.push({ label: fieldLabel(i), result: safeResult(res) });
