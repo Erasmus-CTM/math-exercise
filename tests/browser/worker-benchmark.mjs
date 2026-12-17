@@ -23,7 +23,7 @@ const files = {
   'ordinary.qmd': q(['label: ordinary','context: none'], 'Compute $2+2$: _[4]'),
   'custom.qmd': q(['label: custom','mode: custom','context: none','checker: |',
     '  def check(response, symbols):', '      return response["expressions"][0] == 4'], 'Compute $2+2$: ___[]'),
-  'custom-numpy.qmd': q(['label: custom-numpy','mode: custom','context: none','checker: |',
+  'custom-numpy.qmd': q(['label: custom-numpy','packages: numpy','mode: custom','context: none','checker: |',
     '  def check(response, symbols):', '      import numpy as np', '      return bool(np.isclose(float(response["expressions"][0]), 4))'], 'Compute $2+2$: ___[]')
 };
 const scenarios = Object.keys(files).map(name=>name.replace('.qmd',''));

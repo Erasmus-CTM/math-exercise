@@ -65,7 +65,7 @@ export function npmFile(pkg, version, relative) {
   const file = path.join(folder, 'package', relative);
   return file.startsWith(path.join(folder, 'package') + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file) : null;
 }
-export const NPM_ASSETS = [['monaco-editor', '0.46.0'], ['mathjax', '3.2.2'], ['@fortawesome/fontawesome-free', '6.5.1']];
+export const NPM_ASSETS = [['katex', '0.16.47'], ['monaco-editor', '0.46.0'], ['mathjax', '3.2.2'], ['@fortawesome/fontawesome-free', '6.5.1']];
 
 // --- The lock: what a package needs ------------------------------------------
 export async function lockPackages() { return JSON.parse((await pyodideFile('pyodide-lock.json')).toString('utf8')).packages; }

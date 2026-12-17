@@ -1931,7 +1931,6 @@
     });
 
     // ---- Check ----
-    var activeCustomAttempt = null;
     async function runCheck() {
       if (checkBtn.disabled) return;
       if (mode === 'equiv') return runEquivCheck();
@@ -1943,7 +1942,6 @@
       var checkSnapshot = localSnapshot();
       var checkEpoch = normalEpoch;
       var customAttempt = mode === 'custom' ? {} : null;
-      activeCustomAttempt = customAttempt;
       function stopped() { return customAttempt ? !!customAttempt.stopped : checkEpoch !== normalEpoch; }
       var results = [], outdated = false;
       checkBtn.disabled = true;
@@ -2052,6 +2050,17 @@
           var custom = transport.empty ? { status: 'empty', score: 0 } : await checkCustom(transport.response, checkOpts, onRunning, customAttempt);
           cancelSlow();
           if (checkSnapshot !== localSnapshot() || stopped()) return;
+          // The diagram lives in an iframe. Its edits are invisible to localSnapshot.
+          if (checkOpts.responseSource) {
+            var latest = await requestExternalResponse(checkOpts.responseSource, false);
+            if (checkSnapshot !== localSnapshot() || stopped()) return;
+            if (JSON.stringify(latest.response) !== JSON.stringify(transport.response)) {
+              clearAssessmentAfterResize();
+              fbDiv.textContent = L.errStopped;
+              announce(fbDiv.textContent);
+              return;
+            }
+          }
           checkedEvidence = { snapshot: checkSnapshot, graph: JSON.stringify(transport.response), results: [safeResult(custom)] };
           applyCustomAssessment(questionDiv, custom);
           var customMessage = custom.feedback ? ' ' + escHtml(custom.feedback) : '';
@@ -2116,7 +2125,6 @@
           (stopped() || err && (err.cancelled || err.restarted) ? escHtml(L.errStopped) : friendlyError(String(err))) + '</div>';
         announceResult(function () { return plain(fbDiv.textContent); });
       } finally {
-        activeCustomAttempt = null;
         cancelSlow();
         // A check abandoned after an edit returns early: its Stop note goes too.
         if (stopNote && stopNote.isConnected) stopNote.remove();
@@ -2283,7 +2291,7 @@
         if (name === 'check_custom') return runPrivate(async function (py) {
           await prepareCustom(py, Object.assign({}, checkOpts, {checker: request.checker}));
           return JSON.parse(await callCheckers(py, name, request, onStart));
-        }, activeCustomAttempt);
+        });
         return runOnCurrentRuntime(async function (py) {return JSON.parse(await callCheckers(py, name, request, onStart));});
       },
       changed: function () {if (storedAnswers && storedAnswers.generatedChanged) storedAnswers.generatedChanged();}
