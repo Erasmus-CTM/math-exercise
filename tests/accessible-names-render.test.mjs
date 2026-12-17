@@ -41,6 +41,10 @@ const expected = {
       'Svarfelt 2, Rad 1, kolonne 1', 'Svarfelt 2, Rad 2, kolonne 1', 'Svarfelt 3'],
     dynamic: ['B, rad 1, kolonne 1', 'B, rad 2, kolonne 1'], pool: ['Svar']},
 };
+const statusTexts = {
+  en: {second: 'Column 2: depends on the others', legend: '\u2713 correct \u00B7 \u2248 depends on the others'},
+  nb: {second: 'Kolonne 2: er avhengig av de andre', legend: '\u2713 riktig \u00B7 \u2248 er avhengig av de andre'},
+};
 const names = root => [...root.querySelectorAll('input.math-input, textarea.math-input')]
   .map(input => input.getAttribute('aria-label'));
 
@@ -70,6 +74,18 @@ test('every answer field has a localized accessible name in the Lua and JS rende
           }
           page.api.setupCell(cell);
           assert.deepEqual(names(cell), expected[lang][label], lang + ' after setup: ' + label);
+          if (label === 'dynamic') {
+            // The status markers of the shared matrix speak the page's language (the labels are the page's whole catalogue).
+            const editor = cell.querySelector('.math-dynamic-matrix-wrap').matrixInput;
+            editor.resize(2, 2);
+            editor.setState({columns: ['correct', 'dependent']});
+            const second = cell.querySelector('[data-matrix-row="1"][data-matrix-column="2"]');
+            const described = second.getAttribute('aria-describedby').split(' ')
+              .map(id => cell.ownerDocument.getElementById(id).textContent);
+            assert.deepEqual(described, [statusTexts[lang].second], lang + ' status text');
+            assert.equal(cell.querySelector('.math-mat-legend').textContent, statusTexts[lang].legend, lang + ' legend');
+            editor.resize(2, 1);
+          }
         }
         const all = names(page.document);
         assert.equal(all.length, 20);
