@@ -56,9 +56,10 @@ Legacy `parameters` syntax fails explicitly. See [native authoring](build-time-v
 | `mat{name=A, rows=2, cols=auto, ...}` | resizable matrix | student chooses an `auto` dimension |
 
 Multiple fields in one exercise are checked together when clicking **Check**.
-In a one-line field, Enter also clicks **Check**. In a wide (two-row) field,
-Enter starts a new line; press Ctrl+Enter (Cmd+Enter on a Mac) to check from
-there, or Tab to the button.
+In a one-line field, Enter clicks **Check**. In a wide (two-row) field, Enter
+starts a new line. In every kind of input (fields, matrix cells, equivalence
+reasoning lines, drag-and-drop lists), Ctrl+Enter (Cmd+Enter on a Mac) clicks
+**Check**; or Tab to the button.
 The answer inside `[...]` is a SymPy expression, e.g. `pi * 9`, `x**2 + 2*x + 1`.
 
 Vector components are separated by commas. Matrix columns are separated by
@@ -662,8 +663,10 @@ Partial credit is opt-in for built-in modes:
 
 - Multiple fields are averaged, with empty fields counting as zero. The score
   on the screen and the score that is saved are the same number; a blank field
-  does not make the saved result invalid. (An exercise with no answer at all is
-  not an attempt and is not saved as one.)
+  does not make the saved result invalid. A field that cannot be read (a typing
+  error such as `7+`) also earns zero and keeps its "could not read" message; the
+  other fields keep their share. (An exercise where nothing could be checked, every field blank
+  or unreadable, is not an attempt and is not saved as one.)
 - `set` uses `max(0, M − (S − M)) / E`, where `M` is the number of matched
   elements, `E` the number expected, and `S` the number submitted: each extra
   guess cancels one match. For an expected set of four, `1, 2` scores 0.5 and

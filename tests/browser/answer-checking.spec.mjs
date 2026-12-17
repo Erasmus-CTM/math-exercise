@@ -40,6 +40,18 @@ test('a blank field earns zero, and the saved score is the score on the screen, 
   expect((await saved(page, 'two-fields-partial')).result.score).toBe(0.5);
 });
 
+test('a field that cannot be read earns zero, shows its message, and the saved score is the score on the screen', async ({page}) => {
+  const cell = await open(page, 'two-fields-partial');
+  await cell.locator('.math-input').nth(0).fill('5');
+  await cell.locator('.math-input').nth(1).fill('7+');
+  await check(cell);
+  await expect(cell.locator('.math-fb-score')).toContainText(/50\s*%/);
+  await expect(cell.locator('.math-fb-err')).toHaveCount(1);
+  await expect(cell.locator('.math-exercise-status')).toHaveText('1 of 2 correct. Overall score: 50%.');
+  await expect.poll(async () => (await saved(page, 'two-fields-partial'))?.result?.score).toBe(0.5);
+  expect((await saved(page, 'two-fields-partial')).result.status).toBe('partial');
+});
+
 test('a page with no answer at all is not saved as an attempt', async ({page}) => {
   const cell = await open(page, 'two-fields-partial');
   await cell.locator('.math-check-btn').click();
@@ -54,6 +66,18 @@ test('Enter checks a one-line field', async ({page}) => {
   await cell.locator('.math-input').fill('5');
   await cell.locator('.math-input').press('Enter');
   await expect(cell.locator('.math-fb-ok')).toBeVisible({timeout: 150000});
+});
+
+test('Ctrl+Enter also checks a one-line field, once', async ({page}) => {
+  const cell = await open(page, 'one-line');
+  await cell.locator('.math-check-btn').evaluate(button => {
+    window.__checks = 0;
+    button.addEventListener('click', () => { window.__checks++; });
+  });
+  await cell.locator('.math-input').fill('5');
+  await cell.locator('.math-input').press('Control+Enter');
+  await expect(cell.locator('.math-fb-ok')).toBeVisible({timeout: 150000});
+  expect(await page.evaluate(() => window.__checks)).toBe(1);
 });
 
 test('in a two-line field Enter adds a line, and Ctrl+Enter or Cmd+Enter checks', async ({page}) => {
