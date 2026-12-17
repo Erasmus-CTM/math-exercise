@@ -1441,6 +1441,9 @@ local function buildExercise(el, state)
     embedResponse and '<div class="math-exercise-response-slot"></div>' or '',
     controlsHtml(#parsonsSpecs > 0 or #equivSpecs > 0),
     '<div class="math-legend-panel" style="display:none;"></div>',
+    -- The short result of a check, read out once per check; the detailed
+    -- feedback below is not a live region.
+    '<div class="math-exercise-status" role="status" aria-live="polite" aria-atomic="true"></div>',
     '<div class="math-feedback-area"></div>',
   }, "\n")
 
