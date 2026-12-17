@@ -9,6 +9,16 @@
       "path": "math-exercise/parsons-examples.qmd",
       "reason": "The source of the new example page exists only in the head build.",
       "required": false
+    },
+    {
+      "path": "math-exercise/answer-checking-tests.html",
+      "reason": "A new test page (partial credit saved with a blank field, keyboard, spoken result): it exists only in the head build. Its behaviour is tested by tests/browser/answer-checking.spec.mjs and tests/store.test.mjs.",
+      "required": false
+    },
+    {
+      "path": "math-exercise/answer-checking-tests.qmd",
+      "reason": "The source of the new test page exists only in the head build.",
+      "required": false
     }
   ]
 }
