@@ -1538,7 +1538,7 @@
     if (chooser && reloadBtn) {
       // Preserve the stable number for saved answers and the live announcement.
       variantLabel = document.createElement('span'); variantLabel.className = 'math-variant-number'; variantLabel.hidden = true;
-      variantAnnouncement = document.createElement('span'); variantAnnouncement.className = 'visually-hidden math-variant-announcement';
+      variantAnnouncement = document.createElement('span'); variantAnnouncement.className = 'visually-hidden ctm-sr-only math-variant-announcement';
       variantAnnouncement.setAttribute('role', 'status'); variantAnnouncement.setAttribute('aria-live', 'polite');
       reloadBtn.after(variantLabel, variantAnnouncement);
     }
