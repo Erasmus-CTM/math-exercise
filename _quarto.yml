@@ -18,6 +18,7 @@ project:
     - equiv-examples.qmd
     - examples.qmd
     - example.qmd
+    - answer-checking-tests.qmd
 
 website:
   title: "math-exercise"

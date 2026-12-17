@@ -810,6 +810,34 @@
     return /^(correct|dependent|partial|incorrect|empty|invalid)$/.test(status) ? status : '';
   }
 
+  // The one grade of an exercise, from the safe result of each field (see
+  // safeResult): the percentage on the screen and the result that is saved
+  // both come from here. A blank field is a valid field that earns nothing.
+  // A field that could not be checked (status invalid) makes the whole grade
+  // invalid; so does an exercise with no answer at all, which is not an
+  // attempt. `score` runs from 0 to 1 and `percent` is the rounded score.
+  function aggregateResults(results, options) {
+    options = options || {};
+    var counted = 0, answered = false, ok = !!results.length, correct = 0, total = 0;
+    results.forEach(function (result) {
+      var status = result && result.status;
+      if (!/^(correct|partial|incorrect|empty|dependent)$/.test(status)) { ok = false; return; }
+      if (status !== 'empty') answered = true;
+      var score = typeof result.score === 'number' && Number.isFinite(result.score)
+        ? Math.min(1, Math.max(0, result.score)) : status === 'correct' ? 1 : 0;
+      if (status === 'correct') correct++;
+      total += score; counted++;
+    });
+    var score = ok && counted ? total / counted : 0;
+    if (ok && !options.partialCredit && !options.custom && score < 1) score = 0;
+    var status = !ok || !answered ? 'invalid' : score >= 1 ? 'correct' : score > 0 ? 'partial' : 'wrong';
+    if (status !== 'invalid' && options.custom) {
+      status = results[0].status === 'correct' ? 'correct' : results[0].status === 'partial' ? 'partial' : 'wrong';
+    }
+    // `complete`: every field has a grade (a blank one counts as zero).
+    return {status: status, score: score, percent: Math.round(100 * score), complete: ok, correct: correct, count: results.length};
+  }
+
   function structuredGroupStatus(assessment, name, axis, index) {
     var matrix = assessment && assessment[name];
     var values = matrix && matrix[axis];
@@ -1401,6 +1429,32 @@
     updateVariantLabel();
     var legendPanel = cell.querySelector('.math-legend-panel');
     var fbDiv       = cell.querySelector('.math-feedback-area');
+    // The short result of a check (for example "2 of 3 correct") goes to a
+    // polite live region, once per check. The detailed feedback in fbDiv is
+    // not a live region: it changes while a check runs, field by field.
+    var statusDiv   = cell.querySelector('.math-exercise-status');
+    function announce(text) { if (statusDiv) statusDiv.textContent = text || ''; }
+    function plain(html) {
+      var holder = document.createElement('div');
+      holder.innerHTML = String(html);
+      return holder.textContent.replace(/\s+/g, ' ').trim();
+    }
+    // The short result of one check, from the safe results of its fields and
+    // their grade (aggregateResults). `noScore`: a partial result without a
+    // percentage.
+    function summaryOf(results, grade, noScore) {
+      if (!results.length) return '';
+      if (results.some(function (r) { return r.status === 'invalid'; })) return plain(L.resNotChecked);
+      if (results.every(function (r) { return r.status === 'empty'; })) return plain(L.resEmpty);
+      if (results.length === 1) {
+        var only = results[0];
+        if (only.status === 'correct') return plain(L.resCorrect);
+        if (only.status === 'partial') return plain(noScore ? L.resPartialNoScore : L.resPartial(grade.percent));
+        return plain(L.resWrong);
+      }
+      var text = plain(L.resSummary(grade.correct, grade.count));
+      return checkOpts.partialCredit && grade.complete ? text + '. ' + plain(L.resScore(grade.percent)) : text;
+    }
     var legendBuilt = false;
     var questionDiv = cell.querySelector('.math-exercise-question');
     var structuralLabelById = {};
@@ -1410,6 +1464,7 @@
     var visualKey = null, visual = null;
     function invalidateFeedback() {
       revision++;
+      announce('');
       checkedEvidence = null;
       if (output && feedbackHandle) output.replaceChildren();
       if (feedbackHandle) feedbackHandle.cancel();
@@ -1596,6 +1651,7 @@
       feedbackHandle?.reset('run');
       if (feedbackHandle) feedbackHandle.cancel();
       checkedEvidence = null;
+      announce('');
       var snapshot = localSnapshot(), client = null, cancelSlow = function () {}, stopNote = null;
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
@@ -1611,6 +1667,7 @@
         var spec = equivData.inputs[0], read = equivEditor.read(), seq = equivEditor.seq;
         if (!read.text.trim()) {
           fbDiv.replaceChildren(equivMessage('math-fb-empty', '', L.resEmpty));
+          announce(plain(L.resEmpty));
           equivEditor.setValidation({seq: seq, state: 'blank', lines: [], messages: []});
           return;
         }
@@ -1665,10 +1722,12 @@
             if (result.argument) out.push(equivArgument(result.argument));
           }
           fbDiv.replaceChildren.apply(fbDiv, out);
+          announce(plain(result.passed ? L.resCorrect : L.resWrong));
           publishStoredResult([stored]);
           return;
         }
         fbDiv.replaceChildren.apply(fbDiv, out);
+        announce(plain(result.status === 'blank' ? L.resEmpty : L.resNotChecked));
       } catch (error) {
         var stopped = /Stopped by the learner/.test(String(error && error.message));
         var text = stopped ? L.errStopped
@@ -1678,6 +1737,7 @@
           : equivText('checkRuntime', 'The equivalence checker could not run. Reload the page and try again.');
         if (!stopped) console.warn('math-exercise: equivalence check failed', error);
         fbDiv.replaceChildren(equivMessage('math-fb-err', '⚠ ', text));
+        announce(plain(text));
       } finally {
         cancelSlow();
         if (stopNote && stopNote.isConnected) stopNote.remove();
@@ -1736,6 +1796,7 @@
       refreshFields();
       if (feedbackHandle) feedbackHandle.cancel();
       checkedEvidence = null;
+      announce('');
       var checkSnapshot = localSnapshot();
       var checkEpoch = globalThis.MathExerciseRuntime.stopCount();
       var results = [], outdated = false;
@@ -1800,7 +1861,7 @@
         var fieldElements = fieldIds.map(function (id) { return document.getElementById(id); });
         if (mode === 'parsons') {
           if (parsonsMissing) throw new Error('math-exercise: the drag-and-drop input is not loaded. Update CTM Assessment.');
-          var parsonsResults = [], parsonsTotal = 0, parsonsScored = 0;
+          var parsonsResults = [];
           for (var pi = 0; pi < parsonsSpecs.length; pi++) {
             var spec = parsonsSpecs[pi], host = parsonsEditors[spec.name].element.parentNode || parsonsEditors[spec.name].element;
             var prefix = parsonsSpecs.length > 1 ? escHtml(spec.name) + ': ' : '';
@@ -1810,7 +1871,6 @@
             if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
             parsonsResults.push({label: spec.name, result: safeResult(pres)});
             host.classList.remove('math-input-ok', 'math-input-partial', 'math-input-wrong', 'math-input-err');
-            if (typeof pres.score === 'number') { parsonsTotal += pres.score; parsonsScored++; }
             var note = pres.status === 'correct' || pres.status === 'empty' || pres.status === 'error' ? '' : escHtml(parsonsFeedback(pres));
             note = note ? ' ' + note : '';
             if (pres.status === 'empty') parts.push('<div class="math-fb-empty">' + prefix + L.resEmpty + '</div>');
@@ -1819,12 +1879,15 @@
             else if (pres.status === 'wrong') { host.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + L.resWrong + note + '</div>'); }
             else { host.classList.add('math-input-err'); parts.push('<div class="math-fb-err">&#9888;&nbsp;' + prefix + friendlyError(pres.message) + '</div>'); }
           }
-          if (checkOpts.partialCredit && parsonsSpecs.length > 1 && parsonsScored === parsonsSpecs.length) {
-            parts.push('<div class="math-fb-score">' + L.resScore(Math.round(100 * parsonsTotal / parsonsScored)) + '</div>');
+          var parsonsSafe = parsonsResults.map(function (item) { return item.result; });
+          var parsonsGrade = aggregateResults(parsonsSafe, {partialCredit: checkOpts.partialCredit});
+          if (checkOpts.partialCredit && parsonsSpecs.length > 1 && parsonsGrade.complete) {
+            parts.push('<div class="math-fb-score">' + L.resScore(parsonsGrade.percent) + '</div>');
           }
           checkedEvidence = {snapshot: checkSnapshot, results: parsonsResults};
           fbDiv.innerHTML = parts.join('');
-          publishStoredResult(parsonsResults.map(function (item) { return item.result; }));
+          announce(summaryOf(parsonsSafe, parsonsGrade));
+          publishStoredResult(parsonsSafe);
           return;
         }
         if (mode === 'custom') {
@@ -1849,11 +1912,10 @@
           else
             parts.push('<div class="math-fb-err">&#9888;&nbsp;' + friendlyError(custom.message) + '</div>');
           fbDiv.innerHTML = parts.join('');
+          announce(summaryOf([safeResult(custom)], aggregateResults([safeResult(custom)], {custom: true}), custom.show_score === false));
           publishStoredResult([safeResult(custom)]);
           return;
         }
-        var totalScore = 0;
-        var scoredFields = 0;
         for (var i = 0; i < fieldIds.length; i++) {
           var el     = document.getElementById(fieldIds[i]);
           if (!el) continue;
@@ -1864,7 +1926,6 @@
           if (checkSnapshot !== localSnapshot() || stoppedSince(checkEpoch)) return;
           results.push({ label: fieldLabel(i), result: safeResult(res) });
           el.classList.remove('math-input-ok', 'math-input-dependent', 'math-input-partial', 'math-input-wrong', 'math-input-err');
-          if (typeof res.score === 'number') { totalScore += res.score; scoredFields++; }
           if      (res.status === 'empty')    { parts.push('<div class="math-fb-empty">'  + prefix + L.resEmpty + '</div>'); }
           else if (res.status === 'correct')  { el.classList.add('math-input-ok');    parts.push('<div class="math-fb-ok">&#10003;&nbsp;'  + prefix + L.resCorrect + '</div>'); }
           else if (res.status === 'partial')  { el.classList.add('math-input-partial'); parts.push('<div class="math-fb-partial">' + prefix + L.resPartial(Math.round(res.score * 100)) + '</div>'); }
@@ -1874,17 +1935,21 @@
           else if (res.status === 'not_form') { el.classList.add(res.score > 0 ? 'math-input-partial' : 'math-input-wrong'); parts.push('<div class="' + (res.score > 0 ? 'math-fb-partial' : 'math-fb-wrong') + '">' + prefix + L.resNotForm(checkOpts.form) + (res.score > 0 ? ' ' + L.resPartial(Math.round(res.score * 100)) : '') + '</div>'); }
           else                                { el.classList.add('math-input-err');   parts.push('<div class="math-fb-err">&#9888;&nbsp;'    + prefix + friendlyError(res.message) + '</div>'); }
         }
-        if (checkOpts.partialCredit && fieldIds.length > 1 && scoredFields === fieldIds.length) {
-          parts.push('<div class="math-fb-score">' + L.resScore(Math.round(100 * totalScore / scoredFields)) + '</div>');
+        var fieldResults = results.map(function (item) { return item.result; });
+        var grade = aggregateResults(fieldResults, {partialCredit: checkOpts.partialCredit});
+        if (checkOpts.partialCredit && fieldIds.length > 1 && grade.complete) {
+          parts.push('<div class="math-fb-score">' + L.resScore(grade.percent) + '</div>');
         }
         checkedEvidence = { snapshot: checkSnapshot, results: results };
         fbDiv.innerHTML = parts.join('');
-        publishStoredResult(results.map(function (item) { return item.result; }));
+        announce(summaryOf(fieldResults, grade));
+        publishStoredResult(fieldResults);
       } catch (err) {
         // Cancellation/infrastructure failures are not completed grading
         // results and must not overwrite a previously completed score.
         fbDiv.innerHTML = '<div class="math-fb-err">&#9888;&nbsp;' +
           (stoppedSince(checkEpoch) || err && (err.cancelled || err.restarted) ? escHtml(L.errStopped) : friendlyError(String(err))) + '</div>';
+        announce(plain(fbDiv.textContent));
       } finally {
         reloadHooks.delete(onReload);
         cancelSlow();
@@ -1900,26 +1965,28 @@
         if (mode === "custom") fbDiv.textContent = cell._similarVerdict(L.resWrong);
       }
       if (!storedAnswers) return;
-      var invalid = !results.length || results.some(function (result) {
-        return !/^(correct|partial|incorrect)$/.test(result.status);
-      });
-      var score = invalid ? 0 : results.reduce(function (sum, result) {
-        return sum + (typeof result.score === 'number' ? result.score : result.status === 'correct' ? 1 : 0);
-      }, 0) / results.length;
-      if (!checkOpts.partialCredit && mode !== 'custom' && score < 1) score = 0;
-      var status = invalid ? 'invalid' : score >= 1 ? 'correct' : score > 0 ? 'partial' : 'wrong';
-      if (!invalid && mode === 'custom') status = results[0].status === 'incorrect' ? 'wrong' : results[0].status;
+      var grade = aggregateResults(results, {partialCredit: checkOpts.partialCredit, custom: mode === 'custom'});
+      var status = grade.status, score = grade.score;
       storedAnswers.result({status: status, score: score});
     }
 
     function attachKeyListeners() {
       fieldIds.forEach(function (id) {
         var el = document.getElementById(id);
-        if (el && el.tagName === 'INPUT' && el.dataset.mathEnterListener !== 'true') {
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.dataset.mathEnterListener !== 'true') {
           el.dataset.mathEnterListener = 'true';
-          // Enter clicks Check, so that a check a practice problem guards
-          // (see math-similar.js) runs as from the button.
-          el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); checkBtn.click(); } });
+          // Enter in a one-line field, and Ctrl+Enter (Cmd+Enter on a Mac) in
+          // a two-line field, click Check, so that a check a practice problem
+          // guards (see math-similar.js) runs as from the button. Plain Enter
+          // in a two-line field starts a new line. Enter that confirms an
+          // input method composition (isComposing) is not a request to check.
+          var multiline = el.tagName === 'TEXTAREA';
+          if (multiline) el.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
+          el.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.isComposing) return;
+            if (multiline && !(e.ctrlKey || e.metaKey)) return;
+            e.preventDefault(); checkBtn.click();
+          });
         }
       });
     }
@@ -2151,6 +2218,7 @@
       dynamicSpecFromElement: dynamicSpecFromElement,
       initializeDynamicMatrices: initializeDynamicMatrices,
       applyCustomAssessment: applyCustomAssessment,
+      aggregateResults: aggregateResults,
       resizedDynamicMatrixShape: resizedDynamicMatrixShape,
       renderTaskText: renderTaskText,
       useMathRenderer: function (fn) { renderMathInElementFn = fn; },

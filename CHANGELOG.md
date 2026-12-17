@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A blank field in a partial-credit exercise is saved as zero, as it is shown.** With two fields, one correct and one blank, the page showed 50 % but saved no result at all (the blank field made the saved result invalid). The score on the screen and the saved result now come from one function (`aggregateResults`): a blank field is a valid field worth zero, and only a field that could not be checked (a real error) makes the saved result invalid. An exercise with no answer at all is still not an attempt and is not saved. Without partial credit, a blank field now saves the exercise as wrong (it was not saved). Tests: `tests/store.test.mjs`, `tests/browser/answer-checking.spec.mjs` (the displayed score, the saved record and the restored page agree).
+- **Enter and Ctrl+Enter.** Enter in a one-line field checks, as before; Enter that confirms an input-method composition no longer checks. In a wide (two-row) field Enter starts a new line, and Ctrl+Enter or Cmd+Enter checks (the field says so with `aria-keyshortcuts`). Docs: `docs/reference.md`. Tests: `tests/store.test.mjs`, `tests/browser/answer-checking.spec.mjs`.
+- **Each check is announced once.** A short result ("2 of 3 correct. Overall score: 67%.", "Correct!", "Please enter an answer.") goes to a polite live region (`role="status"`, hidden from sight), and is emptied when the answer changes or a new check starts. The detailed feedback stays an ordinary region that can be read by moving to it. Needs the new texts `resSummary` and `resNotChecked` of ctm-libs. Test page: `answer-checking-tests.qmd`. Tests: `tests/browser/answer-checking.spec.mjs`, `tests/store.test.mjs`. Not tried with a screen reader.
+
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
