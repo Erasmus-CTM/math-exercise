@@ -6,10 +6,10 @@
   `_variants/<label>.yml`, one file per label for the whole project, so two pages (or a math exercise and a STACK card) with the same label
   shared one history and mixed up their approvals. `question-variants.py` now stops before anything is generated or saved and names both places
   ("The label ... is used by more than one question ... Rename the label in one of them"); histories saved before keep their approvals and are
-  marked with their page the next time they are saved. The same exercise on several pages is one question and may share its history. The label option and the docs now say "unique in the project", not "unique on the page".
+  marked with their page the next time they are saved. The same exercise on several pages (the same block text) is one question and may share its history; a translated copy is another exercise and needs its own label. The check reads every page Quarto builds, `.md` pages included, and a profile file never hides pages from it. The label option and the docs now say "unique in the project", not "unique on the page".
   The option list describes both forms of `tests` (a list of cases, or Python). `docs/installation.md` has one table of what the build needs
-  (Python 3.12 recommended, PyYAML 6, SymPy 1.13.3) with a command to check it, and the README links to it instead of saying "Python 3 and PyYAML".
-  Needs the ctm-checkers with `ctm_variants.identity`; with an older one the check is skipped. Tests: `tests/test_variant_label_per_project.py`,
+  (Python 3.12 recommended, PyYAML 6, SymPy 1.13.3) with `python3 -m pip` and `python3 -c` commands (`python` on Windows) that match the interpreter the build runs, and the README links to it instead of saying "Python 3 and PyYAML".
+  Needs the ctm-checkers with `ctm_variants.identity`; with an older one the check is skipped. A history that records its page can be read only by that ctm-checkers or newer, so move the CTM Assessment pins together. The `tests` example names its case `model answer`. Tests: `tests/test_variant_label_per_project.py`,
   `tests/test_options.py`.
 
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message

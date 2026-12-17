@@ -524,8 +524,8 @@ Give a positive integer: _[]
 
 When an exercise contains tests, `quarto render` runs them using native
 Python and stops the build on failure, identifying the exercise label. Install
-SymPy in that build environment, plus any packages imported by the checker
-(for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
+the packages in [What the build needs](installation.md#what-the-build-needs),
+plus any packages imported by the checker (for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
 executable. Exercises without a tests block retain their existing build
 requirements. The tests run in ctm-checkers, CTM Assessment's Python checker
 library, which also grades in the browser (see

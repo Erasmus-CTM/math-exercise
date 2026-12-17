@@ -104,6 +104,33 @@ class LabelPerProjectTests(unittest.TestCase):
         for page in ("a.qmd", "b.qmd"):
             self.call(self.request(page, "t", action="resolve", renderMode="review"))
 
+    def test_the_same_exercise_added_on_an_earlier_page_after_a_save_still_builds_on_both_pages(self):
+        self.page("test.qmd", block("twin"))
+        generated = self.call(self.request("test.qmd", "twin"))
+        self.page("a-english.qmd", block("twin"))
+        for file in ("test.qmd", "a-english.qmd"):
+            resolved = self.call(self.request(file, "twin", action="resolve", renderMode="review"))
+            self.assertEqual(resolved["baseHash"], generated["baseHash"])
+        self.call(self.request("a-english.qmd", "twin", baseHash=generated["baseHash"]))
+        saved = json.loads((self.root / "_variants/twin.yml").read_text())
+        self.assertEqual(saved["owner"], {"file": "test.qmd", "component": "math-exercise"})
+
+    def test_a_page_that_is_no_longer_built_hands_its_history_to_the_page_that_is(self):
+        (self.root / "_quarto.yml").write_text("project:\n  render: ['*.qmd', '!old.qmd']\n")
+        self.page("old.qmd", block("moved"))
+        self.call(self.request("old.qmd", "moved"))
+        self.page("new.qmd", block("moved"))
+        self.call(self.request("new.qmd", "moved", action="resolve", renderMode="review"))
+
+    def test_a_course_with_a_review_profile_and_no_render_list_is_still_checked(self):
+        self.page("a.qmd", block("p"))
+        self.page("b.qmd", block("p", "[3, 4]"))
+        self.page("review.qmd", "# Review\n")
+        (self.root / "_quarto.yml").write_text("project:\n  type: website\n")
+        (self.root / "_quarto-variants-review.yml").write_text("project:\n  render: [review.qmd]\n")
+        message = self.call(self.request("a.qmd", "p", action="resolve"), ok=False)
+        self.assertIn("a.qmd (math exercise, line 3) and b.qmd (math exercise, line 3)", message)
+
     def test_a_history_from_before_pages_were_recorded_keeps_its_approvals(self):
         self.page("lesson.qmd", block("old"))
         generated = self.call(self.request("lesson.qmd", "old"))

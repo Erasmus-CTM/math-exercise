@@ -21,7 +21,13 @@ A generated exercise keeps its review history in `_variants/<label>.yml`: one
 file per label for the whole project, not one per page. Give every generated
 exercise a label that no other exercise or STACK card in the project uses. When
 two use the same label, the build stops before any history is changed and names
-both places. Rename the label in one of them.
+both places. Rename the label in one of them. The build checks this for
+exercises that generate variants (`variables:`); it does not check handwritten
+exercises, but give them their own labels too.
+
+The same exercise may stand on several pages, and then it shares one history.
+"The same" means the same text of the block (extra spaces do not count). A
+translated copy is another exercise: give it its own label.
 
 An ordinary render defaults to required approval and refuses zero-approved
 questions. `CTM_VARIANTS=review quarto render generated-variants.qmd --profile variants-review` explicitly

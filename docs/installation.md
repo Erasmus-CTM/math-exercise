@@ -34,33 +34,6 @@ the list missed loads on the first **Check** as before. No `{pyodide}` block is 
 page, math-exercise reuses its runtime. The exercise scripts and styles are
 files the browser caches, loaded once per page.
 
-## What the build needs
-
-Most pages need nothing on your computer beyond Quarto. You need Python when
-you generate variants (`#| variables:`) or test an exercise (`#| tests:`).
-Install it once, with the packages in this table:
-
-| What | Version | Why |
-|---|---|---|
-| Python | 3.12 (recommended: the tests run on it). The checker library supports 3.9 and newer. | Runs the build-time tools. |
-| PyYAML | 6 or newer | Reads the review history and the declarative tests. |
-| SymPy | 1.13.3 | The version students' browsers use. A newer one can grade an edge case differently. |
-
-```sh
-python -m pip install pyyaml sympy==1.13.3
-```
-
-To check the installation, run:
-
-```sh
-python -c "import sympy, yaml; print(sympy.__version__)"
-```
-
-It should print `1.13.3`. If the build cannot find this Python, set the
-environment variable `MATH_EXERCISE_PYTHON` to the full path of the Python you
-installed the packages into. Without it the build runs `python3`
-(`python` on Windows).
-
 **Block form.** Write exercises as ` ```{.math-exercise} ` (with the dot). This
 renders on every supported Quarto, with no setting in the page. The older form
 ` ```{math-exercise} ` still works on Quarto 1.8, but newer Quarto (checked with
@@ -79,6 +52,34 @@ Invalid exercise source (for example a malformed `mat[...]` or a diagram
 reference without its block) stops rendering with a message. Before 0.9.0
 these messages were printed but the render continued and published a broken
 exercise.
+
+## What the build needs
+
+Most pages need nothing on your computer beyond Quarto. You need Python when
+you generate variants (`#| variables:`) or test an exercise (`#| tests:`).
+Install it once, with the packages in this table:
+
+| What | Version | Why |
+|---|---|---|
+| Python | 3.12 (recommended: the tests run on it). The checker library supports 3.9 and newer. | Runs the build-time tools. |
+| PyYAML | 6 or newer | Reads the declarative `tests:` lists and the project settings (`_quarto.yml`) that the label check reads. |
+| SymPy | 1.13.3 | The version students' browsers use. A newer one can grade an edge case differently. |
+
+```sh
+python3 -m pip install pyyaml sympy==1.13.3
+```
+
+To check the installation, run:
+
+```sh
+python3 -c "import sympy, yaml; print(sympy.__version__)"
+```
+
+It should print `1.13.3`. The build runs `python3` on macOS and Linux and
+`python` on Windows, so on Windows write `python` (or `py -3`) in both
+commands. If the build cannot find this Python, set the environment variable
+`MATH_EXERCISE_PYTHON` to the full path of the Python you installed the
+packages into.
 
 ---
 
