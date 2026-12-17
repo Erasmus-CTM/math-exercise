@@ -225,6 +225,16 @@ def request(payload):
         raise ValueError("resolve-more is read-only and requires explicit review mode")
     label, file = payload["label"], payload.get("file", "<question>")
     path = _path(payload["projectRoot"], payload["manifest"])
+    # One history per label for the whole project: stop before anything is generated or saved when another question uses this label.
+    # (A ctm-checkers from before this check has no ctm_variants.identity and builds as it did.)
+    try:
+        from ctm_variants import identity as label_identity
+    except ImportError:
+        label_identity = None
+    home = None
+    if label_identity is not None:
+        home = label_identity.guard(payload["projectRoot"], label, file=file, component="math-exercise",
+                                    manifest=payload["manifest"])
     value, token = history.load(path, label)
     resolve = resolver(payload["question"], options, file=file, label=label)
     from sympy import Symbol
@@ -288,6 +298,8 @@ def request(payload):
         fresh = current_source(payload)
         if any(fresh[key] != payload[key] for key in ("source", "options", "question")):
             raise ValueError("source changed while variants were resolved; reload before saving")
+        if label_identity is not None:
+            value = label_identity.stamp(value, home, "math-exercise")
         token = history.write(path, value, base_hash=payload["baseHash"])
     return {"version": 1, "manifest": value, "baseHash": token, "records": output,
             "deployableIds": selected["ids"], "warnings": selected["warnings"],

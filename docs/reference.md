@@ -70,7 +70,7 @@ generated labels. The same label is the field's accessible name (its
 question with several vectors or matrices, a name also gives the number of its
 answer (in the order of the markers): `Answer field 2, Component 1`, and
 `Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
-named by ctm-libs, as `A, Rows 1, Columns 2`.
+named by ctm-libs from the catalogue text `matrixCell`, as `A, row 1, column 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
@@ -139,7 +139,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `sigfigs` | integer | — | only for `mode: numeric`: round both sides to N significant figures before comparing |
 | `form` | `factored` / `expanded` / `single_fraction` / `lowest_terms` | — | representation additionally required for correctness — only for `mode: equivalent`/`exact` |
 | `checker` | multiline Python | — | trusted author checker for `mode: custom`; define `check(response, symbols)` |
-| `tests` | multiline Python or `.py` path | — | optional build-time assertions; define `test(check, symbols)` |
+| `tests` | list of cases, multiline Python or `.py` path | — | optional build-time checks: a list of cases (name, answers, expected result), or Python that defines `test(check, symbols)`; see [Tests owned by an exercise](question-tests.md) |
 | `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
@@ -526,8 +526,8 @@ Give a positive integer: _[]
 
 When an exercise contains tests, `quarto render` runs them using native
 Python and stops the build on failure, identifying the exercise label. Install
-SymPy in that build environment, plus any packages imported by the checker
-(for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
+the packages in [What the build needs](installation.md#what-the-build-needs),
+plus any packages imported by the checker (for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
 executable. Exercises without a tests block retain their existing build
 requirements. The tests run in ctm-checkers, CTM Assessment's Python checker
 library, which also grades in the browser (see

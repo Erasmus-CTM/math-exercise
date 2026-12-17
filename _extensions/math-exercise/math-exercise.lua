@@ -466,7 +466,7 @@ local function dynamicMatrixCellHtml(exerciseId, spec, row, column, vars)
              .. ' data-dynamic-matrix-name="' .. attrEsc(spec.name) .. '"'
              .. ' data-matrix-row="' .. row .. '" data-matrix-column="' .. column .. '"'
              .. ' data-structural-label="' .. attrEsc(label) .. '"'
-             .. ' aria-label="' .. attrEsc(spec.name .. ', ' .. uiT("matrixRows") .. ' ' .. row .. ', ' .. uiT("matrixColumns") .. ' ' .. column) .. '"'
+             .. ' aria-label="' .. attrEsc(uiT("matrixCell", spec.name, row, column)) .. '"'
              .. ' autocomplete="off" autocorrect="off" spellcheck="false"'
              .. ' class="math-input math-mat-cell">'
   return html, fid, label

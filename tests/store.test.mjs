@@ -14,7 +14,7 @@ const ui = {sourceChanged: 'Source changed', variantChanged: 'Variant changed', 
   statusWrong: 'Wrong', statusInvalid: 'Invalid', confirmNewVariant: 'Replace the answers?',
   lastChecked: (date, status, percent) => 'Last checked ' + date + ': ' + status + ' (' + percent + '%)'};
 const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackFieldNumbered: n => 'Field ' + n,
-  vecComponent: n => 'v' + n, dynamicMatCell: (name, row, col) => name + row + ',' + col,
+  vecComponent: n => 'v' + n, matrixCell: (name, row, col) => name + row + ',' + col,
   matCell: (row, col) => 'm' + row + ',' + col, resPartial: n => 'Partial ' + n, resScore: n => 'Score ' + n},
 {get: (object, key) => key in object ? object[key] : String(key)});
 
