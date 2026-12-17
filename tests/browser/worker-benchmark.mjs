@@ -9,6 +9,9 @@ import {spawnSync} from 'node:child_process';
 import {chromium} from 'playwright';
 import * as H from './preload-harness.mjs';
 
+// This benchmark also loads the maths renderer. Keep the common harness unchanged.
+H.NPM_ASSETS.push(['katex', '0.16.47']);
+
 const baseExtension = process.env.CTM_MATH_BASELINE_EXTENSION;
 const checkers = process.env.CTM_CHECKERS_EXTENSION || path.join(H.ROOT, '_extensions/ctm-checkers');
 assert.ok(baseExtension, 'Set CTM_MATH_BASELINE_EXTENSION to the old math-exercise extension.');
