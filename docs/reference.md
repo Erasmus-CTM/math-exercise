@@ -70,7 +70,7 @@ generated labels. The same label is the field's accessible name (its
 question with several vectors or matrices, a name also gives the number of its
 answer (in the order of the markers): `Answer field 2, Component 1`, and
 `Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
-named by ctm-libs, as `A, Rows 1, Columns 2`.
+named by ctm-libs from the catalogue text `matrixCell`, as `A, row 1, column 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative

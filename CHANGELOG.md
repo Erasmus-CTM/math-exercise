@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A dynamic matrix cell is named "B, row 1, column 2", in the page's language.** A screen reader announced the cell as "B, Rows 1, Columns 2" (in Norwegian "B, Rader 1, Kolonner 1"), built from the two size-control words. The Lua and the JavaScript renderers now use one text of the ctm-libs catalogue, `matrixCell` (`{name}, row {row}, column {column}`; in Norwegian "B, rad 1, kolonne 1"), which replaces `dynamicMatCell`. The texts of the new status markers of the matrix (for example "Column 2: depends on the others") come from the same catalogue, so they are translated too. `docs/reference.md` gives the new name. Needs the ctm-libs that has `matrixCell` and the translated status texts. Tests: `tests/accessible-names-render.test.mjs` (names and status texts, in English and Norwegian), `tests/store.test.mjs`.
+
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.

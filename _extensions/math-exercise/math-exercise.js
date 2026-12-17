@@ -617,7 +617,7 @@
     if (!token) return '';
     if (/^v\d+$/.test(token)) return L.vecComponent(token.slice(1));
     var dynamicMatrix = /^dm:([A-Za-z][A-Za-z0-9_-]*):(\d+),(\d+)$/.exec(token);
-    if (dynamicMatrix) return L.dynamicMatCell(dynamicMatrix[1], dynamicMatrix[2], dynamicMatrix[3]);
+    if (dynamicMatrix) return L.matrixCell(dynamicMatrix[1], dynamicMatrix[2], dynamicMatrix[3]);
     var matrix = /^m(\d+),(\d+)$/.exec(token);
     return matrix ? L.matCell(matrix[1], matrix[2]) : '';
   }
