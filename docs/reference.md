@@ -1073,7 +1073,7 @@ const renderer = MatrixInput.create({
   idPrefix: 'question1',
   zeroDimensions: 'reject',
   maxEntries: 64,
-  labels: { matrixRows: 'Rows', matrixColumns: 'Columns' },
+  labels: { matrixCell: '{name}, row {row}, column {column}' },
   onChange({ kind, value }) {
     // Invalidate validation, grading and feedback evidence on every change.
     // kind is edit, resize, or write; value contains untouched raw strings.
@@ -1110,8 +1110,8 @@ the other configured axis when adding a row/column. Math-exercise opts into
 this historical policy and retains its custom-checker transport's whitespace
 trimming; other consumers must choose their own zero-dimension contract.
 
-Optional labels are `matrixRows`, `matrixColumns`, `matrixAddRow`,
-`matrixRemoveRow`, `matrixAddColumn`, `matrixRemoveColumn`, and `emptyMatrix`.
+The optional labels (the cell name `matrixCell`, the size controls and the
+status texts) are listed in ctm-libs' `docs/step6-matrix-labels.md`.
 Existing math-exercise locales supply them through its adapter. Each consumer
 should choose a distinct `idPrefix` for each editor group.
 
