@@ -47,8 +47,9 @@ async function context(){
   return browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',ignoreHTTPSErrors:true});
 }
 async function open(ctx, build, scenario) {
-  const page=await ctx.newPage(), errors=[], external=[];
+  const page=await ctx.newPage(), errors=[], external=[], warnings=[];
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(['warning','error'].includes(m.type()))warnings.push(m.text());});
   page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&!['127.0.0.1','cdn.jsdelivr.net'].includes(u.hostname))external.push(r.url());});
   await page.addInitScript(()=>{
     const events=[],workers=[];
@@ -65,21 +66,33 @@ async function open(ctx, build, scenario) {
   await page.waitForFunction(()=>{const b=document.querySelector('.math-check-btn');return b&&!b.disabled&&b.getBoundingClientRect().height>0;});
   const uiMs=await page.evaluate(()=>performance.now());
   await page.waitForTimeout(thinkMs);
-  return {page,errors,external,uiMs};
+  return {page,errors,external,warnings,uiMs};
 }
 async function check(handle, build, scenario, trial, stage, iteration, collect=true){
-  const {page,errors,external}=handle;
+  const {page,errors,external,warnings}=handle;
+  const label=[build,scenario,trial,stage,iteration].join(' / ');
+  console.log('Checking: '+label);
   const before=await page.evaluate(()=>({events:__workerBench.events.length,workers:__workerBench.workers.length}));
   const values=['4','2+2','8/2','4'];
   await page.locator('.math-input').fill(values[iteration%values.length]);
   await page.locator('.math-check-btn').click();
-  await page.waitForFunction(n=>__workerBench.events.length===n+1,before.events,{timeout:180000});
-  await page.locator('.math-fb-ok').waitFor({timeout:180000});
+  try {
+    await page.waitForFunction(n=>__workerBench.events.length===n+1 ||
+      (!document.querySelector('.math-check-btn').disabled && !!document.querySelector('.math-fb-err')),before.events,{timeout:180000});
+  } catch(error) {
+    throw new Error(label+' did not finish: '+JSON.stringify({feedback:await page.locator('.math-feedback-area').innerText(),errors,warnings,external}),{cause:error});
+  }
   await page.waitForFunction(()=>!document.querySelector('.math-check-btn').disabled);
-  const metrics=await page.evaluate(()=>({event:__workerBench.events.at(-1),workers:__workerBench.workers.length,notebookPublished:typeof globalThis.mainPyodide!=='undefined'}));
-  assert.equal(metrics.event.status,'correct');assert.equal(metrics.event.score,1);
+  const metrics=await page.evaluate(()=>({event:__workerBench.events.at(-1),workers:__workerBench.workers.length,notebookPublished:typeof globalThis.mainPyodide!=='undefined',
+    feedback:document.querySelector('.math-feedback-area').innerText,visibleCorrect:!!document.querySelector('.math-fb-ok')}));
+  assert.ok(metrics.event?.status==='correct' && metrics.event.score===1 && metrics.visibleCorrect,
+    label+' did not grade correctly: '+JSON.stringify({metrics,errors,warnings,external}));
   assert.ok(Number.isFinite(metrics.event.click)&&metrics.event.t>=metrics.event.click);
-  if(build==='fresh')assert.equal(metrics.notebookPublished,false,'standalone math must not publish the notebook worker');
+  if(build==='fresh'){
+    assert.equal(metrics.notebookPublished,false,'standalone math must not publish the notebook worker');
+    if(scenario!=='ordinary')assert.equal(metrics.workers-before.workers,1,'each custom Check must start one fresh worker');
+    else if(stage==='same-page-repeat')assert.equal(metrics.workers-before.workers,0,'ordinary repeats must reuse the grader');
+  }
   assert.deepEqual(errors,[]);
   const row={build,scenario,trial,stage,iteration,checkMs:metrics.event.t-metrics.event.click,
     uiMs:handle.uiMs,workerCount:metrics.workers,workersStartedDuringCheck:metrics.workers-before.workers,external:[...new Set(external)]};
@@ -111,7 +124,7 @@ function writeReport(){
     const format=g=>fmt(g.medianMs)+' ('+fmt(g.minMs)+'–'+fmt(g.maxMs)+')';
     md.push('| '+scenario+' | '+stage+' | '+paired.length+' | '+format(b)+' | '+format(f)+' | '+(paired.length?fmt(quantile(paired,.5)):'–')+' |');
   }
-  md.push('','Change is the median paired fresh-minus-baseline difference. Browser/runner metadata, raw check timings, worker counts and actual CDN response bytes are in the JSON artifact. These are controlled Chromium measurements, not device-memory measurements or latency guarantees.');
+  md.push('','Change is the median paired fresh-minus-baseline difference. Browser/runner metadata, raw check timings, worker counts and completed CDN response body lengths (not wire bytes) are in the JSON artifact. These are controlled Chromium measurements, not device-memory measurements or latency guarantees.');
   const summary=md.join('\n')+'\n';fs.writeFileSync(path.join(reportDir,'summary.md'),summary);
   fs.writeFileSync(path.join(reportDir,'samples.json'),JSON.stringify({metadata,samples,transfers,groups},null,2)+'\n');
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
@@ -123,7 +136,7 @@ try{
     H.renderQuarto(dir);sites.push(await H.serve(dir));
   }
   cdn=await H.serveCdn();
-  cdn.server.on('request',(_req,res)=>res.on('finish',()=>{cdnRequests++;cdnBytes+=Number(res.getHeader('content-length')||0);}));
+  cdn.server.on('request',(req,res)=>res.on('finish',()=>{cdnRequests++;if(req.method!=='HEAD'&&res.statusCode!==304)cdnBytes+=Number(res.getHeader('content-length')||0);}));
   // No context.route(): it would disable HTTP caching. All files come from
   // local servers; DNS refuses every other host.
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),
