@@ -216,11 +216,24 @@
 
   // True when the checker refused the learner's text itself (it raises before
   // reading it), and not when the runtime was stopped, replaced or not loaded.
-  function refusedStudentText(err) {
+  function refusedStudentText(err, generated, student) {
     if (!err || err.cancelled || err.restarted) return false;
     var msg = String(err && err.message || err);
     if (/did not finish loading|Failed to load|stopped by the learner/i.test(msg)) return false;
-    return /ValueError/.test(msg) && /SyntaxError: unsupported input/.test(msg);
+    if (/ValueError: SyntaxError: unsupported input\s*$/.test(msg)) return true;
+    // Generated practice problems admit learner notation separately from keys.
+    // Only learner-specific refusals count here, not failures in the model
+    // answer, variable declaration, mode or runtime. Match the last exception,
+    // rather than text from a source line inside the Python traceback.
+    if (!generated) return false;
+    if (/ValueError: (Unsupported learner mathematics|Learner expression is too large|Unsupported mathematical name|Unsupported learner syntax)\s*$/.test(msg)) return true;
+    // This message is also used for a key; it identifies learner text only
+    // when the submitted field itself exceeds the generated answer limit.
+    return /ValueError: Invalid generated answer\s*$/.test(msg) && Array.from(student.trim()).length > 4096;
+  }
+
+  function uncheckableKeyMessage(raw) {
+    return /^(This answer cannot be checked:|the key could not be evaluated$)/.test(String(raw || ''));
   }
 
   function friendlyError(raw) {
@@ -230,7 +243,7 @@
     if (/stopped by the learner/i.test(msg))
       return L.errStopped;
     // The checker says the exercise itself cannot decide (the key cannot be read to the places asked for): not the learner's input.
-    if (L.errNotCheckable && /^This answer cannot be checked:/.test(msg))
+    if (L.errNotCheckable && uncheckableKeyMessage(msg))
       return L.errNotCheckable;
     if (/SyntaxError/i.test(msg))
       return L.errSyntax;
@@ -1461,10 +1474,16 @@
     // `later`: the text comes a moment after the empty one (30 ms, as the
     // equivalence editor's own region), so that the same text twice in a row is
     // read twice.
+    var announcementTimer = null;
     function announce(text, later) {
       if (!statusDiv) return;
+      if (announcementTimer !== null) clearTimeout(announcementTimer);
+      announcementTimer = null;
       if (!text) { statusDiv.textContent = ''; return; }
-      if (later) setTimeout(function () { statusDiv.textContent = text; }, 30);
+      if (later) announcementTimer = setTimeout(function () {
+        announcementTimer = null;
+        statusDiv.textContent = text;
+      }, 30);
       else statusDiv.textContent = text;
     }
     // Saying the result never stops grading: a text that this ctm-libs does not
@@ -1529,7 +1548,7 @@
       if (!status && /^(rejected|not_exact|not_form)$/.test(result.status)) status = result.score > 0 ? 'partial' : 'incorrect';
       var value = { status: status || 'invalid' };
       // The checker says the key cannot be checked (not the answer): kept apart from an answer that cannot be read.
-      if (result.status === 'error' && /^This answer cannot be checked:/.test(String(result.message || ''))) value.notCheckable = true;
+      if (result.status === 'error' && uncheckableKeyMessage(result.message)) value.notCheckable = true;
       if (typeof result.score === 'number' && Number.isFinite(result.score)) value.score = result.score;
       var allowed = {};
       Object.keys(collectDynamicMatrixInputs(questionDiv)).forEach(function (name) {
@@ -1791,6 +1810,7 @@
         fbDiv.replaceChildren.apply(fbDiv, out);
         announceResult(function () { return spokenOf(out); }, true);
       } catch (error) {
+        if (snapshot !== localSnapshot()) return;
         var stopped = /Stopped by the learner/.test(String(error && error.message));
         var text = stopped ? L.errStopped
           : error && error.equivMissing ? error.message
@@ -1983,14 +2003,14 @@
           if (!el) continue;
           var prefix = fieldIds.length > 1 ? escHtml(fieldLabel(i)) + ': ' : '';
           waitingForPython();
-          var res;
+          var res, submitted = el.value;
           try { res = await checkField(el, mode, checkOpts, onRunning); }
           catch (fieldError) {
             // The checker refuses some typed text before it reads it (an
             // unclosed bracket, "x=", "@"). That is this field's own problem:
             // it earns zero and the other fields are still checked. A stop,
             // a restart or a failed load still ends the whole check.
-            if (!refusedStudentText(fieldError) || stoppedSince(checkEpoch)) throw fieldError;
+            if (!refusedStudentText(fieldError, checkOpts.generated, submitted) || stoppedSince(checkEpoch)) throw fieldError;
             res = { status: 'error', score: 0, message: String(fieldError) };
           }
           cancelSlow();

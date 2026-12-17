@@ -21,11 +21,13 @@ const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackField
 
 function page({meta = {state: 'empty'}, question = '<input class="math-input" id="e-f1" data-answer="42">',
   labels = [], variants = [], pool = null, mode = 'equivalent', partial = false, graphical = false, rootId = 'e',
-  automatic = false, rendererError = null, missing = [], status = true} = {}) {
+  automatic = false, rendererError = null, missing = [], status = true, generated = false, equiv = null} = {}) {
   question = question.replaceAll('id="e-', 'id="' + rootId + '-');
   const html = '<div class="math-exercise-cell" id="' + rootId + '" data-label="task" data-ctm-id="task" data-ctm-source="0123456789abcdef"'
     + ' data-mode="' + mode + '" data-fields="[]" data-field-labels="' + esc(JSON.stringify(labels)) + '"'
     + ' data-storage-variants="' + esc(JSON.stringify(variants)) + '" data-partial-credit="' + partial + '"'
+    + (generated ? ' data-similar-generated="true"' : '')
+    + (equiv ? ' data-equiv="' + esc(JSON.stringify(equiv)) + '"' : '')
     + (pool ? ' data-pool="' + esc(JSON.stringify(pool)) + '"' : '')
     + (graphical ? ' data-response="jsxgraph:board"' : '') + '>'
     + '<div class="math-exercise-question">' + question + '</div>'
@@ -67,6 +69,20 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   w.eval(source('math-store.js'));
   w.eval(source('math-exercise.js'));
   const cell = w.document.getElementById(rootId);
+  if (generated) cell._generatedStore = {changed() { changes++; }, result(value) { events.push(plain(value)); }};
+  if (equiv) {
+    // Use a simple editor and finished check in place of the STACK worker
+    // and widget; the exercise's real announcement and edit handlers run.
+    w.CTMCheckersStack = {admission: {admitEquiv() {}}};
+    w.CTMEquivRuntime = {open() { return {running: true, grade: async () => ({status: 'graded', passed: true, input: {valid: true}})}; }};
+    w.EquivInput = {create(options) { return {mount(host) {
+      const input = w.document.createElement('input');
+      input.className = 'ctm-equiv-input';
+      host.appendChild(input);
+      input.addEventListener('input', options.onChange);
+      return {element: input, seq: 0, read: () => ({text: input.value}), setValidation() {}};
+    }}; }};
+  }
   if (!automatic) w.__mathExerciseTestApi.setupCell(cell);
   return {dom, w, cell, initialUI, get registration() {return registration;}, get changes() {return changes;},
     start() { domReady(); return initialUI[0]; },
@@ -259,10 +275,60 @@ test('a text the checker refuses is that field\'s own zero; a stop or a failed l
   p.dom.window.close();
 });
 
+test('a generated practice field refused for learner notation earns zero; other fields are graded', async () => {
+  const p = page({labels: ['a', 'b'], question: two.replaceAll('class="math-input"', 'class="math-input" data-vars="x"'),
+    partial: true, generated: true});
+  const [first, second] = p.cell.querySelectorAll('.math-input');
+  first.value = '42';
+  function refuse(msg) {
+    p.verdict(request => {
+      assert.equal(request.generated, true);
+      assert.equal(request.learner, true);
+      if (request.correct === '7') throw new Error('PythonError: Traceback (most recent call last):\nValueError: ' + msg);
+      return {status: 'correct', score: 1};
+    });
+  }
+  for (const [answer, msg] of [
+    ['y', 'Unsupported mathematical name'],
+    ['(', 'Unsupported learner mathematics'],
+    ['x=', 'Unsupported learner syntax'],
+    ['1+'.repeat(260) + '1', 'Learner expression is too large'],
+    ['1+'.repeat(2049) + '1', 'Invalid generated answer'],
+  ]) {
+    second.value = answer;
+    refuse(msg);
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'partial', score: .5}, msg);
+    assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 50/);
+    assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 1);
+    assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+    assert.equal(p.cell.querySelector('.math-exercise-status').textContent, '1 of 2 correct. Score 50');
+  }
+  // These are not learner-notation refusals, even if the traceback mentions one.
+  second.value = '7';
+  for (const msg of ['Unsupported generated mathematics', 'Invalid generated variables', 'Unsupported generated mode', 'Invalid generated answer']) {
+    const before = p.events.length;
+    refuse(msg);
+    await check(p);
+    assert.equal(p.events.length, before, msg);
+    assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+    assert.equal(p.cell.querySelector('.math-fb-score'), null);
+  }
+  p.verdict(request => {
+    if (request.correct === '7') throw new Error("PythonError: Traceback (most recent call last):\n    raise ValueError('Unsupported mathematical name')\nRuntimeError: worker stopped");
+    return {status: 'correct', score: 1};
+  });
+  const before = p.events.length;
+  await check(p);
+  assert.equal(p.events.length, before);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+  p.dom.window.close();
+});
+
 test('a field whose key cannot be checked is left out of the grade, not counted as zero; unreadable answers still are', async () => {
-  const badKey = 'This answer cannot be checked: the number cannot be read to the decimal places asked for.';
-  const verdict = request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'correct', score: 1};
+  for (const badKey of ['This answer cannot be checked: the number cannot be read to the decimal places asked for.', 'the key could not be evaluated'])
   for (const partial of [true, false]) {
+    const verdict = request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'correct', score: 1};
     const p = page({labels: ['a', 'b'], question: two, partial});
     const [first, second] = p.cell.querySelectorAll('.math-input');
     first.value = '42'; second.value = 'key';
@@ -367,6 +433,38 @@ test('a practice problem cell without the region gets one', async () => {
   assert.equal(region.nextElementSibling, p.cell.querySelector('.math-feedback-area'));
   p.field().value = '42';
   await check(p);
+  assert.equal(region.textContent, 'resCorrect');
+  p.dom.window.close();
+});
+
+test('editing or checking again cancels a delayed equivalence announcement', async () => {
+  const p = page({mode: 'equiv', question: '<div class="math-equiv"></div>',
+    equiv: {inputs: [{name: 'proof', initial: [''], answer: ['x=1'], options: {}}]}});
+  const region = p.cell.querySelector('.math-exercise-status');
+  const input = p.cell.querySelector('.ctm-equiv-input');
+  const pending = new Map();
+  let id = 1000;
+  const schedule = p.w.setTimeout.bind(p.w), cancel = p.w.clearTimeout.bind(p.w);
+  // Hold just the delayed announcement until the test releases it; no timing
+  // assumption about how quickly the host can dispatch an edit.
+  p.w.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 30) return schedule(callback, delay, ...args);
+    pending.set(++id, () => callback(...args)); return id;
+  };
+  p.w.clearTimeout = timer => { if (!pending.delete(timer)) cancel(timer); };
+  const edit = value => { input.value = value; input.dispatchEvent(new p.w.Event('input', {bubbles: true})); };
+  const flush = () => { for (const [timer, callback] of pending) { pending.delete(timer); callback(); } };
+  edit('x=1');
+  await check(p);
+  assert.equal(pending.size, 1);
+  edit('x=2');
+  flush();
+  assert.equal(region.textContent, '', 'the earlier result is not spoken after an edit');
+  await check(p);
+  assert.equal(pending.size, 1);
+  await check(p);
+  assert.equal(pending.size, 1, 'a new check cancels the earlier announcement');
+  flush();
   assert.equal(region.textContent, 'resCorrect');
   p.dom.window.close();
 });

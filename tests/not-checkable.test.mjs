@@ -30,9 +30,11 @@ async function checked(lang, message) {
 
 for (const lang of Object.keys(TEXTS)) {
   test(`${lang}: an unreadable key tells the student to tell the teacher`, async () => {
-    const text = await checked(lang, 'This answer cannot be checked: the number cannot be read to the decimal places asked for.');
-    for (const part of TEXTS[lang]) assert.match(text, part);
-    assert.doesNotMatch(text, GENERIC);
+    for (const message of ['This answer cannot be checked: the number cannot be read to the decimal places asked for.', 'the key could not be evaluated']) {
+      const text = await checked(lang, message);
+      for (const part of TEXTS[lang]) assert.match(text, part);
+      assert.doesNotMatch(text, GENERIC);
+    }
   });
   test(`${lang}: a real input error keeps the generic text`, async () => {
     assert.match(await checked(lang, 'the answer could not be evaluated'), GENERIC);
