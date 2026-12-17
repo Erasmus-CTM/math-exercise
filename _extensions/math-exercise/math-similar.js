@@ -7,10 +7,39 @@
     "decplaces",
     "sigfigs",
     "form",
+    "varKinds",
+    "checkDomain",
+    "decimals",
     "partialCredit",
     "formCredit",
     "vecdir",
   ];
+  // The entries of "x real, n integer" whose variable is one of the names (a string such as "x n"), as one text, or "".
+  function keptKinds(kinds, names) {
+    const have = String(names || "").split(/[\s,]+/).filter(Boolean);
+    return String(kinds || "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => have.includes(entry.split(/\s+/)[0]))
+      .join(", ");
+  }
+  // The grading options a generated problem keeps: the authored ones, with the kinds cut to the variables of the generated problem
+  // (a kind for a variable it does not have would stop every check), and the options most exercises do not use only when set.
+  function storedOptions(authored, spec) {
+    const options = Object.fromEntries(
+      gradingKeys
+        .filter(
+          (key) =>
+            authored[key] !== undefined &&
+            !(["varKinds", "checkDomain", "decimals"].includes(key) && (!authored[key] || authored[key] === "close")),
+        )
+        .map((key) => [key, authored[key]]),
+    );
+    const kinds = keptKinds(options.varKinds, spec.vars);
+    if (kinds) options.varKinds = kinds;
+    else delete options.varKinds;
+    return options;
+  }
   const modes = [
     "equivalent",
     "exact",
@@ -337,7 +366,8 @@
           Object.entries(spec.options).some(
             ([key, value]) =>
               !gradingKeys.includes(key) ||
-              (key === "partialCredit"
+              (key === "partialCredit" ||
+              key === "checkDomain"
                 ? typeof value !== "boolean"
                 : key === "formCredit"
                   ? typeof value !== "number" ||
@@ -471,6 +501,12 @@
         sigfigs: options.sigfigs || "",
         partial_credit: !!options.partialCredit,
         form_credit: options.formCredit || 0.5,
+        // The kinds of the authored variables (x real, n integer) apply to the variables that the generated problem has too:
+        // a kind for a variable that it does not use would make the check stop, and a kind for a variable the model
+        // changed would change what the problem means. The model is told which kinds there are (see the prompt).
+        ...(keptKinds(options.varKinds, spec.vars) ? { var_kinds: keptKinds(options.varKinds, spec.vars) } : {}),
+        ...(options.checkDomain ? { check_domain: true } : {}),
+        ...(options.decimals === "exact" ? { decimals: "exact" } : {}),
       };
     }
     // ctm-checkers binds the model's givens to the original context.
@@ -746,11 +782,7 @@
       valid(spec);
       spec = clone(spec);
       const authored = o.options();
-      spec.options = Object.fromEntries(
-        gradingKeys
-          .filter((key) => authored[key] !== undefined)
-          .map((key) => [key, authored[key]]),
-      );
+      spec.options = storedOptions(authored, spec);
       spec.options.vecdir = cell.dataset.vecdir || "col";
       if (custom) {
         if (o.options().questionContext)
@@ -877,7 +909,18 @@
         vars: cell.dataset.vars || "",
         fields: JSON.parse(cell.dataset.fields || "[]").length,
         gradingRule:
-          "Keep the original grading mode and authored restrictions; do not choose a more lenient mode.",
+          "Keep the original grading mode and authored restrictions; do not choose a more lenient mode." +
+          (cell.dataset.varKinds
+            ? " The original says what kind of number its variables are (" +
+              cell.dataset.varKinds +
+              "); a variable that you keep under the same name has the same kind in the check, so keep the meaning of those names and do not rely on a kind for a new variable."
+            : "") +
+          (cell.dataset.checkDomain === "true"
+            ? " The answer must be defined at the same real values as the correct answer, so choose a key whose domain a student can state."
+            : "") +
+          (cell.dataset.decimals === "exact"
+            ? " A decimal is accepted only when it is exactly the value of the key, so choose keys with exact values."
+            : ""),
         direction,
         previous: records[0]
           ? {
@@ -1205,6 +1248,9 @@
         "decplaces",
         "sigfigs",
         "form",
+        "varKinds",
+        "checkDomain",
+        "decimals",
         "partialCredit",
         "formCredit",
         "vecdir",
@@ -1229,6 +1275,10 @@
       if (spec.options)
         for (const [key, value] of Object.entries(spec.options))
           child.dataset[key] = String(value);
+      // (the kinds of the original cell were copied above: only those of the variables this problem has stay, also for a saved problem)
+      const kept = keptKinds(child.dataset.varKinds, spec.vars);
+      if (kept) child.dataset.varKinds = kept;
+      else delete child.dataset.varKinds;
       const label = node("p", undefined, "math-generated-label"),
         question = node("div", undefined, "math-exercise-question");
       question.innerHTML = rendered.html;
@@ -1491,5 +1541,5 @@
         ]),
     };
   }
-  root.MathSimilar = { attach };
+  root.MathSimilar = { attach, keptKinds, storedOptions };
 })(globalThis);

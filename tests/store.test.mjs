@@ -14,7 +14,7 @@ const ui = {sourceChanged: 'Source changed', variantChanged: 'Variant changed', 
   statusWrong: 'Wrong', statusInvalid: 'Invalid', confirmNewVariant: 'Replace the answers?',
   lastChecked: (date, status, percent) => 'Last checked ' + date + ': ' + status + ' (' + percent + '%)'};
 const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackFieldNumbered: n => 'Field ' + n,
-  vecComponent: n => 'v' + n, dynamicMatCell: (name, row, col) => name + row + ',' + col,
+  vecComponent: n => 'v' + n, matrixCell: (name, row, col) => name + row + ',' + col,
   matCell: (row, col) => 'm' + row + ',' + col, resPartial: n => 'Partial ' + n, resScore: n => 'Score ' + n,
   resSummary: (correct, total) => correct + ' of ' + total + ' correct', resNotChecked: 'Not checked', errNotCheckable: 'Please tell your teacher.'},
 {get: (object, key) => key in object ? object[key] : String(key)});
@@ -423,6 +423,17 @@ test('one field: the spoken result is the line that is shown, without its symbol
   await check(p);
   assert.doesNotMatch(p.cell.querySelector('.math-exercise-status').textContent, /^[^\p{L}\p{N}]/u);
   assert.notEqual(p.cell.querySelector('.math-exercise-status').textContent, '');
+  p.dom.window.close();
+});
+
+test('a domain refusal announces the reason after the wrong-answer message', async () => {
+  const p = page({labels: ['x']});
+  p.field().value = '(x^2-1)/(x-1)';
+  p.verdict({status: 'wrong', score: 0, domain: {point: [['x', '1']], answer_defined: false}});
+  await check(p);
+  assert.equal(p.cell.querySelector('.math-fb-domain').textContent, 'Your answer is not defined at x = 1, but the correct answer is.');
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, 'resWrong Your answer is not defined at x = 1, but the correct answer is.');
+  assert.deepEqual(p.events, [{status: 'wrong', score: 0}]);
   p.dom.window.close();
 });
 
