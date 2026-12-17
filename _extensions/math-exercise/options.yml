@@ -11,7 +11,7 @@ options:
   - key: label
     where: cell
     type: string
-    description: A unique name for the exercise. Saved answers and feedback are kept under it, so do not change it after students have used the page.
+    description: A name that no other exercise or STACK card in the project uses, on any page. Saved answers, feedback and generated variants are kept under it, so do not change it after students have used the page.
     example: "label: expand-square"
   - key: caption
     where: cell
@@ -101,8 +101,8 @@ options:
   - key: tests
     where: cell
     type: text
-    description: Python code, or the path to a .py file, that tests your exercise when the page is built. It defines test(check, symbols).
-    example: "tests: |"
+    description: Checks that run when the page is built. Write a list of cases (each has a name, the answers to try and the expected result), or Python code or a .py file path that defines test(check, symbols).
+    example: "tests: [{name: key, answers: [raw(\"4\")], expect: correct}]"
   - key: packages
     where: cell
     type: list

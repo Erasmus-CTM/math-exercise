@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Two exercises with the same generated label stop the build, and the setup is described in one table.** A generated exercise keeps its review history in
+  `_variants/<label>.yml`, one file per label for the whole project, so two pages (or a math exercise and a STACK card) with the same label
+  shared one history and mixed up their approvals. `question-variants.py` now stops before anything is generated or saved and names both places
+  ("The label ... is used by more than one question ... Rename the label in one of them"); histories saved before keep their approvals and are
+  marked with their page the next time they are saved. The label option and the docs now say "unique in the project", not "unique on the page".
+  The option list describes both forms of `tests` (a list of cases, or Python). `docs/installation.md` has one table of what the build needs
+  (Python 3.12 recommended, PyYAML 6, SymPy 1.13.3) with a command to check it, and the README links to it instead of saying "Python 3 and PyYAML".
+  Needs the ctm-checkers with `ctm_variants.identity`; with an older one the check is skipped. Tests: `tests/test_variant_label_per_project.py`,
+  `tests/test_options.py`.
+
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
