@@ -220,6 +220,9 @@
       return L.errRuntime;
     if (/stopped by the learner/i.test(msg))
       return L.errStopped;
+    // The checker says the exercise itself cannot decide (the key cannot be read to the places asked for): not the learner's input.
+    if (L.errNotCheckable && /^This answer cannot be checked:/.test(msg))
+      return L.errNotCheckable;
     if (/SyntaxError/i.test(msg))
       return L.errSyntax;
     var nm = msg.match(/name ['"]([\w]+)['"] is not defined/);

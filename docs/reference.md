@@ -358,6 +358,8 @@ noise, such as `0.1 + 0.2 - 0.3`, or an exact number that is zero though not sim
 | `decplaces: 2` | round both values to 2 decimal places, then compare (school rounding of the decimal value: 5.395 → 5.40, 0.125 → 0.13) |
 | `sigfigs: 3` | round both values to 3 significant figures, then compare (same school rounding) |
 
+Set one of the three. If you set more, only the first of `decplaces`, `sigfigs`, `tolerance` (in this order) is used, and the build warns about the others.
+
 ```yaml
 #| mode: numeric
 #| tolerance: 0.005

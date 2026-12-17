@@ -119,3 +119,22 @@ test('an empty reject in numeric mode does not warn', {skip: !available && 'Quar
     assert.doesNotMatch(result.stderr, /`reject` has no effect/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+test('two or three rounding options on one numeric exercise warn, naming the one that is used', {skip: !available && 'Quarto required'}, () => {
+  const source = exercise('#| label: two\n#| mode: numeric\n#| decplaces: 2\n#| tolerance: 0.01')
+    + exercise('#| label: later\n#| mode: numeric\n#| sigfigs: 3\n#| tolerance: 0.01')
+    + exercise('#| label: all\n#| mode: numeric\n#| tolerance: 0.01\n#| sigfigs: 3\n#| decplaces: 2')
+    + exercise('#| label: one\n#| mode: numeric\n#| tolerance: 0.01')
+    + exercise('#| label: empty\n#| mode: numeric\n#| decplaces: 2\n#| tolerance: ""')
+    + exercise('#| label: other-mode\n#| mode: equivalent\n#| decplaces: 2\n#| tolerance: 0.01', 'Answer _[2*x]');
+  const dir = project(source);
+  try {
+    const result = spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000});
+    assert.equal(result.status, 0, result.stderr);
+    const warnings = result.stderr.split('\n').filter(line => /only (decplaces|sigfigs|tolerance) is used/.test(line));
+    assert.equal(warnings.length, 3, result.stderr);
+    assert.match(warnings[0], /two: decplaces and tolerance are both set; only decplaces is used\. Remove the other\./);
+    assert.match(warnings[1], /later: sigfigs and tolerance are both set; only sigfigs is used\. Remove the other\./);
+    assert.match(warnings[2], /all: decplaces, sigfigs and tolerance are all set; only decplaces is used\. Remove the others\./);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});

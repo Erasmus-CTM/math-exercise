@@ -380,6 +380,20 @@ local function warnIgnoredOptions(opts, eid)
   if opts['mode'] == 'numeric' and reject:match('%S') then
     quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `reject` has no effect in numeric mode; use `mode: exact` for a required form.')
   end
+  -- numeric mode rounds by decplaces, else by sigfigs, else by tolerance, and does not look at the others.
+  if opts['mode'] == 'numeric' then
+    local set = {}
+    for _, name in ipairs({'decplaces', 'sigfigs', 'tolerance'}) do
+      local value = tostring(opts[name] or ''):gsub('^%s*(["\'])%s*%1%s*$', '')   -- an empty value is not set
+      if value:match('%S') then set[#set + 1] = name end
+    end
+    if #set > 1 then
+      local rest = {table.unpack(set, 2)}
+      local list = #set == 2 and (set[1] .. ' and ' .. set[2] .. ' are both set') or (set[1] .. ', ' .. set[2] .. ' and ' .. set[3] .. ' are all set')
+      quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': ' .. list .. '; only ' .. set[1] .. ' is used. Remove '
+        .. (#rest == 1 and 'the other.' or 'the others.'))
+    end
+  end
 end
 
 local function attrEsc(s)
