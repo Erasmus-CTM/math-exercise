@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Two rounding options on one exercise are reported, and an exercise that cannot check an answer says so.** (1) In numeric mode only one of `decplaces`, `sigfigs` and `tolerance` is used, in that order, and the others were ignored without a word. The build now warns, for example "decplaces and tolerance are both set; only decplaces is used. Remove the other." (`ctm-assessment: strict: true` stops on it, as on any warning). (2) When the checker reports that the teacher's answer cannot be read to the decimal places or figures asked for ("This answer cannot be checked: ..."), the student sees "This exercise cannot check answers at this precision. Please tell your teacher." instead of "The input could not be processed", which blamed the student. Other input errors keep the generic text. The new text is `errNotCheckable` in the ctm-libs catalogue (English, German, Bokmål); with an older ctm-libs the generic text stays. Tests: `tests/option-names.test.mjs`, `tests/not-checkable.test.mjs`.
+
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
