@@ -56,7 +56,7 @@
     session.reject(reason);
     if (session.py) session.py.terminate(reason);
   }
-  function startSession() {
+  function startSession(warmSympy) {
     var session = {py: null, closed: false};
     session.cancelled = new Promise(function (_, reject) { session.reject = reject; });
     session.cancelled.catch(function () {});
@@ -70,6 +70,7 @@
       return globalThis.CTMWorker.start({
         indexURL: runtime.indexURL, publish: false, page: false, pagePackages: false,
         loadTimeout: runtime.loadTimeout,
+        background: {optional: warmSympy ? ['sympy'] : []},
         onFailure: function (error) {
           if (normalSession === session) normalSession = null;
           endSession(session, error);
@@ -90,8 +91,8 @@
     }).finally(function () { clearTimeout(timer); });
     return session;
   }
-  function normalWorker() {
-    if (!normalSession) normalSession = startSession();
+  function normalWorker(warmSympy) {
+    if (!normalSession) normalSession = startSession(warmSympy);
     return normalSession;
   }
   async function ensurePyodide() { return normalWorker().ready; }
@@ -1994,9 +1995,20 @@
         // check's, and the next Check tries again.
         if (cell._similarBeforeCheck) {
           timePhase(true);
-          var current = await cell._similarBeforeCheck(onRunning);
+          // Restored practice recipes and bound givens belong to the check
+          // being shown. Do not route a custom child's Stop through the
+          // original question's (otherwise shared) normal worker.
+          var verify = async function (py) {
+            return cell._similarBeforeCheck(onRunning, async function (name, request, start) {
+              return JSON.parse(await callCheckers(py, name, request, start));
+            });
+          };
+          var current = customAttempt
+            ? await runPrivate(async function (py) { await initializeSympy(py); return verify(py); }, customAttempt)
+            : await runOnCurrentRuntime(verify);
           waitingForPython();
           if (!current) { outdated = true; fbDiv.replaceChildren(); return; }
+          delete cell._similarBeforeCheck;
           if (checkSnapshot !== localSnapshot() || stopped()) return;
         }
         var parts = [];
@@ -2448,7 +2460,7 @@
     var modes = Array.from(cells, function (cell) { return cell.dataset.mode; });
     var ordinary = modes.some(function (mode) { return mode !== 'equiv' && mode !== 'custom' && mode !== 'parsons'; });
     if (ordinary || modes.includes('parsons')) {
-      (ordinary ? ensureSympy() : ensureLight()).catch(function (e) {
+      normalWorker(ordinary).ready.catch(function (e) {
         console.warn('math-exercise: Python preload failed (the next Check retries):', e);
       });
     }

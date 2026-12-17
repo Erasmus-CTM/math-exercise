@@ -146,7 +146,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `form` | `factored` / `expanded` / `single_fraction` / `lowest_terms` | — | representation additionally required for correctness — only for `mode: equivalent`/`exact` |
 | `checker` | multiline Python | — | trusted author checker for `mode: custom`; define `check(response, symbols)` |
 | `tests` | list of cases, multiline Python or `.py` path | — | optional build-time checks: a list of cases (name, answers, expected result), or Python that defines `test(check, symbols)`; see [Tests owned by an exercise](question-tests.md) |
-| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
+| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load into the checker's own worker; a fresh custom worker loads them on every Check, using cached downloads where available |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
 | `note` | text | — | a short note that names each generated variant in the review, written with the variables (`variables` only) |
@@ -1022,8 +1022,8 @@ Python worker, which is discarded afterwards. Packages used in custom checkers
 can take time to load on each Check, even when their downloads are cached.
 Equivalence-reasoning questions use their Maxima runtime instead.
 
-A slow Check offers **Stop** after 20 seconds (package loading has a separate
-180-second limit). Stop discards only the math worker involved; if ordinary
+A slow Check offers **Stop** after 20 seconds. Loading has its own timer: after
+180 seconds the page offers Stop, or reports a startup failure. Stop discards only the math worker involved; if ordinary
 math checks are waiting for that worker, they are cancelled too. The next
 Check starts a new worker. Interactive Python notebook variables and running
 programming exercises are unaffected. Change the check time with

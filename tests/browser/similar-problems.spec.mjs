@@ -112,7 +112,7 @@ async function open(page, provider = {}) {
     }),
   );
   await page.addInitScript(
-    ({ realPython }) => {
+    ({ realPython, slowCheckMs }) => {
       window.__pythonCalls = 0;
       window.__resultEvents = [];
       document.addEventListener("ctm:result", (event) =>
@@ -127,9 +127,14 @@ async function open(page, provider = {}) {
           throw Error("Unexpected Python source execution");
         },
       };
-      window.__mathExerciseSlowCheckMs = 50;
+      if (slowCheckMs) window.__mathExerciseSlowCheckMs = slowCheckMs;
+      window.__mathWorkers = [];
       Object.defineProperty(window, "CTMWorker", {
-        configurable: true, get: () => ({start: async () => Object.assign(py, {terminate() {}})}),
+        configurable: true, get: () => ({start: async () => {
+          const worker = {...py, terminated: false, terminate() {this.terminated = true;}};
+          window.__mathWorkers.push(worker);
+          return worker;
+        }}),
         set: () => {},
       });
       const stubs = {
@@ -155,7 +160,7 @@ async function open(page, provider = {}) {
         set: (value) => { runtime = Object.assign(value, stubs); },
       });
     },
-    { realPython: provider.realPython === true },
+    { realPython: provider.realPython === true, slowCheckMs: provider.slowCheckMs },
   );
   await page.route("**/chat/completions", async (route) => {
     const body = route.request().postDataJSON();
@@ -284,6 +289,7 @@ test("a restored key that could not be computed is reported, keeps Check, and th
   page,
 }) => {
   const { original } = await open(page, {
+    slowCheckMs: 50,
     generate: () =>
       JSON.stringify({
         question: "What is $1+2$? _[1]",
@@ -337,6 +343,53 @@ test("a restored key that could not be computed is reported, keeps Check, and th
   await expect(child.locator(".math-feedback-area")).toContainText("Correct");
   await expect(child.locator(".math-generated-label")).not.toContainText(/unverified/i);
   await expect(child.locator(".math-check-btn")).toBeEnabled();
+});
+
+test("stopping a restored custom recipe ends only its private worker; Check retries", async ({page}) => {
+  await open(page, {
+    slowCheckMs: 50,
+    generate: () => JSON.stringify({
+      question: "Are the columns of $A={{A}}$ independent? Enter 1 or 0: _[1]",
+      mode: "custom", vars: "", checker: "original",
+      data: {A: [[1,0],[0,1],[0,0]]},
+      fields: [{answer: "1", recipe: {op: "value", expr: "1"}}]
+    })
+  });
+  const original = page.locator('.math-exercise-cell[data-label="similar-independence"]').first();
+  await original.getByRole("button", {name: "Harder", exact: true}).click();
+  const child = original.locator(".math-generated-problem");
+  await expect(child).toHaveCount(1);
+  await page.reload({waitUntil: "domcontentloaded"});
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  await page.evaluate(() => {
+    const runtime = window.MathExerciseRuntime, originalCall = runtime.callCheckers;
+    window.mainPyodide = {stopped: false, terminate() {this.stopped = true;}};
+    let blocked = false;
+    runtime.callCheckers = (py, name, request, payload, handlers) => {
+      handlers?.onStart?.();
+      if (name.endsWith("compute_key") && !blocked) {
+        blocked = true;
+        window.restoringWorker = py;
+        return new Promise((_, reject) => {
+          const terminate = py.terminate;
+          py.terminate = function (why) { terminate.call(this, why); reject(why); };
+        });
+      }
+      return originalCall(py, name, request, payload, handlers);
+    };
+  });
+  await child.locator(".math-input").fill("1");
+  await child.locator(".math-check-btn").click();
+  await child.locator(".math-stop-btn").click();
+  await expect(child.locator(".math-check-btn")).toBeEnabled();
+  await expect(child.locator(".math-feedback-area")).toContainText("Stopped");
+  expect(await page.evaluate(() => ({
+    privateStopped: restoringWorker.terminated,
+    notebookStopped: mainPyodide.stopped,
+    otherWorkersStopped: __mathWorkers.some(worker => worker !== restoringWorker && worker.terminated)
+  }))).toEqual({privateStopped: true, notebookStopped: false, otherWorkersStopped: false});
+  await child.locator(".math-check-btn").click();
+  await expect(child.locator(".math-feedback-area")).toContainText("Correct");
 });
 
 test("a saved problem whose mode is not the exercise's is outdated", async ({

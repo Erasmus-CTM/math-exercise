@@ -510,7 +510,7 @@
       };
     }
     // ctm-checkers binds the model's givens to the original context.
-    async function bindGivens(spec) {
+    async function bindGivens(spec, call = o.call, onStart) {
       try {
         const original = o.options().questionContext
           ? { context: o.options().questionContext }
@@ -518,12 +518,12 @@
               givens: o.options().givens,
               fields: originalInputs.map((_, index) => String(index + 1)),
             };
-        return await o.call("bind_data", {
+        return await call("bind_data", {
           ...original,
           names: dataNames,
           data: spec.data,
           vars: spec.vars,
-        });
+        }, onStart);
       } catch (error) {
         // Only ctm-checkers' reason (the last line), not a Python traceback,
         // goes back to the model for repair.
@@ -539,10 +539,10 @@
     // is bound again from the original before the first check, and must show
     // the saved LaTeX; a stored context is never trusted.
     const verifiedContexts = new WeakMap();
-    async function boundContext(spec) {
+    async function boundContext(spec, call, onStart) {
       if (!bindsData || !spec.display) return context(spec);
       if (verifiedContexts.has(spec)) return verifiedContexts.get(spec);
-      const bound = await bindGivens(spec);
+      const bound = await bindGivens(spec, call, onStart);
       if (
         Object.keys(bound.latex).length !== Object.keys(spec.display).length ||
         Object.entries(bound.latex).some(([name, latex]) => spec.display[name] !== latex)
@@ -735,9 +735,9 @@
       }
       return normalizeMatrix(spec);
     }
-    function computeKey(spec, field, onStart) {
+    function computeKey(spec, field, onStart, call = o.call) {
       const options = spec.options || o.options();
-      return o.call("compute_key", {
+      return call("compute_key", {
         recipe: field.recipe,
         answer: field.answer,
         mode: custom ? "equivalent" : spec.mode,
@@ -758,14 +758,14 @@
       spec.fields.some(
         (field) => !field.computed || unconfirmedKeys.has(field),
       );
-    async function confirmKeys(record, onStart) {
+    async function confirmKeys(record, onStart, call) {
       const fields = record.spec.fields.filter((field) =>
         unconfirmedKeys.has(field),
       );
       for (const field of fields) {
         let computed;
         try {
-          computed = await computeKey(record.spec, field, onStart);
+          computed = await computeKey(record.spec, field, onStart, call);
         } catch (error) {
           // The recipe gives a key that is not the saved answer's.
           if (/Computed key disagrees with model answer/.test(String(error)))
@@ -1339,34 +1339,25 @@
         report,
       );
       child.querySelector(".math-legend-panel").style.display = "none";
-      if (custom && bindsData && spec.display && !verifiedContexts.has(spec)) {
-        child._similarContext = null;
-        const check = child.querySelector(".math-check-btn");
-        check?.addEventListener(
-          "click",
-          async (event) => {
-            if (verifiedContexts.has(spec)) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            try {
-              child._similarContext = await boundContext(spec);
-              check.click();
-            } catch (error) {
-              check.disabled = true;
-              saved.textContent = L.outdated;
-            }
-          },
-          true,
-        );
-      } else if (custom)
-        child._similarContext = bindsData && spec.display
+      const needsContext = custom && bindsData && spec.display && !verifiedContexts.has(spec);
+      if (custom)
+        child._similarContext = needsContext ? null : bindsData && spec.display
           ? verifiedContexts.get(spec)
           : context(spec);
-      // runCheck (math-exercise.js) confirms restored keys first, under its
-      // checking and Stop UI.
-      if (spec.fields.some((field) => unconfirmedKeys.has(field)))
-        child._similarBeforeCheck = async (onStart) => {
-          if (await confirmKeys(record, onStart)) return true;
+      // Confirm restored givens and keys within the child's Check operation,
+      // including its loading/checking timers and its own Stop handle.
+      if (needsContext || spec.fields.some((field) => unconfirmedKeys.has(field)))
+        child._similarBeforeCheck = async (onStart, call) => {
+          if (needsContext) {
+            try {
+              child._similarContext = await boundContext(spec, call, onStart);
+            } catch (error) {
+              if (!/The saved practice problem does not match its givens/.test(String(error))) throw error;
+              saved.textContent = L.outdated;
+              return false;
+            }
+          }
+          if (await confirmKeys(record, onStart, call)) return true;
           saved.textContent = L.outdated;
           return false;
         };
