@@ -117,9 +117,9 @@ function M.generate(raw, question, opts, ctm, language)
   assert(#records > 0, file .. ': ' .. label .. ': no deployable variants; generate and review candidates first.')
   -- quarto.log.warning, not io.stderr: ctm-assessment: strict: true and the documentation build collect only what goes through it.
   for _, warning in ipairs(response.warnings) do quarto.log.warning(file .. ': ' .. label .. ': ' .. warning) end
-  -- Notes are information only (at `approval: agent`, that some variants were approved by an agent only: the level was chosen on purpose),
+  -- Notes are information only, always shown (at `approval: agent`, that some variants were approved by an agent only: the level was chosen on purpose),
   -- so they are not warnings and a strict build does not stop on them. An older ctm-checkers has no notes.
-  for _, note in ipairs(response.notes or {}) do quarto.log.info(file .. ': ' .. label .. ': ' .. note) end
+  for _, note in ipairs(response.notes or {}) do quarto.log.output(file .. ': ' .. label .. ': ' .. note) end
   local studentOptions = {}
   for key,value in pairs(opts) do
     if key ~= 'variables' and key ~= 'tests' and key ~= 'translations' and key ~= 'solution'

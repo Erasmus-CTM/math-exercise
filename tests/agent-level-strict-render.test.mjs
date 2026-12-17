@@ -52,7 +52,7 @@ test('a strict render at approval: agent passes, and the agent-only approvals ar
   const dir = course('agent');
   try {
     approveAsAgent(dir);
-    const result = render(dir, '--log-level', 'debug');
+    const result = render(dir);
     const log = result.stdout + result.stderr;
     assert.equal(result.status, 0, log);
     assert.ok(existsSync(join(dir, 'lesson.html')));

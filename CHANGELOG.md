@@ -3,9 +3,9 @@
 ## Unreleased
 
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
-  "N of N published variants were approved by an agent only" is now logged as information, and a strict build (`ctm-assessment: strict: true`)
+  "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
-  `question-variants.py` passes on the `notes` of ctm-checkers and `native-variants.lua` logs them as information; with an older ctm-checkers that has no notes
+  `question-variants.py` passes on the `notes` of ctm-checkers and `native-variants.lua` shows them as notes with `quarto.log.output`; with an older ctm-checkers that has no notes
   the message stays a warning. Needs the ctm-checkers that returns notes. Docs: "Who approves a variant" in `docs/build-time-variants.md`.
   Tests: `tests/agent-level-strict-render.test.mjs` (a strict render passes at `agent` and stops at `optional`), `tests/test_agent_approval.py`.
 
