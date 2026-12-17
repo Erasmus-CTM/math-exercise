@@ -132,6 +132,9 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `label` | string | `math-exercise-N` | Unique ID of the exercise |
 | `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
 | `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
+| `assume` | `real`, `positive`, `nonnegative`, `integer`, or `x positive, y integer` | — | what is known about the variables; the correct answer and the student's answer are read with it. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
+| `same-domain` | `true` / `false` | `false` | also ask that the answer is defined at the same real values as the correct answer. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
+| `exact-value` | `true` / `false` | `false` | accept a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
 | `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
@@ -294,6 +297,33 @@ the allowance is in proportion to the value (`6.022e23` and `6.022*10**23` are t
 numbers that comes to zero is zero: `0.1 + 0.2 - 0.3` and `0` accept each other, because the noise of such a sum is
 that of its terms, not of its value.
 `mode: set` compares each element the same way, with 10⁻⁸ for decimal numbers.
+
+### Variables, domains and exact values
+
+Three options change what "the same value" means. Each is off by default, so an exercise that does not use them is graded as before.
+
+**`assume`: what is known about a variable.** Without it, a variable may be any complex number, so `Abs(x)` is not accepted for `sqrt(x^2)`.
+For a real `x` the two are equal. Write `assume: real` and the key and the answer are both read with that assumption.
+
+```
+#| vars: x
+#| assume: real
+Simplify $\sqrt{x^2}$: _[Abs(x)].
+```
+
+The words are `real`, `positive`, `nonnegative` and `integer`. One word applies to every variable of `vars`. To treat variables differently, name them: `assume: x positive, y integer`.
+For `assume: positive`, the answer `x` is accepted for `sqrt(x^2)`.
+
+**`same-domain: true`: the same real values.** An ordinary check accepts `(x^2-1)/(x-1)` for `x+1`, because they are equal wherever both are defined.
+That suits a task that asks the student to simplify. If the domain is part of the task, add `same-domain: true`: the answer must also be defined at
+the same real values as the key, and `(x^2-1)/(x-1)` is then not accepted for `x+1`. The check looks at the places where a fraction, a root or a logarithm stops being defined.
+It cannot prove that two domains are equal, so a difference in an unusual place may go unseen.
+
+**`exact-value: true`: no rounding.** An ordinary check accepts a decimal that agrees with the key to about ten digits, so `0.33333333333` is accepted for `1/3`.
+That suits an answer from a measurement. If the task asks for the exact value, add `exact-value: true`: a decimal is accepted only when it is exactly the value (`0.5` for `1/2`).
+It does not ask for a particular way of writing the answer; for that, use `mode: exact` or `form`.
+
+All three work with the `equivalent`, `exact` and `set` modes. In other modes the build warns that they have no effect.
 
 ### `mode: equivalent` + `reject: expression`
 

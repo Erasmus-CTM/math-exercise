@@ -7,6 +7,9 @@
     "decplaces",
     "sigfigs",
     "form",
+    "assume",
+    "sameDomain",
+    "exactValue",
     "partialCredit",
     "formCredit",
     "vecdir",
@@ -337,7 +340,9 @@
           Object.entries(spec.options).some(
             ([key, value]) =>
               !gradingKeys.includes(key) ||
-              (key === "partialCredit"
+              (key === "partialCredit" ||
+              key === "sameDomain" ||
+              key === "exactValue"
                 ? typeof value !== "boolean"
                 : key === "formCredit"
                   ? typeof value !== "number" ||
@@ -471,6 +476,9 @@
         sigfigs: options.sigfigs || "",
         partial_credit: !!options.partialCredit,
         form_credit: options.formCredit || 0.5,
+        ...(options.assume ? { assume: options.assume } : {}),
+        ...(options.sameDomain ? { same_domain: true } : {}),
+        ...(options.exactValue ? { exact_value: true } : {}),
       };
     }
     // ctm-checkers binds the model's givens to the original context.
@@ -748,7 +756,12 @@
       const authored = o.options();
       spec.options = Object.fromEntries(
         gradingKeys
-          .filter((key) => authored[key] !== undefined)
+          .filter(
+            (key) =>
+              authored[key] !== undefined &&
+              // the options that most exercises do not use are kept only when set
+              !(["assume", "sameDomain", "exactValue"].includes(key) && !authored[key]),
+          )
           .map((key) => [key, authored[key]]),
       );
       spec.options.vecdir = cell.dataset.vecdir || "col";
@@ -1205,6 +1218,9 @@
         "decplaces",
         "sigfigs",
         "form",
+        "assume",
+        "sameDomain",
+        "exactValue",
         "partialCredit",
         "formCredit",
         "vecdir",

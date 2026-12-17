@@ -935,6 +935,10 @@
         form:      opts.form      || '',
         partial_credit: !!opts.partialCredit,
         form_credit: finiteCredit(opts.formCredit),
+        // The options that most exercises do not use are sent only when set, so that the request of every other exercise is as before.
+        ...(opts.assume ? {assume: opts.assume} : {}),
+        ...(opts.sameDomain ? {same_domain: true} : {}),
+        ...(opts.exactValue ? {exact_value: true} : {}),
       }, onStart));
     });
   }
@@ -1225,6 +1229,9 @@
       decplaces: cell.dataset.decplaces || '',
       sigfigs:   cell.dataset.sigfigs   || '',
       form:      cell.dataset.form      || '',
+      assume:    cell.dataset.assume    || '',
+      sameDomain: cell.dataset.sameDomain === 'true',
+      exactValue: cell.dataset.exactValue === 'true',
       vars:       vars,
       checker:    checker,
       givens:     givens,

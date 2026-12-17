@@ -284,6 +284,13 @@ end
 
 -- `reject` compares the answer's form, which numeric mode does not look at: the exercise would be graded without it.
 local function warnIgnoredOptions(opts, eid)
+  local mode = opts['mode'] or 'equivalent'
+  for _, name in ipairs({'assume', 'same-domain', 'exact-value'}) do
+    local value = (opts[name] or ''):gsub('%s', '')
+    if value ~= '' and value ~= 'false' and not (mode == 'equivalent' or mode == 'exact' or mode == 'set') then
+      quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `' .. name .. '` has no effect in ' .. mode .. ' mode; it applies to the equivalent, exact and set modes.')
+    end
+  end
   local reject = (opts['reject'] or ''):gsub('^%s*(["\'])%s*%1%s*$', '')   -- `reject: ""` is no expression
   if opts['mode'] == 'numeric' and reject:match('%S') then
     quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `reject` has no effect in numeric mode; use `mode: exact` for a required form.')
@@ -949,7 +956,7 @@ local function buildExercise(el, state)
     if #found > 0 then
       if #parsonsSpecs > 0 then fail('math-exercise: an equiv input does not combine with a parsons input in one exercise') end
       if #found > 1 then fail('math-exercise: an exercise has one equiv input (the model answer is the one answer: of the cell)') end
-      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars'}) do
+      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars', 'assume', 'same-domain', 'exact-value'}) do
         if opts[key] ~= nil then fail('math-exercise: an equiv input does not combine with the option ' .. key .. ':') end
       end
       if opts['pool'] == 'true' then fail('math-exercise: an equiv input does not combine with a pool') end
@@ -1048,6 +1055,9 @@ local function buildExercise(el, state)
   state.questionIds[questionId] = true
   local questionAttr = ' id="' .. attrEsc(questionId) .. '" class="math-exercise-question ai-feedback-context"'
   local vars      = opts["vars"]      or ""
+  local assume    = opts["assume"]    or ""
+  local sameDomain = (opts["same-domain"] == "true")
+  local exactValue = (opts["exact-value"] == "true")
   local mode      = opts["mode"]      or "equivalent"
   local reject    = opts["reject"]    or ""
   local tolerance = opts["tolerance"] or ""
@@ -1185,6 +1195,9 @@ local function buildExercise(el, state)
              .. ' data-mode="'      .. attrEsc(mode)      .. '"'
              .. ' data-reject="'    .. attrEsc(reject)    .. '"'
              .. ' data-vars="'      .. attrEsc(vars)      .. '"'
+             .. (assume ~= "" and (' data-assume="' .. attrEsc(assume) .. '"') or "")
+             .. (sameDomain and ' data-same-domain="true"' or "")
+             .. (exactValue and ' data-exact-value="true"' or "")
              .. ' data-tolerance="' .. attrEsc(tolerance) .. '"'
              .. ' data-decplaces="' .. attrEsc(decplaces) .. '"'
              .. ' data-sigfigs="'   .. attrEsc(sigfigs)   .. '"'
@@ -1245,6 +1258,8 @@ local function buildExercise(el, state)
         variantId = record and record.id or false,
         grading = {mode = mode, reject = reject, tolerance = tolerance,
           decplaces = decplaces, sigfigs = sigfigs, form = form, vars = vars,
+          -- (left out when not set, so that the revision of an existing exercise does not change)
+          assume = assume ~= "" and assume or nil, sameDomain = sameDomain or nil, exactValue = exactValue or nil,
           checker = record and record.checker or checker, packages = packages,
           response = response, partialCredit = partialCredit, formCredit = formCredit,
           vecdir = vecdir, fieldLabels = fieldLabels}

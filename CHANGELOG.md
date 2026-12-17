@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Three options for exercises where ordinary equivalence is not what the task asks: `assume`, `same-domain` and `exact-value`.** All three are off by default, so an existing exercise is graded as before,
+  and the page sends them to ctm-checkers only when they are set. `assume: real` (or `positive`, `nonnegative`, `integer`, or named: `assume: x positive, y integer`) reads the correct answer and
+  the student's answer with the same assumption, so `Abs(x)` is accepted for `sqrt(x^2)` when `x` is real. `same-domain: true` also asks that the answer is defined at the same real values as the correct one,
+  so `(x^2-1)/(x-1)` is not accepted for `x+1`. `exact-value: true` accepts a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. They apply to the equivalent, exact and set modes;
+  in another mode the build warns that they have no effect. The lines are in `options.yml` and in "Variables, domains and exact values" in `docs/reference.md`. The pool revision of an existing exercise does not change.
+  Tests: `tests/assume-domain-exact-value.test.mjs`. Needs the ctm-checkers that reads the three request fields.
+
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
   "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
   no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
