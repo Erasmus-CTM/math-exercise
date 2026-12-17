@@ -6,12 +6,11 @@ creation, dragging, deletion, the controls panel, and response serialization.
 The companion Python helper `graph_from_response(...)` validates that response
 and creates a NetworkX graph for a custom checker.
 
-Both Quarto filters are required:
+CTM Assessment loads JSXGraph and math-exercise for you; list only the package
+as the filter:
 
 ```yaml
-filters:
-  - jsxgraph
-  - math-exercise
+filters: [ctm-assessment]
 ```
 
 ## Minimal editor
