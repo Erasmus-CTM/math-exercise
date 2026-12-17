@@ -41,7 +41,7 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   w.document.addEventListener = (name, callback) => {
     if (name === 'DOMContentLoaded') domReady = callback;
   }; // Start initial UI explicitly; never start CDN preloading.
-  w.CTMAssets = {url() { throw rendererError || new Error('Unexpected renderer request'); }};
+  w.CTMAssets = {url(name) { if (name === 'pyodide') return 'https://example.invalid/pyodide/'; throw rendererError || new Error('Unexpected renderer request'); }};
   w.__mathExerciseTestMode = true;
   w.CTMLocales = {table: component => component === 'ui' ? ui : missing.length ? new Proxy(math, {get: (object, key) => missing.includes(key) ? undefined : object[key]}) : math};
   w.confirm = () => false;

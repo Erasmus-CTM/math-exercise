@@ -49,7 +49,7 @@ function page({records=[record(),record(1)],local={},session={},query='?variant=
  w.document.addEventListener=(type,fn,options)=>type==='DOMContentLoaded'?ready=fn:original(type,fn,options);
  w.__mathExerciseTestMode=true;w.__mathExerciseConfig={lang};
  const errors=[];w.console.error=(...args)=>errors.push(args);
- w.CTMLayout={ready(){}};w.CTMAssets={url(){throw new Error('Intentional renderer-unavailable control');}};
+ w.CTMLayout={ready(){}};w.CTMAssets={url(name){if(name==='pyodide')return 'https://example.invalid/pyodide/';throw new Error('Intentional renderer-unavailable control');}};
  for(const path of ['locales/ctm-locale.js','locales/common.js','locales/ui.js','locales/math-exercise.js','ui/ctm-store.js'])w.eval(lib(path));
  if(!missingChooser)w.eval(lib('ui/variants.js'));
  if(disabled)w.CTMStore.setEnabled(false);
