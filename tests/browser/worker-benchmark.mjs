@@ -136,7 +136,19 @@ try{
     H.renderQuarto(dir);sites.push(await H.serve(dir));
   }
   cdn=await H.serveCdn();
-  cdn.server.on('request',(req,res)=>res.on('finish',()=>{cdnRequests++;if(req.method!=='HEAD'&&res.statusCode!==304)cdnBytes+=Number(res.getHeader('content-length')||0);}));
+  // The CDN supplies Content-Length directly to writeHead; Node does not
+  // retain those headers for getHeader. Count completed GET response bodies,
+  // excluding cache hits (no request), HEAD, and 304. This is not wire size.
+  cdn.server.prependListener('request',(req,res)=>{
+    let declared=0;
+    const writeHead=res.writeHead;
+    res.writeHead=function(status,...args){
+      const headers=typeof args[0]==='string'?args[1]:args[0];
+      declared=Number(headers?.['content-length']??res.getHeader('content-length')??0);
+      return writeHead.call(this,status,...args);
+    };
+    res.on('finish',()=>{cdnRequests++;if(req.method!=='HEAD'&&res.statusCode!==304)cdnBytes+=declared;});
+  });
   // No context.route(): it would disable HTTP caching. All files come from
   // local servers; DNS refuses every other host.
   browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),
