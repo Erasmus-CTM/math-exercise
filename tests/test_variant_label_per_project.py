@@ -20,8 +20,8 @@ def source(label, values="[1, 2]"):
     return "#| label: {}\n#| variables: |\n#|   a = pick({})\n#| field-labels: Answer\n#| note: a={{#a#}}\n_[{{#a#}}]".format(label, values)
 
 
-def block(label):
-    return "```{math-exercise}\n" + source(label) + "\n```\n"
+def block(label, values="[1, 2]"):
+    return "```{math-exercise}\n" + source(label, values) + "\n```\n"
 
 
 @unittest.skipUnless(os.environ.get("CTM_VARIANTS_NATIVE") and os.environ.get("CTM_CHECKERS_WHEEL"),
@@ -55,7 +55,7 @@ class LabelPerProjectTests(unittest.TestCase):
 
     def test_two_pages_with_the_same_label_stop_the_build_before_any_history_is_changed(self):
         self.page("lessons/one.qmd", block("triangle"))
-        self.page("lessons/two.qmd", block("triangle"))
+        self.page("lessons/two.qmd", block("triangle", "[3, 4]"))
         for file in ("lessons/one.qmd", "lessons/two.qmd"):
             for action, mode in (("resolve", "publish"), ("resolve", "review"), ("generate", "review")):
                 message = self.call(self.request(file, "triangle", action=action, renderMode=mode), ok=False)
@@ -65,6 +65,15 @@ class LabelPerProjectTests(unittest.TestCase):
                 self.assertIn("Rename the label in one of them", message)
                 self.assertIn("No history was changed", message)
         self.assertFalse((self.root / "_variants").exists())
+
+    def test_the_same_exercise_on_two_pages_is_one_question_and_shares_its_history(self):
+        self.page("one.qmd", block("same"))
+        self.page("two.qmd", block("same"))
+        generated = self.call(self.request("two.qmd", "same"))
+        self.call(self.request("one.qmd", "same", action="resolve", renderMode="review"))
+        saved = json.loads((self.root / "_variants/same.yml").read_text())
+        self.assertEqual(saved["owner"], {"file": "one.qmd", "component": "math-exercise"})
+        self.assertTrue(generated["records"])
 
     def test_a_math_exercise_and_a_stack_question_with_the_same_label_clash(self):
         self.page("math.qmd", block("shared"))
