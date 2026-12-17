@@ -95,6 +95,7 @@ class Project:
         self.assertion.assertEqual(completed.returncode, 0, completed.stderr)
         result = json.loads(completed.stdout)
         values = {row["options"]["note"][2:] for row in result["records"] if row["id"] in result["deployableIds"]}
+        self.notes = result["notes"]
         return values, result["warnings"]
 
     def decisions(self):
@@ -143,7 +144,9 @@ class AgentApprovalTests(unittest.TestCase):
         self.assertIn("approval: agent", message)
         values, warnings = project.publish("agent")
         self.assertEqual(values, {"2", "3"})
-        self.assertTrue(any("approved by an agent only" in warning for warning in warnings))
+        # A note, not a warning: the level was chosen on purpose, and a strict build stops on warnings.
+        self.assertFalse(any("agent" in warning for warning in warnings), warnings)
+        self.assertTrue(any("approved by an agent only" in note for note in project.notes), project.notes)
         self.assertEqual(project.publish("optional")[0], {"2", "3"})
         # A person approves 3 too and rejects 2: at required only the person's approval counts, and a person's rejection wins.
         project.person_decides("approved", "3")
