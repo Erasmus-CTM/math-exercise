@@ -37,7 +37,7 @@ function loadBundle(loadPackage) {
   const context = {
     console,
     document: { addEventListener() {} },
-    mainPyodide: { loadPackage },
+    CTMWorker: {start: async () => ({loadPackage, terminate() {}})},
     setTimeout,
     clearTimeout,
     window: { addEventListener() {},

@@ -1,6 +1,5 @@
-// The Python packages an exercise needs arrive in the page's start stage, before the first Check
-// (ctm-libs' page list: SymPy for the modes that grade with it, the exercise's `packages:` and the
-// imports of its checker). Chromium with real Pyodide, rendered by Quarto; see preload-harness.mjs.
+// Private normal grader warm-up and fresh custom graders in real Chromium/Pyodide.
+// Custom packages are loaded on Check, not in the notebook or normal grader.
 //
 //   CTM_LIBS_EXTENSION=<ctm-libs>/_extensions/ctm-libs CTM_CHECKERS_EXTENSION=<ctm-checkers extension folder> \
 //     node tests/browser/preload.mjs [name ...]
@@ -46,7 +45,14 @@ console.log('browser: chromium ' + browser.version() + '; Pyodide ' + H.VERSION)
 async function started(name) {
   const handle = await H.open(browser, site.base, name + '.html');
   await handle.page.waitForSelector('.math-exercise-cell');
-  await handle.page.evaluate(async () => { const py = await MathExerciseRuntime.ensurePyodide(); await py.whenSetup; });
+  // Only ordinary exercises warm a grader at page load. Wait for its SymPy download.
+  if (name === 'equivalent') {
+    for (let i=0; !fetched(handle).includes('sympy') && i<480; i++) await handle.page.waitForTimeout(250);
+    assert.ok(fetched(handle).includes('sympy'));
+    await handle.page.waitForTimeout(1000);
+  }
+  assert.equal(await handle.page.evaluate(() => typeof globalThis.mainPyodide), 'undefined',
+    'math-exercise must not publish a notebook worker');
   handle.ready = handle.elapsed();
   handle.atStart = fetched(handle);
   results.push({label: name, ready: handle.ready, requests: handle.log.requests.length, bytes: H.totalBytes(handle.log),
@@ -64,7 +70,7 @@ const once = async handle => {
 // once the exercise says the answer is right (a wrong answer or an error never shows math-fb-ok).
 async function answer(handle, text) {
   const at = handle.log.requests.length;
-  await handle.page.fill('.math-exercise-cell input[type=text], .math-exercise-cell .math-input input, .math-exercise-cell input', text);
+  await handle.page.fill('.math-exercise-cell textarea.math-input, .math-exercise-cell input[type=text], .math-exercise-cell .math-input input, .math-exercise-cell input', text);
   await handle.page.click('.math-check-btn');
   await handle.page.waitForSelector('.math-exercise-cell .math-feedback-area .math-fb-ok', {timeout: 120000});
   await handle.page.waitForTimeout(300);
@@ -76,26 +82,34 @@ await check('an exercise graded with SymPy: SymPy arrives in the start stage, be
   assert.deepEqual(h.atStart, names(['sympy']));
   const out = await answer(h, '4');
   assert.match(out.text, /\u2713/, 'x = 4 is the right answer of 3x+2=14: ' + out.text);
-  assert.deepEqual(out.late, [], 'the Check needed no download');
+  assert.ok(out.late.every(name => !name.toLowerCase().includes('sympy')), 'no second SymPy download');
   assert.deepEqual(h.log.errors, []);
   await once(h); await h.context.close();
 });
 
-await check('a checker that imports numpy: numpy arrives with SymPy in the start stage', async () => {
+await check('a custom checker loads its imported numpy package in a fresh worker', async () => {
   const h = await started('custom-numpy');
-  assert.deepEqual(h.atStart, names(['sympy', 'numpy']));
-  await once(h); await h.context.close();
-});
-
-await check('the exercise\'s packages: option arrives in the start stage', async () => {
-  const h = await started('packages');
-  assert.deepEqual(h.atStart, names(['sympy', 'networkx']));
-  await once(h); await h.context.close();
-});
-
-await check('a drag-and-drop exercise is graded without SymPy: SymPy is not preloaded', async () => {
-  const h = await started('parsons');
   assert.deepEqual(h.atStart, []);
+  await answer(h, '1');
+  assert.deepEqual(fetched(h), names(['sympy', 'numpy']));
+  await answer(h, '2');
+  assert.deepEqual(h.log.errors, []);
+  await h.context.close();
+});
+
+await check('the exercise packages option is loaded in its custom worker', async () => {
+  const h = await started('packages');
+  assert.deepEqual(h.atStart, []);
+  await answer(h, '1');
+  assert.deepEqual(fetched(h), names(['sympy', 'networkx']));
+  assert.deepEqual(h.log.errors, []);
+  await h.context.close();
+});
+
+await check('a drag-and-drop exercise does not preload SymPy', async () => {
+  const h = await started('parsons');
+  await h.page.waitForTimeout(1000);
+  assert.deepEqual(fetched(h), []);
   await h.context.close();
 });
 

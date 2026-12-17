@@ -41,7 +41,7 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   w.document.addEventListener = (name, callback) => {
     if (name === 'DOMContentLoaded') domReady = callback;
   }; // Start initial UI explicitly; never start CDN preloading.
-  w.CTMAssets = {url() { throw rendererError || new Error('Unexpected renderer request'); }};
+  w.CTMAssets = {url(name) { if (name === 'pyodide') return 'https://example.invalid/pyodide/'; throw rendererError || new Error('Unexpected renderer request'); }};
   w.__mathExerciseTestMode = true;
   w.CTMLocales = {table: component => component === 'ui' ? ui : missing.length ? new Proxy(math, {get: (object, key) => missing.includes(key) ? undefined : object[key]}) : math};
   w.confirm = () => false;
@@ -61,6 +61,7 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   }};
   const py = {loadPackage: async () => {}};
   w.eval(readFileSync(new URL('runtime/pyodide-runtime.js', 'file://' + ctmLibs + '/'), 'utf8'));
+  w.CTMWorker = {start: async () => {runtimeCalls++; return Object.assign(py, {terminate() {}});}};
   Object.assign(w.MathExerciseRuntime, {trackInitialUI: promise => {initialUI.push(promise); return promise;}, ensurePyodide: async () => {runtimeCalls++; return py;},
     ensureGuard: async () => {}, ensureCheckers: async () => {}, stopCount: () => 0,
     whenSlow: () => () => {}, callCheckers: async (py, name, request) => JSON.stringify(typeof verdict === 'function' ? verdict(request) : verdict)});

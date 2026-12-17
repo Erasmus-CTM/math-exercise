@@ -16,7 +16,9 @@ test('Lua registers the shared runtime, ctm-checkers and the exercise files as d
   assert.match(lua, /\{path = "math-store\.js", afterBody = true\},\s+\{path = "math-exercise\.js", afterBody = true\}/);
   assert.doesNotMatch(lua, /include_text\("after-body"/);
   assert.doesNotMatch(lua, /pyodide-runtime\.js/);
-  assert.match(exercise, /globalThis\.MathExerciseRuntime\.ensurePyodide\(\)/);
+  assert.match(exercise, /globalThis\.CTMWorker\.start\(/);
+  assert.match(exercise, /publish: false, page: false, pagePackages: false/);
+  assert.doesNotMatch(exercise, /MathExerciseRuntime\.ensurePyodide\(/);
   // The checks: ctm-checkers through ctm-libs; no checker code of its own (the design's one-home rule).
   assert.match(exercise, /globalThis\.MathExerciseRuntime\.ensureCheckers\(py\)/);
   assert.match(exercise, /globalThis\.MathExerciseRuntime\.callCheckers\(py, 'math_exercise\.' \+ name, request, undefined, \{onStart: onStart\}\)/);

@@ -17,7 +17,7 @@ async function checked(lang, message) {
   const rendered = p.api.renderTaskText('Compute: _[5.39]', 'cell', '', 'col', 'numeric');
   p.api.setQuestionContent(cell.querySelector('.math-exercise-question'), rendered);
   cell.dataset.fields = JSON.stringify(rendered.fieldIds);
-  p.window.mainPyodide = {loadPackage: async () => {}, globals: {set() {}},
+  p.window.mathWorker = {loadPackage: async () => {}, globals: {set() {}},
     runPythonAsync: async () => JSON.stringify({status: 'error', message})};
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '5.39';

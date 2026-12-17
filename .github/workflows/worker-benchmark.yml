@@ -1,0 +1,68 @@
+name: Maths worker benchmark
+on:
+  pull_request:
+    paths:
+      - 'tests/browser/worker-benchmark.mjs'
+      - '.github/workflows/worker-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: math-worker-benchmark-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: local
+            bytes-per-second: 0
+            latency-ms: 0
+          - profile: shaped
+            bytes-per-second: 2500000
+            latency-ms: 40
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/checkout@v7
+        with:
+          repository: Erasmus-CTM/math-exercise
+          ref: bfcf7f2603cbde32088ea6e8fbfbb48a0a5082c0
+          path: _baseline-math-exercise
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: '1.8.27'
+      - uses: ./.github/actions/quarto-dependencies
+      - run: python -m pip install sympy==1.13.3 'networkx>=3.4' 'PyYAML>=6'
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium
+        run: |
+          sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps chromium
+      - name: Benchmark actual rendered pages
+        env:
+          CTM_MATH_BASELINE_EXTENSION: ${{ github.workspace }}/_baseline-math-exercise/_extensions/math-exercise
+          CTM_BENCH_PROFILE: ${{ matrix.profile }}
+          CTM_CDN_RATE: ${{ matrix.bytes-per-second }}
+          CTM_CDN_LATENCY: ${{ matrix.latency-ms }}
+          CTM_BENCH_TRIALS: 5
+        run: |
+          export CTM_BENCH_CHECKERS_REF="$(git -C _ctm-checkers-source rev-parse HEAD)"
+          node tests/browser/worker-benchmark.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: maths-worker-benchmark-${{ matrix.profile }}
+          path: test-results/worker-benchmark/

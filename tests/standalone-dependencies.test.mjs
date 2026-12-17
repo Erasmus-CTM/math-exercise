@@ -271,7 +271,7 @@ test('Check grades with the page\'s own scripts and no AI feedback on the page (
     assert.equal(w.AIFeedback, undefined);
     w.__mathExerciseTestMode = true;
     // ctm-checkers' install, the check (ctm-libs' call text) and the request's removal all get this answer.
-    w.mainPyodide = { loadPackage: async () => {}, globals: { set() {} },
+    const mathWorker = { terminate() {}, loadPackage: async () => {}, globals: { set() {} },
       runPythonAsync: async () => JSON.stringify({ status: 'correct', score: 1 }) };
     // Dynamic ES modules are outside jsdom; the legend gets a stub.
     w.__katexStub = { default: { render() {}, renderToString: () => '' } };
@@ -286,6 +286,7 @@ test('Check grades with the page\'s own scripts and no AI feedback on the page (
     for (const src of scripts) {
       w.eval(readFileSync(join(dir, src), 'utf8').replace(/import\(KATEX \+ '[^']*'\)/g, 'Promise.resolve(window.__katexStub)'));
     }
+    w.CTMWorker = {start: async () => mathWorker};
     const cell = w.document.querySelector('.math-exercise-cell');
     w.__mathExerciseTestApi.setupCell(cell);
     cell.querySelector('.math-input').value = '2';

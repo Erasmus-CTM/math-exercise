@@ -146,7 +146,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `form` | `factored` / `expanded` / `single_fraction` / `lowest_terms` | — | representation additionally required for correctness — only for `mode: equivalent`/`exact` |
 | `checker` | multiline Python | — | trusted author checker for `mode: custom`; define `check(response, symbols)` |
 | `tests` | list of cases, multiline Python or `.py` path | — | optional build-time checks: a list of cases (name, answers, expected result), or Python that defines `test(check, symbols)`; see [Tests owned by an exercise](question-tests.md) |
-| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
+| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load into the checker's own worker; a fresh custom worker loads them on every Check, using cached downloads where available |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
 | `note` | text | — | a short note that names each generated variant in the review, written with the variables (`variables` only) |
@@ -633,8 +633,7 @@ iframe window and request id, times out after five seconds, and has a 1 MB
 accidental-overload limit.
 
 Custom checkers that need another package included with Pyodide may list it in
-the exercise options. Packages are downloaded only before the first check that
-needs them and are shared by later exercises on the page:
+the exercise options. The browser can cache package downloads, but every custom Check loads the packages into a fresh interpreter:
 
 ```yaml
 #| mode: custom
@@ -1013,34 +1012,26 @@ Brackets: `(` `)`
 
 ## Interaction with a Pyodide extension
 
-The extension works **with and without** a `{pyodide}` code block:
+Math exercises work with or without interactive Python cells on the same page.
+All ordinary math questions on a page use one dedicated Python worker, independent
+of the notebook and programming exercises. SymPy starts loading in the background.
+Drag-and-drop questions use the same worker but do not need SymPy.
 
-- **With a block:** the Pyodide extension initializes the runtime;
-  math-exercise waits for that instance and reuses it.
-- **Without a block:** Pyodide starts loading in the background when the page
-  opens; SymPy is loaded in the start stage when the page opens, so the first **Check**
-  finds it there (see [Installation](installation.md)).
+Custom checkers run teacher-written Python code. Every custom Check uses a fresh
+Python worker, which is discarded afterwards. Packages used in custom checkers
+can take time to load on each Check, even when their downloads are cached.
+Equivalence-reasoning questions use their Maxima runtime instead.
 
-The checks are ctm-checkers, the Python checker library of CTM Assessment,
-installed once per runtime as its own package (`ctm_checkers`), so learner code
-in Pyodide cells that rebinds names such as `symbols`, `Matrix`, `sqrt`,
-`__import__` or `globals` does not break checks; if other code removes the
-package, the next Check installs it again.
-Answers are parsed by SymPy, which evaluates Python: input containing `__`
-is rejected, and interpreter state that an answer or a custom checker changes
-(`builtins`, standard streams, recursion limit, `sys.path`, working directory,
-CTM modules) is restored after each check, so other exercises on the page keep
-working. Grading still runs in the learner's browser and is not tamper-proof.
+A slow Check offers **Stop** after 20 seconds. Loading has its own timer: after
+180 seconds the page offers Stop, or reports a startup failure. Stop discards only the math worker involved; if ordinary
+math checks are waiting for that worker, they are cancelled too. The next
+Check starts a new worker. Interactive Python notebook variables and running
+programming exercises are unaffected. Change the check time with
+`math-exercise: {stop-after: 30}` (seconds), or for all CTM components with
+`ctm-assessment: {stop-after: 30}`.
 
-If the Pyodide extension restarts its runtime, the next Check sets SymPy up
-again, and a check that was running (also during SymPy's setup) is repeated
-once on the new runtime. With a runtime in a worker (pyodide-interaktiv), a
-check that takes longer than 20 s, for example an answer such as `9**9**9**9`,
-offers **Stop** (the time to load SymPy and packages is not counted; a load that has not finished after 180 s offers Stop, or ends with a message while Python is still starting), which restarts Python for the whole page; a stopped check (from
-any component's Stop) is not repeated, and checks waiting behind it are stopped too (the next Check runs on the restarted Python). Change the time with
-`math-exercise: {stop-after: 30}` (seconds), or for all CTM components of a
-project with `ctm-assessment: {stop-after: 30}`. Python running on the page itself cannot be interrupted; the
-page then has to be reloaded.
+Grading runs in the learner's browser; this separation prevents accidental
+interference between activities, not deliberate changes to browser-side grades.
 
 Python cells (pyodide-interaktiv) come with CTM Assessment. List only the
 package as the filter:

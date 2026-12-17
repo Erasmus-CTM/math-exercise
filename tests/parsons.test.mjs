@@ -225,7 +225,7 @@ async function settled(cell, started) {
   await new Promise(resolve => setTimeout(resolve, 50));
 }
 async function check(page, cell, py) {
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   const before = py.requests.length;
   cell.querySelector('.math-check-btn').click();
   await settled(cell, () => py.requests.length > before);
@@ -282,7 +282,7 @@ test('a custom checker receives the input by name with its keys and the JSON', a
   const kb = keyboard(page, cell);
   const requests = [];
   let pending = null;
-  page.window.mainPyodide = {
+  page.window.mathWorker = {
     loadPackage: async () => {},
     globals: { set: async (name, value) => { if (name === '_ctm_request') pending = value; } },
     runPythonAsync: async code => {
@@ -323,7 +323,7 @@ test('a page whose ctm-libs has no widget keeps the list of steps and says so; t
   assert.match(cell.querySelector('.math-parsons-missing').textContent, /drag-and-drop input could not load/);
   assert.equal(cell.querySelector('.math-parsons-missing').getAttribute('role'), 'alert');
   const py = nativeRuntime();
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   cell.querySelector('.math-check-btn').click();
   await new Promise(resolve => setTimeout(resolve, 300));
   assert.equal(py.requests.length, 0);
@@ -590,7 +590,7 @@ test('feedback uses the evidence of Check while the arrangement is unchanged, an
   assert.equal((await askFeedback(page, cell)).evidence.length, 0, 'no Check yet: no evidence');
   await check(page, cell, py);
   assert.ok(cell.querySelector('.math-feedback-area .math-fb-partial, .math-feedback-area .math-fb-wrong'), cell.querySelector('.math-feedback-area').innerHTML);
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   let request = await askFeedback(page, cell);
   assert.equal(request.evidence.length, 1);
   assert.match(request.evidence[0].text, /"status"/);
