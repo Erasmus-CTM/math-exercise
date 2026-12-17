@@ -106,6 +106,10 @@ function added(api) {
 }
 test('the page list gets SymPy for the modes that grade with it, the packages: option, and the checkers\' imports', {skip: !available && 'Quarto required'}, () => {
   const calls = added(4);
+  assert.deepEqual(calls.map(call => call.group), [
+    'math-exercise-equivalent', 'math-exercise-custom', 'math-exercise-drag',
+    'math-exercise-reasoning', 'math-exercise-generated', 'math-exercise-generated'
+  ]);
   assert.deepEqual(calls.map(call => [call.origin, call.packages || null, call.source || null]), [
     ['math-exercise equivalent packages', ['sympy'], null],
     ['math-exercise custom packages', ['networkx', 'sympy'], 'def check(response, symbols):\n    import numpy as np'],

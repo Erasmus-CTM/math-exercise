@@ -1,9 +1,4 @@
-// One page with the three Python components: pyodide-interaktiv cells, a py-exercise and a
-// math-exercise. The page lists the packages of all of them once; the shared worker loads each once.
-// A Run does not wait for another component's packages: pyodide-interaktiv's own packages are its start
-// stage, the rest of the list follows in the background, and a Check that needs one shares its download.
-// A page of exercises only has the whole list in the start stage. Chromium with real Pyodide, rendered by
-// Quarto; see preload-harness.mjs for what it needs.
+// Real mixed page: notebook context, fresh programming checks, private math graders.
 //
 //   CTM_LIBS_EXTENSION=<ctm-libs>/_extensions/ctm-libs  CTM_CHECKERS_EXTENSION=<ctm-checkers extension folder> \
 //   CTM_PYODIDE_INTERAKTIV_EXTENSION=<pyodide-interaktiv>/_extensions/pyodide-interaktiv \
@@ -26,14 +21,14 @@ const block = (kind, options, body) => '\n' + H.fence + '{' + kind + '}\n' + opt
 const PAGES = {
   // pyodide cells (numpy, matplotlib), a py-exercise (numpy, scipy) and a math-exercise (SymPy, numpy in a checker)
   'mixed': '---\ntitle: t\nlang: en\n---\n'
-    + cellIn('import numpy as np\nimport matplotlib.pyplot as plt\nplt.plot(np.arange(3))\nplt.show()', '#| canvas: false\n')
+    + cellIn('import numpy as np\nimport matplotlib.pyplot as plt\nnotebook_value = 17\nplt.plot(np.arange(3))\nplt.show()', '#| canvas: false\n')
     + block('py-exercise', ['label: total'], 'import numpy as np\nfrom scipy import stats\ndef total(values):\n    return int(np.sum(values))\n## TESTS ##\nassert total([1, 2, 3]) == 6')
     + block('math-exercise', ['label: eq'], 'For $3x+2=14$, enter $x=$ _[4].')
-    + block('math-exercise', ['label: cn', 'mode: custom', 'vars: x', 'checker: |', '  def check(response, symbols):', '      import numpy as np', '      return {"correct": True, "feedback": "ok"}'], 'Anything: $f(x)=$ ___[].'),
+    + block('math-exercise', ['label: cn', 'mode: custom', 'vars: x', 'checker: |', '  def check(response, symbols):', '      import numpy as np', '      from pathlib import Path', '      marker = Path("/tmp/math-check-scratch")', '      fresh = not marker.exists()', '      marker.write_text("ordinary scratch data")', '      return {"correct": fresh, "feedback": "ok"}'], 'Anything: $f(x)=$ ___[].'),
   // the same page without the pyodide-interaktiv cell: what the two exercises share is fetched once as well
   'exercises': '---\ntitle: t\nlang: en\n---\n'
     + block('py-exercise', ['label: total'], 'import numpy as np\ndef total(values):\n    return int(np.sum(values))\n## TESTS ##\nassert total([1, 2, 3]) == 6')
-    + block('math-exercise', ['label: cn', 'mode: custom', 'vars: x', 'checker: |', '  def check(response, symbols):', '      import numpy as np', '      return {"correct": True, "feedback": "ok"}'], 'Anything: $f(x)=$ ___[].')
+    + block('math-exercise', ['label: cn', 'mode: custom', 'vars: x', 'checker: |', '  def check(response, symbols):', '      import numpy as np', '      from pathlib import Path', '      marker = Path("/tmp/math-check-scratch")', '      fresh = not marker.exists()', '      marker.write_text("ordinary scratch data")', '      return {"correct": fresh, "feedback": "ok"}'], 'Anything: $f(x)=$ ___[].')
 };
 const failures = [], results = [];
 async function check(name, fn) { try { await fn(); console.log('ok   ' + name); } catch (error) { failures.push(name); console.log('FAIL ' + name + '\n' + (error.stack || error)); } }
@@ -54,20 +49,16 @@ const once = async handle => {
   }
 };
 
-await check('pyodide cells, a py-exercise and a math-exercise on one page: the Run waits for its own packages only, the union arrives once', async () => {
+await check('mixed page: notebook variables survive both kinds of exercise, and custom math checks start fresh', async () => {
   const h = await H.open(browser, site.base, 'mixed.html');
   const t = await H.whenReady(h);
   const atReady = fetched(h);
   results.push({label: 'mixed', ready: t, requests: h.log.requests.length, bytes: H.totalBytes(h.log), packages: atReady.length, packageBytes: H.sum(Object.values(H.fetchedPackages(h.log, packages)))});
-  // H1: ready follows pyodide_http, micropip and the pyodide-interaktiv cell's own closure (numpy, matplotlib); scipy (py-exercise)
-  // and SymPy (math-exercise) come after that, in the background.
-  // The background load starts as soon as stage 2 ends, so a first file of it may be in when the page notices that it is ready;
-  // what matters is that scipy and SymPy themselves (a second or more of downloading) are not.
   const own = names(['pyodide_http', 'micropip', 'numpy', 'matplotlib']);
-  assert.ok(own.every(name => atReady.includes(name)), 'the cell\'s own packages at ready');
-  assert.deepEqual(atReady.filter(name => ['scipy', 'sympy', 'mpmath'].includes(name)), [], 'the other components\' packages are not waited for');
+  assert.ok(own.every(name => atReady.includes(name)), 'the notebook package closure is loaded');
   // the pyodide-interaktiv cell, the py-exercise and both math-exercises are used
   const out = await H.run(h, 1);
+  await h.page.evaluate(() => { window.originalNotebook = mainPyodide; });
   assert.ok(out.images + out.canvases > 0, 'the plot');
   await h.page.evaluate(() => document.querySelector('.py-exercise-check').click());
   await h.page.waitForSelector('.py-exercise-all-passed', {timeout: 120000});
@@ -75,25 +66,30 @@ await check('pyodide cells, a py-exercise and a math-exercise on one page: the R
   await h.page.click('.math-check-btn');
   await h.page.waitForSelector('.math-exercise-cell .math-feedback-area .math-fb-ok', {timeout: 120000});
   assert.match(await h.page.evaluate(() => document.querySelector('.math-exercise-cell .math-feedback-area').innerText), /\u2713/, 'the math answer is marked right');
-  // the union is there in the end (the background load goes on after the Checks, or the Checks shared it), each file once
-  const union = names(['pyodide_http', 'micropip', 'numpy', 'matplotlib', 'scipy', 'sympy']);
-  for (let waited = 0; JSON.stringify(fetched(h)) !== JSON.stringify(union); waited += 250) {
-    if (waited > 120000) assert.deepEqual(fetched(h), union, 'the page\'s packages did not all arrive');
-    await h.page.waitForTimeout(250);
+  assert.equal(await h.page.evaluate(() => mainPyodide.runPythonAsync('notebook_value')), 17);
+  const custom = h.page.locator('.math-exercise-cell').nth(1);
+  for (const value of ['1','2']) {
+    await custom.locator('input,textarea').fill(value);
+    await custom.locator('.math-check-btn').click();
+    await custom.locator('.math-fb-ok').waitFor({timeout:120000});
   }
-  await h.page.waitForTimeout(500);
+  assert.equal(await h.page.evaluate(() => mainPyodide === window.originalNotebook), true);
+  assert.equal(await h.page.evaluate(() => mainPyodide.runPythonAsync('notebook_value')), 17);
   assert.deepEqual(h.log.errors, []);
-  await once(h); await h.context.close();
+  await h.context.close();
 });
 
-await check('a page without a pyodide-interaktiv cell: the exercises\' packages arrive once, in the start stage, before the first Check', async () => {
+await check('exercise-only page: neither exercise publishes a notebook worker', async () => {
   const h = await H.open(browser, site.base, 'exercises.html');
   await h.page.waitForSelector('.py-exercise-check');
-  await h.page.evaluate(async () => { const py = await MathExerciseRuntime.ensurePyodide(); await py.whenSetup; });
-  const atReady = fetched(h);
-  results.push({label: 'exercises', ready: h.elapsed(), requests: h.log.requests.length, bytes: H.totalBytes(h.log), packages: atReady.length, packageBytes: H.sum(Object.values(H.fetchedPackages(h.log, packages)))});
-  assert.deepEqual(atReady, names(['numpy', 'sympy']));
-  await once(h); await h.context.close();
+  await h.page.click('.py-exercise-check');
+  await h.page.waitForSelector('.py-exercise-all-passed', {timeout:120000});
+  await h.page.fill('.math-exercise-cell input, .math-exercise-cell textarea','1');
+  await h.page.click('.math-check-btn');
+  await h.page.waitForSelector('.math-fb-ok', {timeout:120000});
+  assert.equal(await h.page.evaluate(() => typeof globalThis.mainPyodide), 'undefined');
+  assert.deepEqual(h.log.errors, []);
+  await h.context.close();
 });
 
 await browser.close();

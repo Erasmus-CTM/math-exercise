@@ -37,7 +37,7 @@ async function pageRequest(attributes, answer, key, vars = 'x', mode = 'equivale
     <button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>`;
   const p = loadPage(html, {lang});
   const py = recordingRuntime(reply);
-  p.window.mainPyodide = py;
+  p.window.mathWorker = py;
   try {
     const cell = p.document.querySelector('#cell');
     const rendered = p.api.renderTaskText('Answer: _[' + key + ']', 'cell', vars, 'col', mode);

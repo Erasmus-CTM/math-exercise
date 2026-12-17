@@ -28,7 +28,7 @@ function recordingRuntime(result = { status: 'correct', score: 1 }) {
 test('a typed answer: every value of 0.10\'s globals, with their types', async () => {
   const p = loadPage('');
   const py = recordingRuntime();
-  p.window.mainPyodide = py;
+  p.window.mathWorker = py;
   const field = { value: ' 5.395 ', dataset: { answer: '5.40', vars: 'x y' } };
   const result = await p.api.checkField(field, 'numeric', { reject: 'x', tolerance: '', decplaces: '2', sigfigs: '', form: '',
     partialCredit: true, formCredit: 0.25 });
@@ -59,7 +59,7 @@ test('a custom checker: the response as an object, the variables and the checker
     <button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>`;
   const p = loadPage(html, { lang: 'en' });
   const py = recordingRuntime({ status: 'correct', score: 1, show_score: true, feedback: '', assessment: {} });
-  p.window.mainPyodide = py;
+  p.window.mathWorker = py;
   const cell = p.document.querySelector('#cell');
   const rendered = p.api.renderTaskText('Expression: _[] and _[]', 'cell', 'x', 'col', 'custom');
   p.api.setQuestionContent(cell.querySelector('.math-exercise-question'), rendered);

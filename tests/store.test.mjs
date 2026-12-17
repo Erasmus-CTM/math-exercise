@@ -61,6 +61,7 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   }};
   const py = {loadPackage: async () => {}};
   w.eval(readFileSync(new URL('runtime/pyodide-runtime.js', 'file://' + ctmLibs + '/'), 'utf8'));
+  w.CTMWorker = {start: async () => {runtimeCalls++; return Object.assign(py, {terminate() {}});}};
   Object.assign(w.MathExerciseRuntime, {trackInitialUI: promise => {initialUI.push(promise); return promise;}, ensurePyodide: async () => {runtimeCalls++; return py;},
     ensureGuard: async () => {}, ensureCheckers: async () => {}, stopCount: () => 0,
     whenSlow: () => () => {}, callCheckers: async (py, name, request) => JSON.stringify(typeof verdict === 'function' ? verdict(request) : verdict)});

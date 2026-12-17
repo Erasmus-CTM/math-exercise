@@ -127,6 +127,11 @@ async function open(page, provider = {}) {
           throw Error("Unexpected Python source execution");
         },
       };
+      window.__mathExerciseSlowCheckMs = 50;
+      Object.defineProperty(window, "CTMWorker", {
+        configurable: true, get: () => ({start: async () => Object.assign(py, {terminate() {}})}),
+        set: () => {},
+      });
       const stubs = {
         ensurePyodide: async () => py,
         ensureGuard: async () => {},
