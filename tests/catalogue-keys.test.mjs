@@ -9,7 +9,7 @@ import { LOCALE, runInContext } from './helpers/ctm-libs.mjs';
 const source = readFileSync(new URL('../_extensions/math-exercise/math-exercise.js', import.meta.url), 'utf8');
 const used = [...new Set([...source.matchAll(/\bL\.([A-Za-z]\w*)/g)].map(match => match[1]))];
 // A text that the page falls back from when an older ctm-libs lacks it (see say() in math-exercise.js).
-const optional = new Set(['resSummary', 'resNotChecked']);
+const optional = new Set(['resSummary', 'resNotChecked', 'errNotCheckable']);
 
 test('the catalogue has every text that math-exercise.js uses', () => {
   const context = {window: {}, console};

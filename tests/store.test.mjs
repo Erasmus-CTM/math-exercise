@@ -16,7 +16,7 @@ const ui = {sourceChanged: 'Source changed', variantChanged: 'Variant changed', 
 const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackFieldNumbered: n => 'Field ' + n,
   vecComponent: n => 'v' + n, dynamicMatCell: (name, row, col) => name + row + ',' + col,
   matCell: (row, col) => 'm' + row + ',' + col, resPartial: n => 'Partial ' + n, resScore: n => 'Score ' + n,
-  resSummary: (correct, total) => correct + ' of ' + total + ' correct', resNotChecked: 'Not checked'},
+  resSummary: (correct, total) => correct + ' of ' + total + ' correct', resNotChecked: 'Not checked', errNotCheckable: 'Please tell your teacher.'},
 {get: (object, key) => key in object ? object[key] : String(key)});
 
 function page({meta = {state: 'empty'}, question = '<input class="math-input" id="e-f1" data-answer="42">',
@@ -257,6 +257,53 @@ test('a text the checker refuses is that field\'s own zero; a stop or a failed l
   assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
   assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
   p.dom.window.close();
+});
+
+test('a field whose key cannot be checked is left out of the grade, not counted as zero; unreadable answers still are', async () => {
+  const badKey = 'This answer cannot be checked: the number cannot be read to the decimal places asked for.';
+  const verdict = request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'correct', score: 1};
+  for (const partial of [true, false]) {
+    const p = page({labels: ['a', 'b'], question: two, partial});
+    const [first, second] = p.cell.querySelectorAll('.math-input');
+    first.value = '42'; second.value = 'key';
+    p.verdict(verdict);
+    await check(p);
+    // One bad key and one correct answer: correct, not 0.5 (and not wrong without partial credit).
+    assert.deepEqual(p.events.at(-1), {status: 'correct', score: 1}, 'partial credit: ' + partial);
+    if (partial) assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 100/);
+    assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+    assert.match(p.cell.querySelector('.math-fb-err').textContent, /tell your teacher|Please tell/i);
+    assert.equal(p.cell.querySelector('.math-exercise-status').textContent, partial ? '1 of 1 correct. Score 100' : '1 of 1 correct.');
+    // The bad key beside a wrong answer: wrong, as that one field.
+    first.value = '4+';
+    p.verdict(request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'wrong', score: 0});
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'wrong', score: 0});
+    // The bad key beside a blank or an unreadable answer: nothing could be graded, so nothing is saved.
+    first.value = '';
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    first.value = '4+';
+    p.verdict(request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'error', message: 'broken'});
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    // Every field's key bad.
+    first.value = 'key';
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    p.dom.window.close();
+  }
+  // The aggregation itself: the left-out field is in neither the sum nor the total.
+  const q = page({labels: ['a']});
+  const aggregate = (results, options) => plain(q.w.__mathExerciseTestApi.aggregateResults(results, options));
+  const bad = {status: 'invalid', notCheckable: true};
+  assert.deepEqual(aggregate([{status: 'correct', score: 1}, bad], {partialCredit: true}),
+    {status: 'correct', score: 1, percent: 100, complete: true, correct: 1, count: 1});
+  assert.deepEqual(aggregate([{status: 'correct', score: 1}, {status: 'invalid'}], {partialCredit: true}),
+    {status: 'partial', score: 0.5, percent: 50, complete: true, correct: 1, count: 2});
+  assert.equal(aggregate([bad, bad], {partialCredit: true}).status, 'invalid');
+  assert.equal(aggregate([bad, {status: 'empty'}], {partialCredit: true}).status, 'invalid');
+  q.dom.window.close();
 });
 
 test('one aggregation gives the percentage and the saved grade', () => {

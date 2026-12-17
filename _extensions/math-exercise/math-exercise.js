@@ -229,6 +229,9 @@
       return L.errRuntime;
     if (/stopped by the learner/i.test(msg))
       return L.errStopped;
+    // The checker says the exercise itself cannot decide (the key cannot be read to the places asked for): not the learner's input.
+    if (L.errNotCheckable && /^This answer cannot be checked:/.test(msg))
+      return L.errNotCheckable;
     if (/SyntaxError/i.test(msg))
       return L.errSyntax;
     var nm = msg.match(/name ['"]([\w]+)['"] is not defined/);
@@ -828,8 +831,11 @@
   // from 0 to 1 and `percent` is the rounded score.
   function aggregateResults(results, options) {
     options = options || {};
+    // A field whose KEY cannot be checked (`notCheckable`) is the exercise's problem, not the learner's: it is left out of the
+    // grade, as zero and in the total alike. A blank or unreadable answer earns zero.
+    var graded = results.filter(function (result) { return !(result && result.notCheckable); });
     var checked = 0, correct = 0, total = 0;
-    results.forEach(function (result) {
+    graded.forEach(function (result) {
       var status = result && result.status;
       if (!/^(correct|partial|incorrect|dependent)$/.test(status)) return;   // blank, unreadable: zero
       checked++;
@@ -838,14 +844,14 @@
       if (status === 'correct') correct++;
       total += score;
     });
-    var score = checked ? total / results.length : 0;
+    var score = checked ? total / graded.length : 0;
     if (checked && !options.partialCredit && !options.custom && score < 1) score = 0;
     var status = !checked ? 'invalid' : score >= 1 ? 'correct' : score > 0 ? 'partial' : 'wrong';
     if (checked && options.custom) {
-      status = results[0].status === 'correct' ? 'correct' : results[0].status === 'partial' ? 'partial' : 'wrong';
+      status = graded[0].status === 'correct' ? 'correct' : graded[0].status === 'partial' ? 'partial' : 'wrong';
     }
     // `complete`: there is a grade to show (at least one field was checked).
-    return {status: status, score: score, percent: Math.round(100 * score), complete: checked > 0, correct: correct, count: results.length};
+    return {status: status, score: score, percent: Math.round(100 * score), complete: checked > 0, correct: correct, count: graded.length};
   }
 
   function structuredGroupStatus(assessment, name, axis, index) {
@@ -1522,6 +1528,8 @@
       var status = normalizedAssessmentStatus(result.status);
       if (!status && /^(rejected|not_exact|not_form)$/.test(result.status)) status = result.score > 0 ? 'partial' : 'incorrect';
       var value = { status: status || 'invalid' };
+      // The checker says the key cannot be checked (not the answer): kept apart from an answer that cannot be read.
+      if (result.status === 'error' && /^This answer cannot be checked:/.test(String(result.message || ''))) value.notCheckable = true;
       if (typeof result.score === 'number' && Number.isFinite(result.score)) value.score = result.score;
       var allowed = {};
       Object.keys(collectDynamicMatrixInputs(questionDiv)).forEach(function (name) {

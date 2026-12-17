@@ -360,6 +360,8 @@ noise, such as `0.1 + 0.2 - 0.3`, or an exact number that is zero though not sim
 | `decplaces: 2` | round both values to 2 decimal places, then compare (school rounding of the decimal value: 5.395 → 5.40, 0.125 → 0.13) |
 | `sigfigs: 3` | round both values to 3 significant figures, then compare (same school rounding) |
 
+Set one of the three. If you set more, only the first of `decplaces`, `sigfigs`, `tolerance` (in this order) is used, and the build warns about the others.
+
 ```yaml
 #| mode: numeric
 #| tolerance: 0.005
@@ -666,7 +668,10 @@ Partial credit is opt-in for built-in modes:
   does not make the saved result invalid. A field that cannot be read (a typing
   error such as `7+`) also earns zero and keeps its "could not read" message; the
   other fields keep their share. (An exercise where nothing could be checked, every field blank
-  or unreadable, is not an attempt and is not saved as one.)
+  or unreadable, is not an attempt and is not saved as one.) A field whose key
+  cannot be checked (the student sees "tell your teacher") is left out of the
+  grade altogether: it counts neither as zero nor in the total, so one such
+  field and one correct answer are saved as correct.
 - `set` uses `max(0, M − (S − M)) / E`, where `M` is the number of matched
   elements, `E` the number expected, and `S` the number submitted: each extra
   guess cancels one match. For an expected set of four, `1, 2` scores 0.5 and
