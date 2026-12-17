@@ -23,6 +23,23 @@
       .filter((entry) => have.includes(entry.split(/\s+/)[0]))
       .join(", ");
   }
+  // The grading options a generated problem keeps: the authored ones, with the kinds cut to the variables of the generated problem
+  // (a kind for a variable it does not have would stop every check), and the options most exercises do not use only when set.
+  function storedOptions(authored, spec) {
+    const options = Object.fromEntries(
+      gradingKeys
+        .filter(
+          (key) =>
+            authored[key] !== undefined &&
+            !(["varKinds", "checkDomain", "decimals"].includes(key) && (!authored[key] || authored[key] === "close")),
+        )
+        .map((key) => [key, authored[key]]),
+    );
+    const kinds = keptKinds(options.varKinds, spec.vars);
+    if (kinds) options.varKinds = kinds;
+    else delete options.varKinds;
+    return options;
+  }
   const modes = [
     "equivalent",
     "exact",
@@ -765,16 +782,7 @@
       valid(spec);
       spec = clone(spec);
       const authored = o.options();
-      spec.options = Object.fromEntries(
-        gradingKeys
-          .filter(
-            (key) =>
-              authored[key] !== undefined &&
-              // the options that most exercises do not use are kept only when set
-              !(["varKinds", "checkDomain", "decimals"].includes(key) && (!authored[key] || authored[key] === "close")),
-          )
-          .map((key) => [key, authored[key]]),
-      );
+      spec.options = storedOptions(authored, spec);
       spec.options.vecdir = cell.dataset.vecdir || "col";
       if (custom) {
         if (o.options().questionContext)
@@ -1267,6 +1275,10 @@
       if (spec.options)
         for (const [key, value] of Object.entries(spec.options))
           child.dataset[key] = String(value);
+      // (the kinds of the original cell were copied above: only those of the variables this problem has stay, also for a saved problem)
+      const kept = keptKinds(child.dataset.varKinds, spec.vars);
+      if (kept) child.dataset.varKinds = kept;
+      else delete child.dataset.varKinds;
       const label = node("p", undefined, "math-generated-label"),
         question = node("div", undefined, "math-exercise-question");
       question.innerHTML = rendered.html;
@@ -1529,5 +1541,5 @@
         ]),
     };
   }
-  root.MathSimilar = { attach };
+  root.MathSimilar = { attach, keptKinds, storedOptions };
 })(globalThis);

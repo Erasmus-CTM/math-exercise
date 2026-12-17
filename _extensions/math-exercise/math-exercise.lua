@@ -309,26 +309,32 @@ local function misspeltKind(word)
   end
   return nil
 end
+-- The same rule as the checker's: only the four lowercase words are kinds, and every other word is a variable. The build adds one help:
+-- a word that follows a variable in the same entry and looks like a kind (`x reals`, `x Real`) stops the build with the spelling to write,
+-- while a name of its own (`x, x_real`, `r, rel`, `inter`) stays a variable.
 local function parseVars(text, where)
   local names, kinds, order, last = {}, {}, {}, nil
   local seen = {}
-  for token in (text or ''):gsub(',', ' '):gmatch('%S+') do
-    local word = token:lower()
-    if KIND_WORDS[word] then
-      if not last then
-        fail(where .. ': in `vars`, the word `' .. token .. '` must stand after a variable, for example `x ' .. word .. '`.')
+  for entry in ((text or '') .. ','):gmatch('([^,]*),') do
+    local position = 0
+    for token in entry:gmatch('%S+') do
+      position = position + 1
+      if KIND_WORDS[token] then
+        if not last then
+          fail(where .. ': in `vars`, the word `' .. token .. '` must stand after a variable, for example `x ' .. token .. '`.')
+        end
+        if kinds[last] then
+          fail(where .. ': in `vars`, `' .. last .. '` has two kinds (`' .. kinds[last] .. '` and `' .. token .. '`). Write one kind for each variable, for example `x real, n integer`.')
+        end
+        kinds[last] = token
+      else
+        local close = position > 1 and (KIND_WORDS[token:lower()] and token:lower() or misspeltKind(token))
+        if close then
+          fail(where .. ': in `vars`, `' .. token .. '` is not a kind of number. Did you mean `' .. close .. '`? The kinds are real, positive, nonnegative and integer, written in lowercase after the variable: `vars: x real, n integer`.')
+        end
+        if not seen[token] then seen[token] = true; names[#names + 1] = token end
+        last = token
       end
-      if kinds[last] then
-        fail(where .. ': in `vars`, `' .. last .. '` has two kinds (`' .. kinds[last] .. '` and `' .. word .. '`). Write one kind for each variable, for example `x real, n integer`.')
-      end
-      kinds[last] = word
-    else
-      local close = misspeltKind(token)
-      if close then
-        fail(where .. ': in `vars`, `' .. token .. '` is not a kind of number. Did you mean `' .. close .. '`? The kinds are real, positive, nonnegative and integer, written after the variable: `vars: x real, n integer`.')
-      end
-      if not seen[token] then seen[token] = true; names[#names + 1] = token end
-      last = token
     end
   end
   for _, name in ipairs(names) do
@@ -1104,6 +1110,15 @@ local function buildExercise(el, state)
     end
   end
 
+  -- The options of API level 1.2 of ctm-checkers: an older ctm-checkers would ignore them and grade as before. The check comes first, so
+  -- that the clear message is the first one (the tests and the variants below would otherwise fail with a confusing one).
+  do
+    local _, usedKinds = parseVars(opts['vars'] or '', 'math-exercise: ' .. (opts['label'] or eid))
+    if usedKinds ~= '' or trimmed(opts['check-domain']) == 'true' or trimmed(opts['decimals']) == 'exact' then
+      ctm.checkers.require("math-exercise", "1.2")
+    end
+  end
+
   -- Tests opt into native build-time checking. They are never sent to the
   -- learner runtime; exercises without tests need no native Python. The
   -- script runs them in ctm-checkers (its wheel on PYTHONPATH).
@@ -1137,8 +1152,6 @@ local function buildExercise(el, state)
   local vars, varKinds = parseVars(varsText, 'math-exercise: ' .. (opts['label'] or eid))
   local checkDomain = (opts["check-domain"] == "true")
   local decimals  = opts["decimals"]  or "close"
-  -- The options of API level 1.2 of ctm-checkers: an older ctm-checkers would ignore them and grade as before.
-  if varKinds ~= "" or checkDomain or decimals == "exact" then ctm.checkers.require("math-exercise", "1.2") end
   local mode      = opts["mode"]      or "equivalent"
   local reject    = opts["reject"]    or ""
   local tolerance = opts["tolerance"] or ""

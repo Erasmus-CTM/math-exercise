@@ -109,6 +109,10 @@ test('the page tells the student the point, in their language', async () => {
   assert.match(texts[0], /Your answer is not defined at x = 1, y = 1\/2, but the correct answer is\./);
   assert.match(texts[1], /Your answer is defined at x = 1, but the correct answer is not\./);
   assert.match(texts[2], /Svaret ditt er ikke definert for x = 1, y = 1\/2, men det riktige svaret er det\./);
+  const approx = {status: 'wrong', score: 0, domain: {point: [['x', '\u2248 1.414'], ['y', '\u03c0/2']], answer_defined: false}};
+  const feedback = {};
+  await pageRequest({'check-domain': 'true', vars: 'x, y'}, 'x', 'x', 'x, y', 'equivalent', approx, 'en', feedback);
+  assert.match(feedback.text, /not defined at x \u2248 1\.414, y = \u03c0\/2, but the correct answer is\./);
   assert.match(texts[3], /Deine Antwort ist bei x = 1 definiert, die richtige Antwort aber nicht\./);
 });
 
@@ -116,6 +120,28 @@ test('a refusal because of the domain names the point', async () => {
   const request = await pageRequest({'check-domain': 'true'}, '(x^2-1)/(x-1)', 'x+1');
   const result = grade(request);
   assert.deepEqual(result.domain, {point: [['x', '1']], answer_defined: false});
+});
+
+// ---- a generated practice problem -------------------------------------------------------------------------------------------------
+
+test('a generated problem keeps only the kinds of its own variables', async () => {
+  await import('../_extensions/math-exercise/math-similar.js');
+  const {keptKinds, storedOptions} = globalThis.MathSimilar;
+  assert.equal(keptKinds('x real, n integer', 'x n'), 'x real, n integer');
+  assert.equal(keptKinds('x real, n integer', 'n, t'), 'n integer');
+  assert.equal(keptKinds('x real, n integer', 't'), '');
+  assert.equal(keptKinds('', 'x'), '');
+  assert.equal(keptKinds(undefined, 'x'), '');
+  assert.equal(keptKinds('x real', ['x']), 'x real');
+  assert.equal(keptKinds('xy real', 'x'), '');
+  const authored = {mode: 'equivalent', varKinds: 'x real, n integer', checkDomain: true, decimals: 'exact', reject: ''};
+  // the stored problem: the kinds of the variables it has, and no key for the kinds when none is left
+  assert.deepEqual(storedOptions(authored, {vars: 'n t'}), {varKinds: 'n integer', checkDomain: true, decimals: 'exact', reject: ''});
+  const renamed = storedOptions(authored, {vars: 't'});
+  assert.ok(!('varKinds' in renamed), JSON.stringify(renamed));
+  assert.equal(renamed.checkDomain, true);
+  // an exercise without the options stores none of them
+  assert.deepEqual(storedOptions({reject: '', checkDomain: false, decimals: 'close'}, {vars: 'x'}), {reject: ''});
 });
 
 // ---- Quarto -----------------------------------------------------------------------------------------------------------------------
@@ -181,6 +207,25 @@ for (const [vars, message] of [
     assert.ok(output.includes(message), output);
   });
 }
+
+test('names that look like kinds stay variables, and only a word after a variable is a misspelt kind', {skip: !available && 'Quarto is not available'}, () => {
+  const {result, output, html} = render(page(
+    exercise('a', ['vars: x, x_real'], 'Simplify: _[x].') + exercise('b', ['vars: r, rel'], 'Simplify: _[r].')
+    + exercise('c', ['vars: inter'], 'Simplify: _[inter].') + exercise('d', ['vars: Real'], 'Simplify: _[Real].')
+    + exercise('e', ['vars: theta, realx, rea'], 'Simplify: _[theta].')));
+  assert.equal(result.status, 0, output);
+  const dom = new JSDOM(html);
+  try {
+    const vars = label => dom.window.document.querySelector(`[data-label="${label}"]`).getAttribute('data-vars');
+    assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map(vars), ['x, x_real', 'r, rel', 'inter', 'Real', 'theta, realx, rea']);
+    assert.equal(dom.window.document.querySelectorAll('[data-var-kinds]').length, 0);
+  } finally {
+    dom.window.close();
+  }
+  const capital = render(page(exercise('bad', ['vars: x Real'], 'Simplify: _[x].')));
+  assert.notEqual(capital.result.status, 0);
+  assert.ok(capital.output.includes('is not a kind of number. Did you mean `real`?'), capital.output);
+});
 
 test('decimals: another value stops the build', {skip: !available && 'Quarto is not available'}, () => {
   const {result, output} = render(page(exercise('bad', ['vars: x', 'decimals: exakt'], 'Simplify: _[x].')));

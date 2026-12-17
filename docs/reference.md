@@ -659,18 +659,20 @@ Write the kind after the variable, and the correct answer and the student's answ
 
 ```
 #| vars: x real
+#| reject: sqrt(x^2)
 Simplify $\sqrt{x^2}$ for real $x$: _[Abs(x)].
 ```
 
 The kinds are `real`, `positive`, `nonnegative` and `integer`. Each stands directly after its variable, and the entries are separated by commas or spaces: `vars: x positive, n integer, y`. Here `y` has no kind.
 With `x positive`, the answer `x` is accepted for `sqrt(x^2)`. This is different from the `assume_pos=true` setting of the step-by-step input (see [equiv.md](equiv.md)) and from Maxima's `assume(...)` in STACK question code; they work on other inputs.
 Only equivalence uses the kind. `reject`, `mode: exact` and `form` look at how the answer is written, with no kind, so the student's `sqrt(x^2)` is still caught by `reject: sqrt(x^2)` and still not an exact copy of `Abs(x)`.
-A kind word with no variable before it, two kinds for one variable and a misspelt kind (`x reals`) stop the build and say what to write.
+Only these four lowercase words are kinds; every other name is a variable, as before. A kind word with no variable before it, two kinds for one variable and a misspelt kind after a variable (`x reals`, `x Real`) stop the build and say what to write.
 
 **`check-domain: true`: the same real values.** An ordinary check accepts `(x^2-1)/(x-1)` for `x+1`, because they are equal wherever both are defined. That suits a task that asks the student to simplify.
 If the domain is part of the task, add `check-domain: true`: the answer must also be defined at the same real values as the correct answer, and `(x^2-1)/(x-1)` is then not accepted for `x+1`.
-The student is told where it differs: "Your answer is not defined at x = 1, but the correct answer is." The check looks at the places where a fraction, a root or a logarithm stops being defined, on the whole real line.
-It cannot prove that two domains are equal. It can miss a zero that it does not find: one where the expression does not change sign (`cos(x-1/3)-1`), or in a polynomial of degree above 24. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. A matrix or a set has no domain check.
+The student is told where it differs, at the difference nearest to 0: "Your answer is not defined at x = 1, but the correct answer is." A point is written exactly when it is simple (`1`, `-7/13`, `π/2`) and as a decimal with "≈" otherwise (`x ≈ 1.414`).
+The check looks at the places where a fraction, a root or a logarithm stops being defined. It finds them exactly for a fraction of polynomials (up to degree 24), on the whole real line. For any other expression it looks for a change of sign: closely between -30 and 30, more coarsely out to 300, and out to 3000 when the expression has `exp` or `log`.
+It cannot prove that two domains are equal. It misses a place that it does not find: one where the expression touches 0 without changing sign (`cos(x-1/3)-1`), one beyond that range, or one in a very large expression. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. A matrix or a set has no domain check.
 
 **`decimals: exact`: the exact value.** By default (`decimals: close`) a decimal that agrees with the correct answer to about ten digits is accepted, so `0.33333333333` is accepted for `1/3`. That suits an answer from a measurement.
 If the task asks for the exact value, write `decimals: exact`: a decimal is accepted only when it is exactly the value (`0.5` for `1/2`). It does not ask for a particular way of writing the answer; for that, use `mode: exact` or `form`.

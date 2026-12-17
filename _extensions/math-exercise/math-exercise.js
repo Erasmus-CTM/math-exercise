@@ -911,7 +911,7 @@
   function domainNote(res) {
     var d = res && res.domain;
     if (!d || !Array.isArray(d.point) || !d.point.length) return '';
-    var point = d.point.map(function (pair) { return escHtml(String(pair[0])) + ' = ' + escHtml(String(pair[1])); }).join(', ');
+    var point = d.point.map(function (pair) { var v = String(pair[1]); return escHtml(String(pair[0])) + (v.charAt(0) === '\u2248' ? ' \u2248 ' + escHtml(v.slice(1).trim()) : ' = ' + escHtml(v)); }).join(', ');
     var gap = L.resDomainGap, extra = L.resDomainExtra;
     var text = d.answer_defined
       ? (typeof extra === 'function' ? extra(point) : 'Your answer is defined at ' + point + ', but the correct answer is not.')
