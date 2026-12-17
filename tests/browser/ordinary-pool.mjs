@@ -35,6 +35,8 @@ try {
  const cell='[data-label="pool"]',input=cell+' input.math-input',next=cell+' .math-pool-reload';
  const stored=p=>p.evaluate(()=>JSON.parse(localStorage.getItem(CTMStore.key('pool'))));
  const context=await browser.newContext();let page=await open(context);assert.equal((await stored(page)).variant.n,1);
+ assert.equal(await page.locator(cell+' .math-exercise-controls .math-pool-reload').isVisible(),true);
+ assert.equal(await page.locator(cell+' .math-variant-number').isVisible(),false);
  await page.locator(input).fill('2');await page.locator(cell+' .math-check-btn').click();await page.waitForFunction(()=>requests.length===1&&!document.querySelector('[data-label="pool"] .math-check-btn').disabled);assert.equal((await stored(page)).result.status,'correct');const before=await stored(page);
  page.once('dialog',d=>d.dismiss());await page.locator(next).click();assert.deepEqual(await stored(page),before);assert.equal(await page.evaluate(()=>accepted.length),0);
  page.once('dialog',d=>d.accept());await page.locator(next).click();assert.equal((await stored(page)).variant.n,2);assert.equal((await stored(page)).result,undefined);assert.equal(await page.locator(input).inputValue(),'');assert.equal(await page.evaluate(()=>accepted.length),1);

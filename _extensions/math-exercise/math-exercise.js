@@ -1526,12 +1526,18 @@
     var reloadBtn    = cell.querySelector('.math-pool-reload');
     var variantLabel = null, variantAnnouncement = null;
     var variantUI = L;
-    if (catalogReview && reloadBtn) reloadBtn.disabled = true;
-    if (chooser && reloadBtn) {
-      reloadBtn.textContent = variantUI.newVariant || 'New variant';
+    if (reloadBtn && poolTasks) {
+      reloadBtn.classList.add('ctm-version-switch');
+      reloadBtn.textContent = variantUI.newVariant || 'Try another version';
       reloadBtn.title = reloadBtn.textContent;
-      reloadBtn.disabled = poolTasks.length < 2;
-      variantLabel = document.createElement('span'); variantLabel.className = 'math-variant-number';
+      reloadBtn.hidden = catalogReview || poolTasks.length < 2;
+      reloadBtn.disabled = reloadBtn.hidden;
+      var actions = cell.querySelector('.math-exercise-controls');
+      if (actions) actions.appendChild(reloadBtn);
+    }
+    if (chooser && reloadBtn) {
+      // Preserve the stable number for saved answers and the live announcement.
+      variantLabel = document.createElement('span'); variantLabel.className = 'math-variant-number'; variantLabel.hidden = true;
       variantAnnouncement = document.createElement('span'); variantAnnouncement.className = 'visually-hidden math-variant-announcement';
       variantAnnouncement.setAttribute('role', 'status'); variantAnnouncement.setAttribute('aria-live', 'polite');
       reloadBtn.after(variantLabel, variantAnnouncement);

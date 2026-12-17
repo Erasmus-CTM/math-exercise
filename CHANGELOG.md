@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Try another version** sits with the actions below the exercise. The page still remembers the selected version without displaying its number.
+
 - **A later custom check can start faster.** After the first custom check loads its packages, editing a custom answer can prepare one unused Python worker. It waits for Check before running the checker, handles one attempt and stops. A spare expires after 30 seconds or on leaving the page.
 - **Check the translated status markers of a dynamic matrix.** The shared catalogue gives the matrix status texts, for example "Column 2: depends on the others", in the page’s language. `docs/reference.md` lists where the shared labels are described. Needs the ctm-libs with translated status texts. Tests: `tests/accessible-names-render.test.mjs` (English and Norwegian).
 

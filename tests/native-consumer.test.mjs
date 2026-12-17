@@ -109,7 +109,7 @@ test('native Markdown stays text and custom requests carry exact context, never 
  p.close();
 });
 test('cancel does not advance/persist seen; accepted change clears old grades, announces and focuses',async()=>{
- const p=page({lang:'de'});assert.equal(p.element.querySelector('.math-pool-reload').textContent,'Neue Variante');
+ const p=page({lang:'de'});assert.equal(p.element.querySelector('.math-pool-reload').textContent,p.w.CTMLocales.table('math-exercise','de').newVariant);
  p.field().value='2/3';await check(p);const before=p.local();assert.equal(p.stored().result.status,'correct');
  const accepted=[];p.element.addEventListener('math-exercise:variant-accepted',event=>accepted.push(plain(event.detail)));
  const resets=[];p.w.document.addEventListener('ctm:store-clear',event=>resets.push(plain(event.detail)));
@@ -157,6 +157,7 @@ test('save disabled uses choice-only session state and enabling saving persists 
 });
 test('handwritten pools share stable choice without native grading; legacy generated HTML retains its renderer',()=>{
  let p=page({pool:true});assert.equal(p.element.querySelector('.math-variant-number').textContent,'Variant 2');
+ assert.equal(p.element.querySelector('.math-variant-number').hidden,true);
  const local=p.local();p.close();p=page({pool:true,local,query:''});assert.equal(p.stored().variant.n,2);assert.equal(p.runtime,0);p.close();
  const legacy=record();legacy.question='<strong>Legacy HTML</strong> _[2/3]';
  p=page({records:[legacy],legacy:true});assert.equal(p.element.querySelector('strong').textContent,'Legacy HTML');p.close();
