@@ -72,6 +72,7 @@
         loadTimeout: runtime.loadTimeout,
         background: {optional: warmSympy ? ['sympy'] : []},
         onFailure: function (error) {
+          if (prepared === session) takePrepared();
           if (normalSession === session) normalSession = null;
           endSession(session, error);
         }
@@ -106,10 +107,38 @@
     attempt.stopped = true;
     endSession(attempt.session, cancelledError());
   }
+  // Only after a successful setup, overlap the next setup with editing.
+  // No teacher checker, answer or exercise-specific import reaches a spare.
+  var prepared = null, customReady = false;
+  var initialized = new WeakSet();
+  function takePrepared() {
+    var session = prepared;
+    prepared = null;
+    if (session) clearTimeout(session.expiry);
+    return session;
+  }
+  function releasePrepared() {
+    endSession(takePrepared(), new Error('Unused maths worker released'));
+  }
+  function prepareWhileEditing() {
+    if (!customReady || prepared || document.hidden) return;
+    var session = prepared = startSession();
+    session.ready = session.ready.then(async function (py) {
+      await initializeSympy(py);
+      return py;
+    });
+    session.ready.catch(function () {
+      if (prepared === session) releasePrepared();
+    });
+    session.expiry = setTimeout(function () {
+      if (prepared === session) releasePrepared();
+    }, 30000);
+  }
+  window.addEventListener?.('pagehide', releasePrepared);
   async function runPrivate(run, attempt) {
     attempt = attempt || {};
     if (attempt.stopped) throw cancelledError();
-    var session = attempt.session = startSession();
+    var session = attempt.session = takePrepared() || startSession();
     try {
       return await Promise.race([session.ready.then(run), session.cancelled]);
     } finally {
@@ -231,11 +260,13 @@
   }
   // Install ctm-checkers into this worker, never into the notebook.
   async function initializeSympy(py) {
+    if (initialized.has(py)) return;
     await globalThis.MathExerciseRuntime.transaction(py, async function () {
       await py.loadPackage('sympy');
       await globalThis.MathExerciseRuntime.ensureGuard(py);
     });
     await globalThis.MathExerciseRuntime.ensureCheckers(py);
+    initialized.add(py);
   }
 
   // ---------------------------------------------------------------------------
@@ -1217,6 +1248,7 @@
     }
     return runPrivate(async function (py) {
       await prepareCustom(py, opts);
+      customReady = true;
       var request = {
         response: response,
         ...(opts.generated ? {generated: true, learner: true} : {}),
@@ -2182,6 +2214,9 @@
         target.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
     });
 
+    if (mode === 'custom') questionDiv.addEventListener('input', function (event) {
+      if (event.isTrusted && !checkBtn.disabled) prepareWhileEditing();
+    });
     questionDiv.addEventListener('input', clearAssessmentAfterResize);
     checkBtn.addEventListener('click', runCheck);
     attachKeyListeners();
@@ -2437,6 +2472,7 @@
       checkField: checkField,
       checkCustom: checkCustom,
       stopNormal: stopNormal,
+      prepareWhileEditing: prepareWhileEditing,
       notifyExternalLayout: notifyExternalLayout,
       scheduleExternalLayout: scheduleExternalLayout,
     };

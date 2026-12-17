@@ -81,6 +81,10 @@ async function check(handle, build, scenario, trial, stage, iteration, collect=t
   const before=await page.evaluate(()=>({events:__workerBench.events.length,workers:__workerBench.workers.length}));
   const values=['4','2+2','8/2','4'];
   await page.locator('.math-input').fill(values[iteration%values.length]);
+  // Keep the first and last repeats immediate. On the middle repeat
+  // both builds have the same editing pause before Check.
+  if(stage==='same-page-repeat'&&iteration===2)await page.waitForTimeout(thinkMs);
+  const atClick=await page.evaluate(()=>__workerBench.workers.length);
   await page.locator('.math-check-btn').click();
   try {
     await page.waitForFunction(n=>__workerBench.events.length===n+1 ||
@@ -96,19 +100,23 @@ async function check(handle, build, scenario, trial, stage, iteration, collect=t
   assert.ok(Number.isFinite(metrics.event.click)&&metrics.event.t>=metrics.event.click);
   if(build==='fresh'){
     assert.equal(metrics.notebookPublished,false,'standalone math must not publish the notebook worker');
-    if(scenario!=='ordinary')assert.equal(metrics.workers-before.workers,1,'each custom Check must start one fresh worker');
+    if(scenario!=='ordinary'){
+      assert.equal(metrics.workers-before.workers,1,'one new worker per custom answer and Check');
+      if(stage==='same-page-repeat'&&iteration===2)assert.equal(atClick-before.workers,1,'editing prepares the unused worker');
+    }
     else if(stage==='same-page-repeat')assert.equal(metrics.workers-before.workers,0,'ordinary repeats must reuse the grader');
   }
   assert.deepEqual(errors,[]);
-  const row={build,scenario,trial,stage,iteration,checkMs:metrics.event.t-metrics.event.click,
-    uiMs:handle.uiMs,workerCount:metrics.workers,workersStartedDuringCheck:metrics.workers-before.workers,external:[...new Set(external)]};
+  const measuredStage=stage==='same-page-repeat'&&iteration===2?'repeat-after-edit':stage;
+  const row={build,scenario,trial,stage:measuredStage,iteration,checkMs:metrics.event.t-metrics.event.click,
+    uiMs:handle.uiMs,workerCount:metrics.workers,workersDuringEdit:atClick-before.workers,workersStartedDuringCheck:metrics.workers-atClick,external:[...new Set(external)]};
   if(collect){samples.push(row);console.log(JSON.stringify(row));}
 }
 function quantile(a,p){const sorted=[...a].sort((a,b)=>a-b);const k=(sorted.length-1)*p;
   return sorted[Math.floor(k)]+(sorted[Math.ceil(k)]-sorted[Math.floor(k)])*(k%1);}
 function writeReport(){
   const groups=[];
-  for(const scenario of scenarios)for(const stage of ['cold-first','same-page-repeat','warm-cache-new-page'])for(const [build] of builds){
+  for(const scenario of scenarios)for(const stage of ['cold-first','same-page-repeat','repeat-after-edit','warm-cache-new-page'])for(const [build] of builds){
     const rows=samples.filter(s=>s.scenario===scenario&&s.stage===stage&&s.build===build);
     if(!rows.length)continue;
     // Use each trial's median, so repeated checks are not treated as independent browser starts.
@@ -117,9 +125,9 @@ function writeReport(){
   }
   const fmt=n=>Math.round(n).toString();
   const md=['# Maths worker benchmark','',metadata.complete?'Complete run.':'**Incomplete run: do not use as final performance results.**','',
-    'Click to correct feedback event (milliseconds), using the same pinned browser, dependencies and local CDN for both builds. The first check starts after a fixed '+thinkMs+' ms think time. Each trial has its own browser context; warm reloads retain its cache. Repeats use each trial’s median; ranges are across independent trials.','',
+    'Click to correct feedback event (milliseconds), using the same pinned browser, dependencies and local CDN for both builds. The first check starts after a fixed '+thinkMs+' ms think time. Each trial has its own browser context; warm reloads retain its cache. Same-page repeats use each trial’s median of two immediate checks. The separate repeat-after-edit row allows 1500 ms before clicking Check. Transfer totals include all three repeats. Timing ranges are across independent trials.','',
     '| Exercise | Scenario | Trials | Baseline median (range) | Fresh median (range) | Change |','|---|---|---:|---:|---:|---:|'];
-  for(const scenario of scenarios)for(const stage of ['cold-first','same-page-repeat','warm-cache-new-page']){
+  for(const scenario of scenarios)for(const stage of ['cold-first','same-page-repeat','repeat-after-edit','warm-cache-new-page']){
     const b=groups.find(g=>g.scenario===scenario&&g.stage===stage&&g.build==='baseline'),f=groups.find(g=>g.scenario===scenario&&g.stage===stage&&g.build==='fresh');
     if(!b||!f)continue;
     const paired=[...new Set(samples.filter(s=>s.scenario===scenario&&s.stage===stage&&s.build==='baseline').map(s=>s.trial))].flatMap(trial=>{
