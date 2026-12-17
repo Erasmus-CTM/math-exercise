@@ -1,5 +1,7 @@
 # math-exercise: Make mathematics something students can try
 
+New documentation (draft): [https://erasmus-ctm.github.io/ctm-assessment/docs/math/](https://erasmus-ctm.github.io/ctm-assessment/docs/math/)
+
 Add questions to your Quarto notes that students can answer and check immediately. Use a missing value, an algebraic expression, a vector, a matrix or a construction on a diagram. Optional AI feedback can help students decide what to try next.
 
 [Try a mathematics activity](https://erasmus-ctm.github.io/math-exercise/) · [Authoring guide](docs/authoring.md)

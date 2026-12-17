@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The READMEs link to the new documentation site, and a stale statement is fixed** (documentation only, no change to the code). The README and docs/README point to the new documentation (draft). `docs/graph-editor.md` lists only `ctm-assessment` as the filter, as the other guides do.
 - **Review of generated variants by an AI agent, and the approval level `agent`.** `approval` now has three levels: `required` (the default; a person's approval),
   `agent` (a person's or an agent's approval) and `optional` (unchanged). `question-variants.py` takes the levels from ctm-checkers (`history.APPROVAL_LEVELS`) and
   names them when it meets another value, where it used to say only "invalid approval/render mode". New commands let an agent judge the variants without an API key:
