@@ -245,3 +245,50 @@ print('isolated')
     assert.match(r.stdout, /isolated/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('editing can prepare only one unused worker and each custom check consumes one', async () => {
+  const log = []; let starts = 0;
+  const {window, api} = load({CTMWorker:{start:async()=>{
+    const name = String(++starts), py = fakeRuntime(name, log);
+    py.terminate = () => log.push(name + ':terminated');
+    return py;
+  }}});
+  const check = () => api.checkCustom({kind:'expressions',raw:['1'],inputs:{}},
+    {checker:'def check(response, symbols): return True',packages:['numpy']});
+  api.prepareWhileEditing();
+  await check();
+  assert.equal(starts, 1);
+  api.prepareWhileEditing(); api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(log.filter(x=>x.startsWith('2:')), ['2:load:sympy','2:install']);
+  await Promise.all([check(),check()]);
+  assert.equal(starts, 3);
+  for (const name of ['2','3']) assert.deepEqual(log.filter(x=>x.startsWith(name+':')),
+    ['load:sympy','install','load:numpy','check','terminated'].map(x=>name+':'+x));
+  api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  window.dispatch('pagehide');
+  assert.equal(log.at(-1),'4:terminated');
+  await check();
+  assert.equal(starts,5);
+});
+
+test('a worker that fails after preparation cannot consume the next Check', async () => {
+  const log = [], starts = [];
+  const {api} = load({CTMWorker:{start:async options=>{
+    starts.push(options);
+    const name = String(starts.length), py = fakeRuntime(name, log);
+    py.terminate = () => log.push(name + ':terminated');
+    return py;
+  }}});
+  const check = () => api.checkCustom({kind:'expressions',raw:['1'],inputs:{}},
+    {checker:'def check(response, symbols): return True'});
+  await check();
+  api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(log.at(-1),'2:install');
+  starts[1].onFailure(new Error('lost prepared worker'));
+  await check();
+  assert.equal(starts.length,3);
+  assert.deepEqual(log.filter(x=>x.endsWith(':check')),['1:check','3:check']);
+});

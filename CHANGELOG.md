@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A later custom check can start faster.** After the first custom check loads its packages, editing a custom answer can prepare one unused Python worker. It waits for Check before running the checker, handles one attempt and stops. A spare expires after 30 seconds or on leaving the page.
 - **Check the translated status markers of a dynamic matrix.** The shared catalogue gives the matrix status texts, for example "Column 2: depends on the others", in the page’s language. `docs/reference.md` lists where the shared labels are described. Needs the ctm-libs with translated status texts. Tests: `tests/accessible-names-render.test.mjs` (English and Norwegian).
 
 - **A blank field in a partial-credit exercise is saved as zero, as it is shown.** With two fields, one correct and one blank, the page showed 50 % but saved no result at all (the blank field made the saved result invalid). The score on the screen and the saved result now come from one function (`aggregateResults`): a blank field is a valid field worth zero, and a field that cannot be read (such as `7+`) also earns zero and keeps its message, and the saved result is invalid only when no field could be checked at all (every field blank or unreadable). An exercise with no answer at all is still not an attempt and is not saved. Without partial credit, a blank field now saves the exercise as wrong (it was not saved). Tests: `tests/store.test.mjs`, `tests/browser/answer-checking.spec.mjs` (the displayed score, the saved record and the restored page agree).
