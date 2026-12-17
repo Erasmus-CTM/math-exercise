@@ -10,6 +10,19 @@
   another value of `decimals` stop the build with a message that says what to write; a value other than `true` or `false` for `check-domain` warns (a strict build stops). A page that uses them needs ctm-checkers API 1.2 and says so otherwise.
   A similar practice problem stores only the kinds of the variables it has (so a renamed variable never leaves a kind behind), and the model is told. A point that is not exact is written with "≈" (`x ≈ 1.414`), with the decimal comma on a Norwegian or German page. Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
   Tests: `tests/assume-domain-exact-value.test.mjs`.
+
+- **Two exercises with the same generated label stop the build, and the setup is described in one table.** A generated exercise keeps its review history in
+  `_variants/<label>.yml`, one file per label for the whole project, so two pages (or a math exercise and a STACK card) with the same label
+  shared one history and mixed up their approvals. `question-variants.py` now stops before anything is generated or saved and names both places
+  ("The label ... is used by more than one question ... Rename the label in one of them"); histories saved before keep their approvals and are
+  marked with their page the next time they are saved. The same exercise on several pages (the same block text) is one question and may share its history; a translated copy is another exercise and needs its own label. The check reads every page Quarto builds, `.md` pages included, and a profile file never hides pages from it. The label option and the docs now say "unique in the project", not "unique on the page".
+  The option list describes both forms of `tests` (a list of cases, or Python). `docs/installation.md` has one table of what the build needs
+  (Python 3.12 recommended, PyYAML 6, SymPy 1.13.3) with `python3 -m pip` and `python3 -c` commands (`python` on Windows) that match the interpreter the build runs, and the README links to it instead of saying "Python 3 and PyYAML".
+  Needs the ctm-checkers with `ctm_variants.identity`; with an older one the check is skipped. A history that records its page can be read only by that ctm-checkers or newer, so move the CTM Assessment pins together. The `tests` example names its case `model answer`. Tests: `tests/test_variant_label_per_project.py`,
+  `tests/test_options.py`.
+
+- **A dynamic matrix cell has a singular name in the page's language.** The Lua and JavaScript renderers and feedback use the ctm-libs catalogue text `matrixCell`, for example "B, row 1, column 2", instead of the plural size-control words. Needs ctm-libs with `matrixCell`. Tests: `tests/accessible-names-render.test.mjs` and `tests/store.test.mjs`.
+
 - **Two rounding options on one exercise are reported, and an exercise that cannot check an answer says so.** (1) In numeric mode only one of `decplaces`, `sigfigs` and `tolerance` is used, in that order, and the others were ignored without a word. The build now warns, for example "decplaces and tolerance are both set; only decplaces is used. Remove the other." (`ctm-assessment: strict: true` stops on it, as on any warning). (2) When the checker reports that the teacher's answer cannot be read to the decimal places or figures asked for ("This answer cannot be checked: ..."), the student sees "This exercise cannot check answers at this precision. Please tell your teacher." instead of "The input could not be processed", which blamed the student. Other input errors keep the generic text. The new text is `errNotCheckable` in the ctm-libs catalogue (English, German, Bokmål); with an older ctm-libs the generic text stays. Tests: `tests/option-names.test.mjs`, `tests/not-checkable.test.mjs`.
 
 - **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message

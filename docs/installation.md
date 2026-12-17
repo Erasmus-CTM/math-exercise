@@ -53,6 +53,34 @@ reference without its block) stops rendering with a message. Before 0.9.0
 these messages were printed but the render continued and published a broken
 exercise.
 
+## What the build needs
+
+Most pages need nothing on your computer beyond Quarto. You need Python when
+you generate variants (`#| variables:`) or test an exercise (`#| tests:`).
+Install it once, with the packages in this table:
+
+| What | Version | Why |
+|---|---|---|
+| Python | 3.12 (recommended: the tests run on it). The checker library supports 3.9 and newer. | Runs the build-time tools. |
+| PyYAML | 6 or newer | Reads the declarative `tests:` lists and the project settings (`_quarto.yml`) that the label check reads. |
+| SymPy | 1.13.3 | The version students' browsers use. A newer one can grade an edge case differently. |
+
+```sh
+python3 -m pip install pyyaml sympy==1.13.3
+```
+
+To check the installation, run:
+
+```sh
+python3 -c "import sympy, yaml; print(sympy.__version__)"
+```
+
+It should print `1.13.3`. The build runs `python3` on macOS and Linux and
+`python` on Windows, so on Windows write `python` (or `py -3`) in both
+commands. If the build cannot find this Python, set the environment variable
+`MATH_EXERCISE_PYTHON` to the full path of the Python you installed the
+packages into.
+
 ---
 
 ## Feedback setup

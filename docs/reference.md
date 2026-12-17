@@ -70,7 +70,7 @@ generated labels. The same label is the field's accessible name (its
 question with several vectors or matrices, a name also gives the number of its
 answer (in the order of the markers): `Answer field 2, Component 1`, and
 `Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
-named by ctm-libs, as `A, Rows 1, Columns 2`.
+named by ctm-libs from the catalogue text `matrixCell`, as `A, row 1, column 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
@@ -141,7 +141,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `sigfigs` | integer | — | only for `mode: numeric`: round both sides to N significant figures before comparing |
 | `form` | `factored` / `expanded` / `single_fraction` / `lowest_terms` | — | representation additionally required for correctness — only for `mode: equivalent`/`exact` |
 | `checker` | multiline Python | — | trusted author checker for `mode: custom`; define `check(response, symbols)` |
-| `tests` | multiline Python or `.py` path | — | optional build-time assertions; define `test(check, symbols)` |
+| `tests` | list of cases, multiline Python or `.py` path | — | optional build-time checks: a list of cases (name, answers, expected result), or Python that defines `test(check, symbols)`; see [Tests owned by an exercise](question-tests.md) |
 | `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
@@ -528,8 +528,8 @@ Give a positive integer: _[]
 
 When an exercise contains tests, `quarto render` runs them using native
 Python and stops the build on failure, identifying the exercise label. Install
-SymPy in that build environment, plus any packages imported by the checker
-(for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
+the packages in [What the build needs](installation.md#what-the-build-needs),
+plus any packages imported by the checker (for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
 executable. Exercises without a tests block retain their existing build
 requirements. The tests run in ctm-checkers, CTM Assessment's Python checker
 library, which also grades in the browser (see
@@ -674,7 +674,7 @@ Only these four lowercase words are kinds; every other name is a variable, as be
 If the domain is part of the task, add `check-domain: true`: the answer must also be defined at the same real values as the correct answer, and `(x^2-1)/(x-1)` is then not accepted for `x+1`.
 The student is told where it differs, at the difference nearest to 0: "Your answer is not defined at x = 1, but the correct answer is." A point is written exactly when it is simple (`1`, `-7/13`, `3.14`, `π/2`) and as a decimal with "≈" otherwise (`x ≈ 1.414`). On a Norwegian or German page the decimal comma is used (`x ≈ 1,414`, `3,14`).
 The check looks at the places where a fraction, a root or a logarithm stops being defined. It finds them exactly for a fraction of polynomials (up to degree 24), on the whole real line. For any other expression, and for a polynomial of higher degree (searched only out to 300), it looks for a change of sign: closely between -30 and 30, more coarsely out to 300, and out to 3000 when the expression has `exp` or `log`.
-It cannot prove that two domains are equal. It misses a place that it does not find: one where the expression touches 0 without changing sign (`cos(x-1/3)-1`), one beyond that range, or one in a very large expression. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. A matrix or a set has no domain check.
+It cannot prove that two domains are equal. It misses a place that it does not find: one where the expression touches 0 without changing sign (`cos(x-1/3)-1`), one beyond that range, or one in a very large expression. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. In `mode: set` this check looks at each item separately. It does not check the domain of a matrix or a set written as a single mathematical object.
 
 **`decimals: exact`: the exact value.** By default (`decimals: close`) a decimal that agrees with the correct answer to about ten digits is accepted, so `0.33333333333` is accepted for `1/3`. That suits an answer from a measurement.
 If the task asks for the exact value, write `decimals: exact`: a decimal is accepted only when it is exactly the value (`0.5` for `1/2`). It does not ask for a particular way of writing the answer; for that, use `mode: exact` or `form`.
