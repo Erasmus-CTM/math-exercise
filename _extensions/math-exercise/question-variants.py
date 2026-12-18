@@ -209,7 +209,7 @@ def install_imports():
     sys.path[:0] = [str(wheel), str(native), str(HERE)]
 
 
-def request(payload):
+def request(payload, *, retained_only=False):
     from ctm_variants import history, orchestration
     from ctm_variants.model import classify, digest
     from ctm_variants.review import _path, apply_decisions
@@ -273,9 +273,10 @@ def request(payload):
     value, records = reconciled["manifest"], reconciled["records"]
     counters = {key: reconciled[key] for key in ("replayed", "gone")}
     mutation = False
-    # A new preview may resolve a bounded tested batch without writing it.
-    # Explicit Generate is the only proposal mutation and requires its lease.
-    if action in ("generate", "resolve-more") or (action == "resolve" and not records and not value["proposals"]
+    # Changing every choice can leave a nonempty history with no current
+    # proposals. Render a fresh tested batch without saving it. The single
+    # question review commands can decide only explicitly retained proposals.
+    if action in ("generate", "resolve-more") or (action == "resolve" and not records and not retained_only
                                 and (render_mode != "publish" or approval == "optional")):
         generated = orchestration.generate(value, source, resolve, current=records,
             attempt_limit=5000, max_source_records=1000, seed=label, **common)
@@ -366,7 +367,7 @@ def agent_command(payload, command):
     agent = agent_module()
     name, decisions_file, output_file, reason = (payload.pop(key, None)
         for key in ("agent", "decisionsFile", "outputFile", "reason"))
-    response = request(dict(payload, action="resolve", approval="required", renderMode="review"))
+    response = request(dict(payload, action="resolve", approval="required", renderMode="review"), retained_only=True)
     if command == "agent-export":
         content = agent.dump(agent.export_proposals(response, template=agent.template_from(payload)))
         if output_file is None:
@@ -648,7 +649,7 @@ def main(argv=None):
                 args.html.parent.mkdir(parents=True, exist_ok=True)
                 if args.html.exists() and not args.html.is_file():
                     raise ValueError("review HTML output must be a file")
-            result = request(payload)
+            result = request(payload, retained_only=args.file_command == "review")
             if args.html is not None:
                 try:
                     args.html.write_text(review_html(result, payload, args.connected_endpoint), encoding="utf-8")

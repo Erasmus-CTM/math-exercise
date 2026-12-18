@@ -148,7 +148,7 @@ def resolver(question, options, *, file="<question>", label="<exercise>"):
     from ctm_checkers.math_exercise.authored import _teacher_fields, _tests
     from ctm_checkers.variants import question_context
     from ctm_variants.generation import execute, _key
-    from ctm_variants.model import candidate, snapshot
+    from ctm_variants.model import candidate, digest, snapshot
     from ctm_variants.placeholders import render, _input
 
     original = copy.deepcopy(options)
@@ -173,7 +173,11 @@ def resolver(question, options, *, file="<question>", label="<exercise>"):
             for name, key in zip(labels, marker_keys):
                 raw = re.sub(r"(?<!\\)\{@(.*?)@\}", r"{#\1#}", key, flags=re.S)
                 inputs[name] = render(raw, variables=variables, file=file, label=label)["text"]
-            if original.get("mode", "equivalent") in ("string", "string_ci", "set"):
+            # The browser grades against the resolved marker text. Simplifying
+            # x+x to 2*x changes an exact key, and x/x to 1 loses its domain.
+            mode = original.get("mode", "equivalent")
+            if mode in ("string", "string_ci", "set", "exact") or (
+                    mode == "equivalent" and original.get("check-domain") in (True, "true")):
                 return inputs, dict(inputs)
             names = []
             for index in range(len(labels)):
@@ -242,8 +246,12 @@ def resolver(question, options, *, file="<question>", label="<exercise>"):
                 grading["decimals"] = "exact"
         grading["partial-credit"] = grading["partial-credit"] in (True, "true")
         grading["checker"] = hashlib.sha256(original.get("checker", "").encode("utf-8")).hexdigest()
-        approved = snapshot(identity, canonical_teacher, grading, canonical_variables)
         context = question_context(labels, variables, teacher)
+        if grading["mode"] == "custom":
+            # A checker can read every variable, including a tolerance that
+            # never appears in the question. Include its exact typed context.
+            grading["checkerVariables"] = digest(context["variables"])
+        approved = snapshot(identity, canonical_teacher, grading, canonical_variables)
         note = resolved.get("note", rendered["canonical_text"])
         return candidate(_key(execution["choices"]), approved, note=note,
                          data={"options": resolved, "context": context, "teacher_inputs": teacher_inputs})

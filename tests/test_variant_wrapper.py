@@ -218,6 +218,37 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(len(opened["deployableIds"]), 2)
         self.assertTrue(any("unapproved" in warning for warning in opened["warnings"]))
 
+    def test_replacing_every_choice_offers_fresh_review_and_optional_render_only(self):
+        generated = self.call(self.request)
+        path = self.root / "_variants/q.yml"
+        before = path.read_bytes()
+        source = self.request["source"].replace("[1, 2]", "[3]")
+        self.write_source(source)
+        changed = dict(self.request, action="resolve", source=source,
+                       options=dict(self.request["options"], variables="a = pick([3])"))
+        for mode, level in (("review", "required"), ("publish", "optional")):
+            result = self.call(dict(changed, renderMode=mode, approval=level))
+            self.assertEqual(result["counters"]["gone"], 2)
+            self.assertEqual(result["baseHash"], generated["baseHash"])
+            self.assertEqual(result["manifest"]["proposals"][:2], generated["manifest"]["proposals"])
+            self.assertEqual(result["manifest"]["events"], [])
+            self.assertEqual(result["manifest"]["decisions"], [])
+            row, = result["records"]
+            self.assertEqual(row["teacherInputs"], {"Answer": "3"})
+            self.assertTrue(row["tests"]["passed"])
+            self.assertIsNone(row["n"])
+            self.assertEqual(result["deployableIds"], [row["id"]])
+            self.assertTrue(any("unapproved" in warning for warning in result["warnings"]))
+        for level in ("required", "agent"):
+            message = self.call(dict(changed, renderMode="publish", approval=level), ok=False)
+            self.assertIn("at least one current approved", message)
+        # An individual review can only decide a retained proposal. It must
+        # still offer the teacher the chance to retire missing decisions.
+        cli = self.installed_cli()
+        self.assertEqual(cli("review")["records"], [])
+        self.assertEqual(cli("agent-export")["proposals"], [])
+        self.assertEqual(path.read_bytes(), before)
+
     def test_native_manifest_tamper_and_source_mismatch_stop_before_execution(self):
         import shutil
         native = Path(os.environ["CTM_VARIANTS_NATIVE"])
