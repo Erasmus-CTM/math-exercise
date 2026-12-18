@@ -6,7 +6,7 @@
     var cell = options.element, store = root.CTMStore;
     if (!store || !cell.dataset.ctmSource) return null;
     var L = root.CTMLocales.table('ui', options.lang || 'en');
-    var handle, restoring = false, deferChoice = false;
+    var handle, restoring = false, deferChoice = false, choosing = false;
     var note = document.createElement('div');
     note.className = 'math-saved-answer';
     var last = document.createElement('div');
@@ -81,7 +81,9 @@
       note.replaceChildren();
       last.replaceChildren();
       deferChoice = false;
-      if (options.generated) options.generated.clear();
+      // A local variant switch invalidates the original answer and marks.
+      // Completed practice cards are independent of the selected variant.
+      if (options.generated && !choosing) options.generated.clear();
     }
     function clearInputs() {
       restoring = true;
@@ -205,7 +207,10 @@
     }
     restored(handle.restore());
     function persistChoice() {
-      if (!deferChoice && options.choice && typeof handle.choice === 'function') handle.choice(options.choice());
+      if (deferChoice || !options.choice || typeof handle.choice !== 'function') return;
+      choosing = true;
+      try { handle.choice(options.choice()); }
+      finally { choosing = false; }
     }
     persistChoice();
     document.addEventListener('ctm:store-enabled', persistChoice);
@@ -226,6 +231,9 @@
       choiceChanged: function () {
         if (!restoring) {
           deferChoice = false; persistChoice();
+          // The new choice has an empty answer record. Reattach practice
+          // immediately, even if the learner leaves before the edit timer.
+          if (options.generated && options.generated.read().length) handle.flush({notify: false});
           document.dispatchEvent(new CustomEvent('ctm:store-clear', {detail: {
             component: 'math-exercise', id: options.id, runtimeId: cell.dataset.ctmRuntimeId,
             course: store.course, page: store.page, reason: 'variant'}}));
