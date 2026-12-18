@@ -4,6 +4,11 @@
 Use --stdin for the version-1 JSON interface, or --project/--file/--label with
 generate25more, review or apply for local authoring. Native-only code and its
 manifest are installed alongside the checker wheel, never in browser wheels.
+
+An AI agent reviews generated variants with agent-export, agent-decide and
+agent-approve-again (see variants-review.py --help for the steps). A person's own
+decisions go through apply and the review page; apply and a decide request on
+standard input are refused inside an agent session.
 """
 import sys
 
@@ -211,12 +216,25 @@ def request(payload):
     if not isinstance(source, str) or not source.strip():
         raise ValueError("generated variants require variables source")
     approval, render_mode = payload.get("approval", "required"), payload.get("renderMode", "publish")
-    if approval not in ("required", "optional") or render_mode not in ("publish", "preview", "review"):
-        raise ValueError("invalid approval/render mode")
+    if approval not in history.APPROVAL_LEVELS:
+        raise ValueError("unknown approval level {}: use one of {}".format(
+            json.dumps(approval, ensure_ascii=True)[:80], ", ".join(history.APPROVAL_LEVELS)))
+    if render_mode not in ("publish", "preview", "review"):
+        raise ValueError("invalid render mode: use publish, preview or review")
     if action == "resolve-more" and render_mode != "review":
         raise ValueError("resolve-more is read-only and requires explicit review mode")
     label, file = payload["label"], payload.get("file", "<question>")
     path = _path(payload["projectRoot"], payload["manifest"])
+    # One history per label for the whole project: stop before anything is generated or saved when another question uses this label.
+    # (A ctm-checkers from before this check has no ctm_variants.identity and builds as it did.)
+    try:
+        from ctm_variants import identity as label_identity
+    except ImportError:
+        label_identity = None
+    home = None
+    if label_identity is not None:
+        home = label_identity.guard(payload["projectRoot"], label, file=file, component="math-exercise",
+                                    manifest=payload["manifest"])
     value, token = history.load(path, label)
     resolve = resolver(payload["question"], options, file=file, label=label)
     from sympy import Symbol
@@ -280,9 +298,70 @@ def request(payload):
         fresh = current_source(payload)
         if any(fresh[key] != payload[key] for key in ("source", "options", "question")):
             raise ValueError("source changed while variants were resolved; reload before saving")
+        if label_identity is not None:
+            value = label_identity.stamp(value, home, "math-exercise")
         token = history.write(path, value, base_hash=payload["baseHash"])
     return {"version": 1, "manifest": value, "baseHash": token, "records": output,
-            "deployableIds": selected["ids"], "warnings": selected["warnings"], "counters": counters}
+            "deployableIds": selected["ids"], "warnings": selected["warnings"],
+            "notes": selected.get("notes", []), "counters": counters}
+
+
+AGENT_COMMANDS = ("agent-export", "agent-decide", "agent-approve-again")
+
+
+def agent_module():
+    """The agent path of the installed native authoring, with a clear message when it is missing."""
+    try:
+        from ctm_variants import agent
+    except ImportError as error:
+        raise ValueError("this ctm-checkers has no agent approval; install a ctm-checkers that offers the approval "
+                         "level agent (" + str(error) + ")") from error
+    return agent
+
+
+def refuse_person_decision(payload):
+    """Stop an agent from recording a person's decision from the command line.
+
+    Used by apply and by a decide request on standard input. The review server records
+    what a person clicked, even when an agent started it, so it starts its own child
+    process with the variable that skips this check; the check is a guard, not a lock.
+    """
+    agent_module().refuse_person_request(payload, os.environ)
+
+
+def agent_command(payload, command):
+    """Export proposals for an agent, or record its decisions, from records this wrapper resolved itself.
+
+    ``payload`` is the file request of ``file_request``: the current source, the
+    manifest and the agent's inputs. No request file written by an agent is read.
+    The decisions are recorded by this wrapper's own decide-many (as ``apply`` does),
+    so the retained proposals are refreshed first, which an approval of a changed
+    variant needs.
+    """
+    agent = agent_module()
+    name, decisions_file, output_file, reason = (payload.pop(key, None)
+        for key in ("agent", "decisionsFile", "outputFile", "reason"))
+    response = request(dict(payload, action="resolve", approval="required", renderMode="review"))
+    if command == "agent-export":
+        content = agent.dump(agent.export_proposals(response, template=agent.template_from(payload)))
+        if output_file is None:
+            return content
+        Path(output_file).write_text(content, encoding="utf-8")
+        return {"exported": len(response["records"]), "file": output_file, "baseHash": response["baseHash"]}
+    if command == "agent-decide":
+        file = Path(decisions_file)
+        if not file.is_file() or file.stat().st_size > 1024 * 1024:
+            raise ValueError("the decisions file must be a file of at most 1 MiB")
+        base, selections = agent.decision_selections(response, json.loads(file.read_text(encoding="utf-8")), name)
+    else:
+        base, selections = agent.approve_again_selections(response, name, reason=reason)
+    try:
+        after = request(dict(payload, action="decide-many", baseHash=base, decisions=selections))
+    except ValueError as error:
+        if "manifest changed" in str(error) or "manifest is locked" in str(error):
+            raise ValueError("{}; export again and decide again, nothing was recorded".format(error)) from error
+        raise
+    return agent.summary(after, selections, agent.agent_name(name))
 
 
 def file_request(payload, command):
@@ -320,6 +399,11 @@ def file_request(payload, command):
         if lease is None or not value["proposals"]:
             raise ValueError("no retained proposals; run generate25more before reviewing decisions")
         return dict(request_payload, action="resolve")
+    if command in AGENT_COMMANDS:
+        if lease is None or not value["proposals"]:
+            raise ValueError("no retained proposals; run generate25more before an agent reviews them")
+        return dict(request_payload, action="resolve", **{key: payload[key] for key in
+            ("agent", "decisionsFile", "outputFile", "reason") if payload.get(key) is not None})
     if command != "apply":
         raise ValueError("unknown file authoring command")
     downloaded_path = Path(payload["requestFile"])
@@ -433,7 +517,7 @@ def main(argv=None):
     import argparse
     import contextlib
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", nargs="?", choices=("generate25more", "review", "resolve", "apply"))
+    parser.add_argument("command", nargs="?", choices=("generate25more", "review", "resolve", "apply") + AGENT_COMMANDS)
     parser.add_argument("request_file", nargs="?", type=Path, help="downloaded decision JSON for apply")
     parser.add_argument("--stdin", action="store_true", help="read the version-1 JSON request")
     parser.add_argument("--project", type=Path, help="course project root for file authoring")
@@ -442,9 +526,14 @@ def main(argv=None):
     parser.add_argument("--manifest", help="manifest inside the project (default: _variants/LABEL.yml)")
     parser.add_argument("--base-hash", help="expected manifest lease for generate25more (64 hex characters, or null)")
     parser.add_argument("--html", type=Path, help="write a disconnected review HTML file")
+    agent = parser.add_argument_group("review by an AI agent (agent-export, agent-decide, agent-approve-again)")
+    agent.add_argument("--agent", metavar="NAME", help="the model or tool that decides, e.g. 'Claude Opus 5.5 via Claude Code'")
+    agent.add_argument("--decisions", type=Path, metavar="FILE", help="agent-decide: the decisions JSON file")
+    agent.add_argument("--output", metavar="FILE", help="agent-export: write the proposals here (default: standard output)")
+    agent.add_argument("--reason", help="agent-approve-again: the reason recorded with each approval")
     parser.add_argument("--connected-endpoint", help=argparse.SUPPRESS)
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--file-command", choices=("generate25more", "review", "resolve", "apply"), help=argparse.SUPPRESS)
+    parser.add_argument("--file-command", choices=("generate25more", "review", "resolve", "apply") + AGENT_COMMANDS, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.stdin:
         if args.command or args.request_file or any(value is not None for value in (args.project, args.file, args.label, args.manifest)):
@@ -456,6 +545,20 @@ def main(argv=None):
         parser.error("apply needs a downloaded decision JSON file")
     if args.command not in (None, "apply") and args.request_file is not None:
         parser.error("only apply accepts a downloaded decision JSON file")
+    if args.command in AGENT_COMMANDS:
+        if args.html is not None:
+            parser.error("the agent commands write no review HTML")
+        if (args.command != "agent-export") != bool(args.agent):
+            parser.error(args.command + " needs --agent NAME, the model or tool that decides" if args.command != "agent-export"
+                         else "agent-export does not take --agent")
+        if (args.command == "agent-decide") != (args.decisions is not None):
+            parser.error("--decisions goes with agent-decide, and agent-decide needs it")
+        if args.output is not None and args.command != "agent-export":
+            parser.error("--output goes with agent-export")
+        if args.reason is not None and args.command != "agent-approve-again":
+            parser.error("--reason goes with agent-approve-again")
+    elif any(value is not None for value in (args.agent, args.decisions, args.output, args.reason)):
+        parser.error("--agent, --decisions, --output and --reason belong to the agent commands")
     if args.base_hash is not None:
         import re
         if args.command != "generate25more" or (args.base_hash != "null" and not re.fullmatch(r"[0-9a-f]{64}", args.base_hash)):
@@ -472,6 +575,10 @@ def main(argv=None):
                 payload["expectedBaseHash"] = None if args.base_hash == "null" else args.base_hash
             if args.request_file is not None:
                 payload["requestFile"] = str(args.request_file.resolve())
+            if args.command in AGENT_COMMANDS:
+                payload.update(agent=args.agent, reason=args.reason,
+                               decisionsFile=str(args.decisions.resolve()) if args.decisions else None,
+                               outputFile=str(Path(args.output).resolve()) if args.output not in (None, "-") else None)
             raw = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode()
         if raw is not None and len(raw) > 1024 * 1024:
             raise ValueError("component variants request exceeds byte limit")
@@ -491,6 +598,20 @@ def main(argv=None):
             request_file = payload.get("requestFile") if args.file_command else None
             if args.file_command:
                 payload = file_request(payload, args.file_command)
+            if args.file_command in AGENT_COMMANDS:
+                from ctm_variants.review import _path
+                if payload.get("outputFile") and Path(payload["outputFile"]) in (
+                        _path(payload["projectRoot"], payload["manifest"]),
+                        _path(payload["projectRoot"], payload["sourceFile"])):
+                    raise ValueError("the export must not replace the source or the manifest")
+                result = agent_command(payload, args.file_command)
+                if isinstance(result, str):
+                    sys.__stdout__.write(result)
+                else:
+                    print(json.dumps(result, ensure_ascii=False, allow_nan=False), file=sys.__stdout__)
+                return 0
+            if os.environ.get("CTM_VARIANTS_REVIEW_PAGE") != "1" and payload.get("action") in ("decide", "decide-many"):
+                refuse_person_decision(payload)
             if args.html is not None:
                 from ctm_variants.review import _path
                 protected = {_path(payload["projectRoot"], payload["manifest"]),

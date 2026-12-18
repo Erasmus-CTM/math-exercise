@@ -1,0 +1,36 @@
+---
+title: "Answer checking tests"
+lang: en
+filters:
+  - math-exercise
+---
+
+Test page for the browser tests of how answers are checked, saved and announced.
+
+## Two answers with partial credit
+
+```{.math-exercise}
+#| label: two-fields-partial
+#| caption: two answers with partial credit
+#| vars: x
+#| partial-credit: true
+Give $2+3$: __[5] and $3+4$: __[7]
+```
+
+## One single-line answer
+
+```{.math-exercise}
+#| label: one-line
+#| caption: single-line answer
+#| vars: x
+Give $2+3$: __[5]
+```
+
+## One two-line answer
+
+```{.math-exercise}
+#| label: two-line
+#| caption: two-line answer
+#| vars: x
+Give $2+3$: ___[5]
+```

@@ -75,3 +75,30 @@ test('a continuous pointer stroke produces and submits the fitted curve', async 
   }
   await page.mouse.up();await correct(board);
 });
+
+test('a graph changed during Check receives no grade until checked again', async ({page}) => {
+  const board = await exercise(page, '/graph-theory.html', 'jsxgraph-tree-construction');
+  const p = await position(board, -3, 2);
+  await page.mouse.click(p.x, p.y);
+  await page.evaluate(() => {
+    window.graphResults = [];
+    document.addEventListener('ctm:result', e => graphResults.push(e.detail));
+    const start = CTMWorker.start;
+    const gate = new Promise(resolve => { window.releaseGraphCheck = resolve; });
+    CTMWorker.start = async function (...args) {
+      window.graphCheckStarted = true;
+      await gate;
+      return start.apply(this, args);
+    };
+  });
+  const button = board.cell.locator('.math-check-btn');
+  await button.click();
+  await page.waitForFunction(() => window.graphCheckStarted);
+  await board.frame.getByRole('button', {name: 'Clear graph', exact: true}).click();
+  await page.evaluate(() => releaseGraphCheck());
+  await expect(button).toBeEnabled({timeout: 120000});
+  await expect(board.cell.locator('.math-fb-wrong,.math-fb-ok,.math-fb-partial')).toHaveCount(0);
+  expect(await page.evaluate(() => graphResults)).toEqual([]);
+  await button.click();
+  await expect(board.cell.locator('.math-feedback-area')).toContainText('at least five vertices', {timeout: 120000});
+});

@@ -11,12 +11,12 @@ options:
   - key: label
     where: cell
     type: string
-    description: A unique name for the exercise. Saved answers and feedback are kept under it, so do not change it after students have used the page.
+    description: A name that no other exercise or STACK card in the project uses, on any page. Saved answers, feedback and generated variants are kept under it, so do not change it after students have used the page.
     example: "label: expand-square"
   - key: caption
     where: cell
     type: string
-    description: A title shown above the exercise.
+    description: A title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title.
     example: "caption: Expand a square"
   - key: mode
     where: cell
@@ -28,12 +28,25 @@ options:
   - key: vars
     where: cell
     type: list
-    description: The letters that count as variables in the answer, separated by commas.
-    example: "vars: x, y"
+    description: "The variables of the answer, separated by commas. After a variable you may write its kind: real, positive, nonnegative or integer, as in `x real, n integer`. Without a kind, it may be any number, even complex."
+    example: "vars: x real, n integer"
+  - key: check-domain
+    where: cell
+    type: boolean
+    default: false
+    description: Also asks that the answer is defined at the same real values as the correct one, so (x^2-1)/(x-1) is not accepted for x+1. It checks where fractions, roots and logarithms stop being defined; it cannot prove the domains equal.
+    example: "check-domain: true"
+  - key: decimals
+    where: cell
+    type: choice
+    values: [close, exact]
+    default: close
+    description: With close, a decimal that agrees to about ten digits is accepted, so 0.33333333333 is accepted for 1/3. With exact, a decimal is accepted only when it is exactly the value.
+    example: "decimals: exact"
   - key: reject
     where: cell
     type: string
-    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes.
+    description: An expression that is not accepted, even though it is equivalent. Use it with the equivalent and exact modes. In numeric mode it has no effect and the build warns, so use exact mode for a required form.
     example: "reject: (x+1)**2"
   - key: form
     where: cell
@@ -101,8 +114,8 @@ options:
   - key: tests
     where: cell
     type: text
-    description: Python code, or the path to a .py file, that tests your exercise when the page is built. It defines test(check, symbols).
-    example: "tests: |"
+    description: Checks that run when the page is built. Write a list of cases (each has a name, the answers to try and the expected result), or Python code or a .py file path that defines test(check, symbols).
+    example: "tests: [{name: model answer, answers: [raw(\"4\")], expect: correct}]"
   - key: packages
     where: cell
     type: list
@@ -118,6 +131,16 @@ options:
     type: list
     description: The givens or variables that a generated similar problem may replace. Use it with the custom mode.
     example: "similar-data: h, x0"
+  - key: note
+    where: cell
+    type: text
+    description: A short note that names each generated variant in the review, written with the variables. Use it in an exercise with `variables`.
+    example: "note: a={#a#}"
+  - key: variants
+    where: cell
+    type: integer
+    description: The number of approved variants that the generator aims for in an exercise with `variables`. The default is 25.
+    example: "variants: 6"
   - key: variables
     where: cell
     type: text
@@ -137,9 +160,10 @@ options:
     example: "depends: [[s1, s2, s5], [s1, s3, s5]]"
   - key: compare
     where: cell
-    type: string
-    description: How a drag-and-drop answer is compared with the model answer, for example by rows.
-    example: "compare: rows"
+    type: choice
+    values: [cells, column-sets, row-sets, set-columns, set-rows]
+    description: How a grouping or matching answer is compared with the model answer. The values cells, row-sets and set-rows need rows.
+    example: "compare: set-rows"
 
   # ---- figures (JSXGraph) -----------------------------------------------------------------
   - key: response

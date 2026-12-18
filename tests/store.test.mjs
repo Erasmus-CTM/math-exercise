@@ -14,32 +14,36 @@ const ui = {sourceChanged: 'Source changed', variantChanged: 'Variant changed', 
   statusWrong: 'Wrong', statusInvalid: 'Invalid', confirmNewVariant: 'Replace the answers?',
   lastChecked: (date, status, percent) => 'Last checked ' + date + ': ' + status + ' (' + percent + '%)'};
 const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackFieldNumbered: n => 'Field ' + n,
-  vecComponent: n => 'v' + n, dynamicMatCell: (name, row, col) => name + row + ',' + col,
-  matCell: (row, col) => 'm' + row + ',' + col, resPartial: n => 'Partial ' + n, resScore: n => 'Score ' + n},
+  vecComponent: n => 'v' + n, matrixCell: (name, row, col) => name + row + ',' + col,
+  matCell: (row, col) => 'm' + row + ',' + col, resPartial: n => 'Partial ' + n, resScore: n => 'Score ' + n,
+  resSummary: (correct, total) => correct + ' of ' + total + ' correct', resNotChecked: 'Not checked', errNotCheckable: 'Please tell your teacher.'},
 {get: (object, key) => key in object ? object[key] : String(key)});
 
 function page({meta = {state: 'empty'}, question = '<input class="math-input" id="e-f1" data-answer="42">',
   labels = [], variants = [], pool = null, mode = 'equivalent', partial = false, graphical = false, rootId = 'e',
-  automatic = false, rendererError = null} = {}) {
+  automatic = false, rendererError = null, missing = [], status = true, generated = false, equiv = null} = {}) {
   question = question.replaceAll('id="e-', 'id="' + rootId + '-');
   const html = '<div class="math-exercise-cell" id="' + rootId + '" data-label="task" data-ctm-id="task" data-ctm-source="0123456789abcdef"'
     + ' data-mode="' + mode + '" data-fields="[]" data-field-labels="' + esc(JSON.stringify(labels)) + '"'
     + ' data-storage-variants="' + esc(JSON.stringify(variants)) + '" data-partial-credit="' + partial + '"'
+    + (generated ? ' data-similar-generated="true"' : '')
+    + (equiv ? ' data-equiv="' + esc(JSON.stringify(equiv)) + '"' : '')
     + (pool ? ' data-pool="' + esc(JSON.stringify(pool)) + '"' : '')
     + (graphical ? ' data-response="jsxgraph:board"' : '') + '>'
     + '<div class="math-exercise-question">' + question + '</div>'
     + (pool ? '<button class="math-pool-reload"></button>' : '')
     + '<button class="math-check-btn"></button><button class="math-legend-btn"></button>'
-    + '<div class="math-legend-panel"></div><div class="math-feedback-area"></div></div>';
+    + '<div class="math-legend-panel"></div>'
+    + (status ? '<div class="math-exercise-status" role="status" aria-live="polite" aria-atomic="true"></div>' : '') + '<div class="math-feedback-area"></div></div>';
   const dom = new JSDOM(html, {url: 'https://example.invalid/tasks', runScripts: 'outside-only'});
   const w = dom.window;
   let domReady;
   w.document.addEventListener = (name, callback) => {
     if (name === 'DOMContentLoaded') domReady = callback;
   }; // Start initial UI explicitly; never start CDN preloading.
-  w.CTMAssets = {url() { throw rendererError || new Error('Unexpected renderer request'); }};
+  w.CTMAssets = {url(name) { if (name === 'pyodide') return 'https://example.invalid/pyodide/'; throw rendererError || new Error('Unexpected renderer request'); }};
   w.__mathExerciseTestMode = true;
-  w.CTMLocales = {table: component => component === 'ui' ? ui : math};
+  w.CTMLocales = {table: component => component === 'ui' ? ui : missing.length ? new Proxy(math, {get: (object, key) => missing.includes(key) ? undefined : object[key]}) : math};
   w.confirm = () => false;
   w.Math.random = () => 0;
   w.TextEncoder = TextEncoder;
@@ -57,14 +61,29 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
   }};
   const py = {loadPackage: async () => {}};
   w.eval(readFileSync(new URL('runtime/pyodide-runtime.js', 'file://' + ctmLibs + '/'), 'utf8'));
+  w.CTMWorker = {start: async () => {runtimeCalls++; return Object.assign(py, {terminate() {}});}};
   Object.assign(w.MathExerciseRuntime, {trackInitialUI: promise => {initialUI.push(promise); return promise;}, ensurePyodide: async () => {runtimeCalls++; return py;},
     ensureGuard: async () => {}, ensureCheckers: async () => {}, stopCount: () => 0,
-    whenSlow: () => () => {}, callCheckers: async () => JSON.stringify(verdict)});
+    whenSlow: () => () => {}, callCheckers: async (py, name, request) => JSON.stringify(typeof verdict === 'function' ? verdict(request) : verdict)});
   w.eval(readFileSync(new URL('ui/variants.js', 'file://' + ctmLibs + '/'), 'utf8'));
   w.eval(matrixInputSource);
   w.eval(source('math-store.js'));
   w.eval(source('math-exercise.js'));
   const cell = w.document.getElementById(rootId);
+  if (generated) cell._generatedStore = {changed() { changes++; }, result(value) { events.push(plain(value)); }};
+  if (equiv) {
+    // Use a simple editor and finished check in place of the STACK worker
+    // and widget; the exercise's real announcement and edit handlers run.
+    w.CTMCheckersStack = {admission: {admitEquiv() {}}};
+    w.CTMEquivRuntime = {open() { return {running: true, grade: async () => ({status: 'graded', passed: true, input: {valid: true}})}; }};
+    w.EquivInput = {create(options) { return {mount(host) {
+      const input = w.document.createElement('input');
+      input.className = 'ctm-equiv-input';
+      host.appendChild(input);
+      input.addEventListener('input', options.onChange);
+      return {element: input, seq: 0, read: () => ({text: input.value}), setValidation() {}};
+    }}; }};
+  }
   if (!automatic) w.__mathExerciseTestApi.setupCell(cell);
   return {dom, w, cell, initialUI, get registration() {return registration;}, get changes() {return changes;},
     start() { domReady(); return initialUI[0]; },
@@ -159,6 +178,426 @@ test('a new check publishes the actual result; editing requests a shared save', 
   assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0}, 'empty input is not an attempt');
   p.field().dispatchEvent(new p.w.Event('input', {bubbles: true}));
   assert.ok(p.changes > 0);
+  p.dom.window.close();
+});
+
+const two = '<input class="math-input" id="e-f1" data-answer="42"><input class="math-input" id="e-f2" data-answer="7">';
+
+test('a blank field is a valid zero: the saved result is the score on the screen', async () => {
+  const p = page({labels: ['a', 'b'], question: two, partial: true});
+  const [first, second] = p.cell.querySelectorAll('.math-input');
+  first.value = '42';
+  await check(p);
+  assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 50/);
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 0.5});
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, '1 of 2 correct. Score 50');
+  // Both blank is no attempt: nothing is graded as an answer.
+  first.value = '';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  // The other field blank gives the same grade.
+  first.value = ''; second.value = '7';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 0.5});
+  // A wrong answer beside a blank one is a valid zero, not an error.
+  p.verdict({status: 'wrong', score: 0});
+  first.value = '1'; second.value = '';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'wrong', score: 0});
+  p.dom.window.close();
+});
+
+test('without partial credit a blank field makes the exercise wrong, not invalid', async () => {
+  const p = page({labels: ['a', 'b'], question: two});
+  p.cell.querySelector('.math-input').value = '42';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'wrong', score: 0});
+  assert.equal(p.cell.querySelector('.math-fb-score'), null);
+  p.dom.window.close();
+});
+
+test('an unreadable field earns zero like a blank one; nothing checked at all is invalid', async () => {
+  const p = page({labels: ['a', 'b'], question: two, partial: true});
+  const [first, second] = p.cell.querySelectorAll('.math-input');
+  first.value = '42'; second.value = '7+';
+  p.verdict(request => request.student === '7+' ? {status: 'error', message: 'broken'} : {status: 'correct', score: 1});
+  await check(p);
+  // The score on the screen and the saved score agree, and the unreadable field still says so.
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 0.5});
+  assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 50/);
+  assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, '1 of 2 correct. Score 50');
+  // Blank and unreadable: nothing could be checked.
+  first.value = '';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  assert.equal(p.cell.querySelector('.math-fb-score'), null);
+
+  // Both unreadable.
+  first.value = '4+'; second.value = '7+';
+  p.verdict({status: 'error', message: 'broken'});
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, 'Not checked');
+  // Without partial credit an unreadable field makes the exercise wrong, not invalid.
+  const q = page({labels: ['a', 'b'], question: two});
+  const [one, two2] = q.cell.querySelectorAll('.math-input');
+  one.value = '42'; two2.value = '7+';
+  q.verdict(request => request.student === '7+' ? {status: 'error', message: 'broken'} : {status: 'correct', score: 1});
+  await check(q);
+  assert.deepEqual(q.events.at(-1), {status: 'wrong', score: 0});
+  p.dom.window.close(); q.dom.window.close();
+});
+
+test('a text the checker refuses is that field\'s own zero; a stop or a failed load still ends the check', async () => {
+  const refuse = () => { throw new Error('PythonError: Traceback (most recent call last):\nValueError: SyntaxError: unsupported input'); };
+  const p = page({labels: ['a', 'b', 'c'], question: two + '<input class="math-input" id="e-f3" data-answer="42">', partial: true});
+  const [a, b, c] = p.cell.querySelectorAll('.math-input');
+  a.value = '42'; b.value = '('; c.value = '42';
+  p.verdict(request => request.student === '(' ? refuse() : {status: 'correct', score: 1});
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 2 / 3});
+  assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 67/);
+  assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 2);
+  // Every field refused: nothing could be checked.
+  a.value = 'x='; c.value = '@';
+  p.verdict(request => request.student ? refuse() : {status: 'empty', score: 0});
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  // A runtime that did not load is not the learner's fault: the whole check shows the error and saves nothing new.
+  a.value = '42'; b.value = '42'; c.value = '42';
+  const before = p.events.length;
+  p.verdict(() => { throw new Error('Python did not finish loading'); });
+  await check(p);
+  assert.equal(p.events.length, before);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+  assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+  p.dom.window.close();
+});
+
+test('a generated practice field refused for learner notation earns zero; other fields are graded', async () => {
+  const p = page({labels: ['a', 'b'], question: two.replaceAll('class="math-input"', 'class="math-input" data-vars="x"'),
+    partial: true, generated: true});
+  const [first, second] = p.cell.querySelectorAll('.math-input');
+  first.value = '42';
+  function refuse(msg) {
+    p.verdict(request => {
+      assert.equal(request.generated, true);
+      assert.equal(request.learner, true);
+      if (request.correct === '7') throw new Error('PythonError: Traceback (most recent call last):\nValueError: ' + msg);
+      return {status: 'correct', score: 1};
+    });
+  }
+  for (const [answer, msg] of [
+    ['y', 'Unsupported mathematical name'],
+    ['(', 'Unsupported learner mathematics'],
+    ['x=', 'Unsupported learner syntax'],
+    ['1+'.repeat(260) + '1', 'Learner expression is too large'],
+    ['1+'.repeat(2049) + '1', 'Invalid generated answer'],
+  ]) {
+    second.value = answer;
+    refuse(msg);
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'partial', score: .5}, msg);
+    assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 50/);
+    assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 1);
+    assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+    assert.equal(p.cell.querySelector('.math-exercise-status').textContent, '1 of 2 correct. Score 50');
+  }
+  // These are not learner-notation refusals, even if the traceback mentions one.
+  second.value = '7';
+  for (const msg of ['Unsupported generated mathematics', 'Invalid generated variables', 'Unsupported generated mode', 'Invalid generated answer']) {
+    const before = p.events.length;
+    refuse(msg);
+    await check(p);
+    assert.equal(p.events.length, before, msg);
+    assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+    assert.equal(p.cell.querySelector('.math-fb-score'), null);
+  }
+  p.verdict(request => {
+    if (request.correct === '7') throw new Error("PythonError: Traceback (most recent call last):\n    raise ValueError('Unsupported mathematical name')\nRuntimeError: worker stopped");
+    return {status: 'correct', score: 1};
+  });
+  const before = p.events.length;
+  await check(p);
+  assert.equal(p.events.length, before);
+  assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
+  p.dom.window.close();
+});
+
+test('skipping an uncheckable key or typing a refused answer does not change the grade', async () => {
+  for (const key of ['x', '', '  ']) for (const partial of [true, false]) {
+    const p = page({mode: 'numeric', labels: ['a', 'b'], question: two.replace('data-answer="7"', `data-answer="${key}"`), partial});
+    const [first, second] = p.cell.querySelectorAll('.math-input');
+    const seen = [];
+    p.verdict(request => {
+      seen.push(request.student);
+      if (request.student === '(') throw new Error('ValueError: SyntaxError: unsupported input');
+      if (request.correct === 'x') return {status: 'error', message: 'the key could not be evaluated'};
+      return {status: 'correct', score: 1};
+    });
+    await check(p);
+    assert.deepEqual(seen, [], 'checking a wholly blank submission stays local');
+    first.value = '42';
+    for (const answer of ['2', '', '(', '3']) {
+      second.value = answer;
+      seen.length = 0;
+      await check(p);
+      assert.deepEqual(p.events.at(-1), {status: 'correct', score: 1});
+      assert.match(p.cell.querySelector('.math-fb-err').textContent, /tell your teacher/);
+      assert.deepEqual(seen, !key.trim() ? ['42'] : answer === '(' ? ['42', '(', ''] : ['42', answer]);
+    }
+    p.dom.window.close();
+  }
+});
+
+test('a field whose key cannot be checked is left out of the grade, not counted as zero; unreadable answers still are', async () => {
+  for (const badKey of ['This answer cannot be checked: the number cannot be read to the decimal places asked for.', 'the key could not be evaluated'])
+  for (const partial of [true, false]) {
+    const verdict = request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'correct', score: 1};
+    const p = page({labels: ['a', 'b'], question: two, partial});
+    const [first, second] = p.cell.querySelectorAll('.math-input');
+    first.value = '42'; second.value = 'key';
+    p.verdict(verdict);
+    await check(p);
+    // One bad key and one correct answer: correct, not 0.5 (and not wrong without partial credit).
+    assert.deepEqual(p.events.at(-1), {status: 'correct', score: 1}, 'partial credit: ' + partial);
+    if (partial) assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 100/);
+    assert.equal(p.cell.querySelectorAll('.math-fb-err').length, 1);
+    assert.match(p.cell.querySelector('.math-fb-err').textContent, /tell your teacher|Please tell/i);
+    assert.equal(p.cell.querySelector('.math-exercise-status').textContent, partial ? '1 of 1 correct. Score 100' : '1 of 1 correct.');
+    // The bad key beside a wrong answer: wrong, as that one field.
+    first.value = '4+';
+    p.verdict(request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'wrong', score: 0});
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'wrong', score: 0});
+    // The bad key beside a blank or an unreadable answer: nothing could be graded, so nothing is saved.
+    first.value = '';
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    first.value = '4+';
+    p.verdict(request => request.student === 'key' ? {status: 'error', message: badKey} : {status: 'error', message: 'broken'});
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    // Every field's key bad.
+    first.value = 'key';
+    await check(p);
+    assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+    p.dom.window.close();
+  }
+  // The aggregation itself: the left-out field is in neither the sum nor the total.
+  const q = page({labels: ['a']});
+  const aggregate = (results, options) => plain(q.w.__mathExerciseTestApi.aggregateResults(results, options));
+  const bad = {status: 'invalid', notCheckable: true};
+  assert.deepEqual(aggregate([{status: 'correct', score: 1}, bad], {partialCredit: true}),
+    {status: 'correct', score: 1, percent: 100, complete: true, correct: 1, count: 1});
+  assert.deepEqual(aggregate([{status: 'correct', score: 1}, {status: 'invalid'}], {partialCredit: true}),
+    {status: 'partial', score: 0.5, percent: 50, complete: true, correct: 1, count: 2});
+  assert.equal(aggregate([bad, bad], {partialCredit: true}).status, 'invalid');
+  assert.equal(aggregate([bad, {status: 'empty'}], {partialCredit: true}).status, 'invalid');
+  q.dom.window.close();
+});
+
+test('one aggregation gives the percentage and the saved grade', () => {
+  const p = page({labels: ['a']});
+  const aggregate = (results, options) => plain(p.w.__mathExerciseTestApi.aggregateResults(results, options));
+  const fields = [{status: 'correct', score: 1}, {status: 'empty', score: 0}, {status: 'partial', score: 0.25}];
+  assert.deepEqual(aggregate(fields, {partialCredit: true}),
+    {status: 'partial', score: 0.4166666666666667, percent: 42, complete: true, correct: 1, count: 3});
+  assert.equal(aggregate(fields, {}).score, 0, 'without partial credit only all-correct counts');
+  assert.equal(aggregate([{status: 'correct'}, {status: 'correct'}], {}).status, 'correct');
+  assert.equal(aggregate([{status: 'empty'}, {status: 'empty'}], {partialCredit: true}).status, 'invalid');
+  assert.deepEqual(aggregate([{status: 'correct', score: 1}, {status: 'invalid'}], {partialCredit: true}),
+    {status: 'partial', score: 0.5, percent: 50, complete: true, correct: 1, count: 2});
+  assert.equal(aggregate([{status: 'invalid'}, {status: 'empty'}], {partialCredit: true}).status, 'invalid');
+  assert.equal(aggregate([{status: 'invalid'}, {status: 'invalid'}], {partialCredit: true}).complete, false);
+  assert.equal(aggregate([{status: 'invalid'}], {custom: true}).status, 'invalid');
+  assert.equal(aggregate([], {}).status, 'invalid');
+  assert.deepEqual([aggregate([{status: 'partial', score: 0.3}], {custom: true}).status, aggregate([{status: 'incorrect'}], {custom: true}).status], ['partial', 'wrong']);
+  p.dom.window.close();
+});
+
+test('a ctm-libs without the new texts still grades and saves; the announcement falls back', async () => {
+  const p = page({labels: ['a', 'b'], question: two, partial: true, missing: ['resSummary', 'resNotChecked']});
+  const [first] = p.cell.querySelectorAll('.math-input');
+  first.value = '42';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'partial', score: 0.5});
+  assert.match(p.cell.querySelector('.math-fb-score').textContent, /Score 50/);
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, '1 / 2. Score 50');
+  p.verdict({status: 'error', message: 'broken'});
+  p.cell.querySelectorAll('.math-input')[0].value = '4+';
+  p.cell.querySelectorAll('.math-input')[1].value = '7+';
+  await check(p);
+  assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, 'The answer could not be checked.');
+  p.dom.window.close();
+});
+
+test('one field: the spoken result is the line that is shown, without its symbol', async () => {
+  const p = page({labels: ['x']});
+  p.field().value = '1';
+  p.verdict({status: 'not_exact', score: 0});
+  await check(p);
+  const shown = p.cell.querySelector('.math-feedback-area').firstElementChild.textContent;
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, shown);
+  assert.equal(shown, 'resNotExact');
+  p.verdict({status: 'wrong', score: 0});
+  await check(p);
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, 'resWrong');
+  p.verdict({status: 'error', message: 'broken'});
+  await check(p);
+  assert.doesNotMatch(p.cell.querySelector('.math-exercise-status').textContent, /^[^\p{L}\p{N}]/u);
+  assert.notEqual(p.cell.querySelector('.math-exercise-status').textContent, '');
+  p.dom.window.close();
+});
+
+test('a domain refusal announces the reason after the wrong-answer message', async () => {
+  const p = page({labels: ['x']});
+  p.field().value = '(x^2-1)/(x-1)';
+  p.verdict({status: 'wrong', score: 0, domain: {point: [['x', '1']], answer_defined: false}});
+  await check(p);
+  assert.equal(p.cell.querySelector('.math-fb-domain').textContent, 'Your answer is not defined at x = 1, but the correct answer is.');
+  assert.equal(p.cell.querySelector('.math-exercise-status').textContent, 'resWrong Your answer is not defined at x = 1, but the correct answer is.');
+  assert.deepEqual(p.events, [{status: 'wrong', score: 0}]);
+  p.dom.window.close();
+});
+
+test('a practice problem cell without the region gets one', async () => {
+  const p = page({labels: ['x'], status: false});
+  const region = p.cell.querySelector('.math-exercise-status');
+  assert.equal(region.getAttribute('role'), 'status');
+  assert.equal(region.nextElementSibling, p.cell.querySelector('.math-feedback-area'));
+  p.field().value = '42';
+  await check(p);
+  assert.equal(region.textContent, 'resCorrect');
+  p.dom.window.close();
+});
+
+test('a slow equivalence check offers Stop without a notebook and cannot grade a later edit', async t => {
+  const p = page({mode: 'equiv', question: '<div class="math-equiv"></div>',
+    equiv: {inputs: [{name: 'proof', initial: [''], answer: ['x=1'], options: {}}]}});
+  t.after(() => p.dom.window.close());
+  const input = p.cell.querySelector('.ctm-equiv-input'), button = p.cell.querySelector('.math-check-btn');
+  const client = p.w.CTMEquivRuntime.open();
+  let offerStop, rejectGrade;
+  const schedule = p.w.setTimeout.bind(p.w);
+  p.w.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 20000) return schedule(callback, delay, ...args);
+    offerStop = callback;
+  };
+  p.w.CTMEquivRuntime.open = () => ({
+    running: true,
+    grade: () => new Promise((_, reject) => { rejectGrade = reject; }),
+    stop: reason => rejectGrade(new Error(reason))
+  });
+  input.value = 'x=2';
+  button.click();
+  assert.equal(typeof offerStop, 'function');
+  offerStop();
+  input.value = 'x=1';
+  input.dispatchEvent(new p.w.Event('input', {bubbles: true}));
+  p.cell.querySelector('.math-stop-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(p.events, []);
+  assert.equal(button.disabled, false);
+  assert.equal(input.value, 'x=1');
+  assert.equal(p.cell.querySelector('.math-feedback-area').textContent, '');
+  p.w.CTMEquivRuntime.open = () => client;
+  await check(p);
+  assert.deepEqual(p.events, [{status: 'correct', score: 1}]);
+});
+
+test('editing or checking again cancels a delayed equivalence announcement', async () => {
+  const p = page({mode: 'equiv', question: '<div class="math-equiv"></div>',
+    equiv: {inputs: [{name: 'proof', initial: [''], answer: ['x=1'], options: {}}]}});
+  const region = p.cell.querySelector('.math-exercise-status');
+  const input = p.cell.querySelector('.ctm-equiv-input');
+  const pending = new Map();
+  let id = 1000;
+  const schedule = p.w.setTimeout.bind(p.w), cancel = p.w.clearTimeout.bind(p.w);
+  // Hold just the delayed announcement until the test releases it; no timing
+  // assumption about how quickly the host can dispatch an edit.
+  p.w.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 30) return schedule(callback, delay, ...args);
+    pending.set(++id, () => callback(...args)); return id;
+  };
+  p.w.clearTimeout = timer => { if (!pending.delete(timer)) cancel(timer); };
+  const edit = value => { input.value = value; input.dispatchEvent(new p.w.Event('input', {bubbles: true})); };
+  const flush = () => { for (const [timer, callback] of pending) { pending.delete(timer); callback(); } };
+  edit('x=1');
+  await check(p);
+  assert.equal(pending.size, 1);
+  edit('x=2');
+  flush();
+  assert.equal(region.textContent, '', 'the earlier result is not spoken after an edit');
+  await check(p);
+  assert.equal(pending.size, 1);
+  await check(p);
+  assert.equal(pending.size, 1, 'a new check cancels the earlier announcement');
+  flush();
+  assert.equal(region.textContent, 'resCorrect');
+  p.dom.window.close();
+});
+
+function key(w, el, init) {
+  const event = new w.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true, ...init});
+  el.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+test('Enter checks from a one-line field, and Ctrl+Enter or Cmd+Enter from a two-line field', async () => {
+  const html = '<input class="math-input" id="e-f1" data-answer="1"><textarea class="math-input math-input-large" id="e-f2" data-answer="2"></textarea>';
+  // A check disables Check while it runs, so each key press has its own page.
+  const press = async (target, init) => {
+    const p = page({question: html});
+    const el = p.cell.querySelectorAll('.math-input')[target];
+    let clicks = 0;
+    p.cell.querySelector('.math-check-btn').addEventListener('click', () => { clicks++; });
+    const prevented = key(p.w, el, init);
+    const shortcuts = el.getAttribute('aria-keyshortcuts');
+    if (clicks) await check(p);
+    p.dom.window.close();
+    return {prevented, clicks, shortcuts};
+  };
+  assert.deepEqual(await press(0, {}), {prevented: true, clicks: 1, shortcuts: 'Enter Control+Enter Meta+Enter'}, 'Enter in a one-line field checks');
+  assert.deepEqual(await press(0, {isComposing: true}), {prevented: false, clicks: 0, shortcuts: 'Enter Control+Enter Meta+Enter'}, 'Enter that ends an input method composition does not');
+  assert.equal((await press(0, {keyCode: 229})).clicks, 0, 'Safari ends a composition with keyCode 229');
+  assert.equal((await press(1, {})).clicks, 0, 'Enter in a two-line field leaves the new line to the browser');
+  assert.equal((await press(1, {})).prevented, false);
+  assert.equal((await press(1, {shiftKey: true})).clicks, 0);
+  assert.deepEqual(await press(1, {ctrlKey: true}), {prevented: true, clicks: 1, shortcuts: 'Control+Enter Meta+Enter'});
+  assert.deepEqual(await press(1, {metaKey: true}), {prevented: true, clicks: 1, shortcuts: 'Control+Enter Meta+Enter'});
+});
+
+test('Ctrl+Enter or Cmd+Enter checks once from every kind of input, before the input uses the key', async () => {
+  const html = '<input class="math-input" id="e-f1" data-answer="1">'
+    + '<ol class="ctm-equiv-rows"><li><input class="ctm-equiv-input" type="text"></li></ol>'
+    + '<ul><li role="listitem" tabindex="0" class="ctm-parsons-item">step</li></ul>'
+    + '<input class="matrix-cell" type="text">';
+  const targets = ['.math-input', '.ctm-equiv-input', '.ctm-parsons-item', '.matrix-cell'];
+  for (const [i, selector] of targets.entries()) for (const init of [{ctrlKey: true}, {metaKey: true}]) {
+    const p = page({question: html});
+    const el = p.cell.querySelector(selector);
+    let ownKey = 0, clicks = 0;
+    el.addEventListener('keydown', () => { ownKey++; });   // the editor's own Enter (a new line, picking up)
+    p.cell.querySelector('.math-check-btn').addEventListener('click', () => { clicks++; });
+    el.dispatchEvent(new p.w.FocusEvent('focusin', {bubbles: true}));
+    assert.equal(el.getAttribute('aria-keyshortcuts') === null, false, selector);
+    assert.match(el.getAttribute('aria-keyshortcuts'), /Control\+Enter Meta\+Enter/);
+    assert.equal(key(p.w, el, init), true, selector);
+    assert.equal(clicks, 1, selector + ' checks exactly once');
+    assert.equal(ownKey, 0, selector + ': the input does not see the key');
+    if (clicks) await check(p);
+    p.dom.window.close();
+  }
+  // A button is left alone, and so is Alt+Ctrl+Enter.
+  const p = page({question: html + '<button class="in-question">b</button>'});
+  let clicks = 0;
+  p.cell.querySelector('.math-check-btn').addEventListener('click', () => { clicks++; });
+  assert.equal(key(p.w, p.cell.querySelector('.in-question'), {ctrlKey: true}), false);
+  assert.equal(key(p.w, p.cell.querySelector('.math-input'), {ctrlKey: true, altKey: true}), false);
+  assert.equal(clicks, 0);
   p.dom.window.close();
 });
 

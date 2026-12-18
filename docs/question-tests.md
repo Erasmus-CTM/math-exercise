@@ -112,15 +112,18 @@ collapsed section inside the source panel.
 
 ## Running in VS Code, Quarto, or GitHub Actions
 
-Install Python with SymPy on the build machine. Install any additional native
-packages imported by your checker, such as NetworkX. The browser still loads
+Install Python with SymPy and PyYAML on the build machine, as
+[What the build needs](installation.md#what-the-build-needs) says. Install any
+additional native packages imported by your checker, such as NetworkX. The browser still loads
 its own Pyodide packages as before.
 
 ```bash
-python -m pip install 'sympy>=1.13' 'networkx>=3.4'
-python _extensions/math-exercise/question-tests.py exercises/tree.qmd
+python3 -m pip install 'networkx>=3.4'
+python3 _extensions/math-exercise/question-tests.py exercises/tree.qmd
 quarto render
 ```
+
+(On Windows write `python` instead of `python3`.)
 
 The direct runner accepts several QMD filenames. Pass the actual files
 containing the exercises, including included QMD files; it does not expand

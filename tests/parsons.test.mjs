@@ -83,6 +83,78 @@ test('mistakes in the source are refused at build time with a message', () => {
   assert.match(by.duplicate.output, /\ba\b.*(twice|duplicate|unique|more than once)|(twice|duplicate|unique|more than once).*\ba\b/is);
 });
 
+// compare: the five ways of ctm-checkers' parsons/check.py; cells, row-sets and set-rows read the rows of a matching.
+const GROUP = ['Sort.', '', '::: {.parsons #sort columns="Even|Odd"}', '- a: $2$', '- b: $7$', ':::'].join('\n');
+const MATCH = ['Match.', '', '::: {.parsons #match columns="Function|Derivative" rows="2" index="|1|2"}', '- f1: $x^2$', '- f2: $\\sin x$', '- d1: $2x$', '- d2: $\\cos x$', ':::'].join('\n');
+const MATCH_ANSWER = '#| answer: {Function: [f1, f2], Derivative: [d1, d2]}';
+const WAYS = ['cells', 'column-sets', 'row-sets', 'set-columns', 'set-rows'];
+
+test('a compare that is not one of the five ways stops the build and names compare, the value and the valid values', () => {
+  const results = render({
+    bad: cellSource([MATCH, MATCH_ANSWER, '#| compare: rows'].join('\n')),
+    onDiv: cellSource([MATCH.replace('index=', 'compare="by-rows" index='), MATCH_ANSWER].join('\n')),
+    spelling: cellSource([GROUP, '#| answer: {Even: [a], Odd: [b]}', '#| compare: Set-Rows'].join('\n')),
+  });
+  for (const r of results) {
+    assert.notEqual(r.status, 0, r.name + ' must be refused:\n' + r.output);
+    assert.match(r.output, /compare/, r.name);
+    for (const way of WAYS) assert.ok(r.output.includes(way), r.name + ' names ' + way + ':\n' + r.output);
+    assert.doesNotMatch(r.output, /explicit verdict expectation/, r.name);
+  }
+  const by = Object.fromEntries(results.map(r => [r.name, r]));
+  assert.match(by.bad.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not rows/);
+  assert.match(by.onDiv.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not by-rows/);
+  assert.match(by.spelling.output, /compare must be cells, column-sets, row-sets, set-columns or set-rows, not Set-Rows/);
+});
+
+test('cells, row-sets and set-rows without rows stop the build; column-sets and set-columns do not need them', () => {
+  const sources = {};
+  for (const way of WAYS) sources[way.replace('-', '')] = cellSource([GROUP, '#| answer: {Even: [a], Odd: [b]}', '#| compare: ' + way].join('\n'));
+  const results = Object.fromEntries(render(sources).map(r => [r.name, r]));
+  for (const way of ['cells', 'row-sets', 'set-rows']) {
+    const r = results[way.replace('-', '')];
+    assert.notEqual(r.status, 0, way + ' needs rows:\n' + r.output);
+    assert.ok(r.output.includes('compare: ' + way + ' needs rows (a matching): add rows="N" to the div, or use column-sets or set-columns'), r.output);
+  }
+  for (const way of ['column-sets', 'set-columns']) {
+    const r = results[way.replace('-', '')];
+    assert.equal(r.status, 0, way + ' is valid without rows:\n' + r.output);
+    assert.equal(specsOf(r.html)[0][0].compare, way);
+  }
+});
+
+// An ordering is compared step by step: ctm-checkers never reads compare for it.
+const ORDER = ['Order.', '', '::: {.parsons #proof}', '- a: first', '- b: second', ':::'].join('\n');
+
+test('compare on the div of an ordering stops the build with its own message', () => {
+  const [bad] = render({ bad: cellSource([ORDER.replace('#proof}', '#proof compare="set-rows"}'), '#| answer: [a, b]'].join('\n')) });
+  assert.notEqual(bad.status, 0, bad.output);
+  assert.match(bad.output, /compare is for a grouping or a matching \(an input with columns\); an ordering is compared step by step, so leave compare out/);
+});
+
+test('a cell-level compare applies to the groupings and matchings of the cell and is ignored for an ordering in the same cell', () => {
+  const body = [ORDER.replace('#proof}', '#proof answer="[a, b]"}'),
+    MATCH.replace('index=', 'answer="{Function: [f1, f2], Derivative: [d1, d2]}" index='), '#| compare: set-rows'].join('\n\n');
+  const [ok] = render({ mixed: cellSource(body) });
+  assert.equal(ok.status, 0, ok.output);
+  const [ordering, matching] = specsOf(ok.html)[0];
+  assert.equal(ordering.compare, '');
+  assert.equal(matching.compare, 'set-rows');
+});
+
+test('each of the five valid values of compare still builds on a matching', () => {
+  const sources = {};
+  for (const way of WAYS) sources[way.replace('-', '')] = cellSource([MATCH, MATCH_ANSWER, '#| compare: ' + way].join('\n'));
+  sources.onDiv = cellSource([MATCH.replace('index=', 'compare="set-rows" index='), MATCH_ANSWER].join('\n'));
+  sources.none = cellSource([MATCH, MATCH_ANSWER].join('\n'));
+  for (const r of render(sources)) {
+    assert.equal(r.status, 0, r.name + ':\n' + r.output);
+    const spec = specsOf(r.html)[0][0];
+    const expected = r.name === 'onDiv' ? 'set-rows' : r.name === 'none' ? '' : WAYS.find(w => w.replace('-', '') === r.name);
+    assert.equal(spec.compare, expected, r.name);
+  }
+});
+
 test('grouping and matching write the answer as a mapping', () => {
   const [ok] = render({ group: [
     cellSource(['Sort.', '', '::: {.parsons #sort columns="Even|Odd"}', '- a: $2$', '- b: $7$', '- c: $10$', '- d: $3$', ':::',
@@ -153,7 +225,7 @@ async function settled(cell, started) {
   await new Promise(resolve => setTimeout(resolve, 50));
 }
 async function check(page, cell, py) {
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   const before = py.requests.length;
   cell.querySelector('.math-check-btn').click();
   await settled(cell, () => py.requests.length > before);
@@ -210,7 +282,7 @@ test('a custom checker receives the input by name with its keys and the JSON', a
   const kb = keyboard(page, cell);
   const requests = [];
   let pending = null;
-  page.window.mainPyodide = {
+  page.window.mathWorker = {
     loadPackage: async () => {},
     globals: { set: async (name, value) => { if (name === '_ctm_request') pending = value; } },
     runPythonAsync: async code => {
@@ -251,7 +323,7 @@ test('a page whose ctm-libs has no widget keeps the list of steps and says so; t
   assert.match(cell.querySelector('.math-parsons-missing').textContent, /drag-and-drop input could not load/);
   assert.equal(cell.querySelector('.math-parsons-missing').getAttribute('role'), 'alert');
   const py = nativeRuntime();
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   cell.querySelector('.math-check-btn').click();
   await new Promise(resolve => setTimeout(resolve, 300));
   assert.equal(py.requests.length, 0);
@@ -518,7 +590,7 @@ test('feedback uses the evidence of Check while the arrangement is unchanged, an
   assert.equal((await askFeedback(page, cell)).evidence.length, 0, 'no Check yet: no evidence');
   await check(page, cell, py);
   assert.ok(cell.querySelector('.math-feedback-area .math-fb-partial, .math-feedback-area .math-fb-wrong'), cell.querySelector('.math-feedback-area').innerHTML);
-  page.window.mainPyodide = py;
+  page.window.mathWorker = py;
   let request = await askFeedback(page, cell);
   assert.equal(request.evidence.length, 1);
   assert.match(request.evidence[0].text, /"status"/);

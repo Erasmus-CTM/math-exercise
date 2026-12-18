@@ -6,7 +6,7 @@
     var cell = options.element, store = root.CTMStore;
     if (!store || !cell.dataset.ctmSource) return null;
     var L = root.CTMLocales.table('ui', options.lang || 'en');
-    var handle, restoring = false, deferChoice = false;
+    var handle, restoring = false, deferChoice = false, choosing = false;
     var note = document.createElement('div');
     note.className = 'math-saved-answer';
     var last = document.createElement('div');
@@ -31,6 +31,17 @@
       });
     }
     function matrices() { return Array.from(options.question.querySelectorAll('.math-dynamic-matrix-wrap')); }
+    // These editors own their inputs. Reading the ordinary answer fields
+    // alone would miss every proof step and line of reasoning.
+    var equivHost = options.question.querySelector('.math-equiv');
+    var equiv = equivHost && equivHost.equivInput;
+    var initialLines = equiv && equiv.read().rows;
+    var arrangements = Array.from(options.question.querySelectorAll('.math-parsons')).filter(function (host) {
+      return host.parsonsInput;
+    });
+    function placedText(editor, state) {
+      return editor.answerText ? editor.answerText() : state.json;
+    }
     function read() {
       if (options.graphical) return null;
       var values = Object.create(null), sizes = Object.create(null), filled = false;
@@ -41,6 +52,20 @@
       });
       var generated = options.generated ? options.generated.read() : [];
       var inputs = {fields: values, matrices: sizes};
+      if (equiv) {
+        // The checker's text leaves out blank lines and trims each step.
+        inputs.equiv = equiv.read().rows;
+        filled = true;
+      }
+      arrangements.forEach(function (host) {
+        var editor = host.parsonsInput, state = editor.read();
+        if (!state.used.some(function (column) { return column.some(function (items) { return items.length; }); })) return;
+        if (!inputs.parsons) inputs.parsons = Object.create(null);
+        // Keep the words too, so the learner can read an old proof after
+        // the author replaces or renames the steps.
+        inputs.parsons[host.dataset.parsonsName] = {json: state.json, text: placedText(editor, state)};
+        filled = true;
+      });
       if (generated.length) inputs.generated = generated;
       if (options.generated) {
         var envelope = {v:1,component:'math-exercise',saved:new Date().toISOString(),inputs:inputs,
@@ -56,12 +81,16 @@
       note.replaceChildren();
       last.replaceChildren();
       deferChoice = false;
-      if (options.generated) options.generated.clear();
+      // A local variant switch invalidates the original answer and marks.
+      // Completed practice cards are independent of the selected variant.
+      if (options.generated && !choosing) options.generated.clear();
     }
     function clearInputs() {
       restoring = true;
       try {
         matrices().forEach(function (wrap) { wrap.matrixInput.reset(); });
+        if (equiv) equiv.write(initialLines, {silent: true});
+        arrangements.forEach(function (host) { host.parsonsInput.reset(); });
         fields().forEach(function (item) { item.element.value = ''; });
         options.invalidate();
       } finally { restoring = false; }
@@ -71,6 +100,11 @@
       restoring = true;
       try {
         choose(meta.variant);
+        if (equiv && Array.isArray(inputs.equiv)) equiv.write(inputs.equiv, {silent: true});
+        arrangements.forEach(function (host) {
+          var saved = inputs.parsons && inputs.parsons[host.dataset.parsonsName];
+          if (saved && typeof saved.json === 'string') host.parsonsInput.write(saved.json);
+        });
         if (options.generated) options.generated.restore(inputs.generated || []);
         matrices().forEach(function (wrap) {
           var name = wrap.dataset.matrixName, size = inputs.matrices && inputs.matrices[name];
@@ -87,7 +121,10 @@
       } finally { restoring = false; }
     }
     function formatOld(inputs) {
-      return Object.keys(inputs && inputs.fields || {}).map(function (name) { return name + ': ' + inputs.fields[name]; }).join('\n');
+      var lines = Object.keys(inputs && inputs.fields || {}).map(function (name) { return name + ': ' + inputs.fields[name]; });
+      if (inputs && Array.isArray(inputs.equiv)) lines.push(inputs.equiv.join('\n'));
+      Object.keys(inputs && inputs.parsons || {}).forEach(function (name) { lines.push(name + ': ' + inputs.parsons[name].text); });
+      return lines.join('\n');
     }
     function savedResult(meta) {
       last.replaceChildren();
@@ -130,6 +167,11 @@
         for (var i = 0; cols > 0 && i < values.length; i += cols) rows.push('[' + values.slice(i, i + cols).join(', ') + ']');
         parts.push({kind: 'answer', label: element.dataset.matrixName || '[' + matrixIndex + ']', text: '[' + rows.join(', ') + ']'});
       });
+      if (equiv) parts.push({kind: 'answer', label: equivHost.dataset.equivName, text: equiv.read().rows.join('\n')});
+      arrangements.forEach(function (host) {
+        var editor = host.parsonsInput;
+        parts.push({kind: 'answer', label: host.dataset.parsonsName, text: placedText(editor, editor.read())});
+      });
       if (options.generated) parts = parts.concat(options.generated.exportParts());
       var caption = cell.querySelector('.math-exercise-caption');
       return {title: caption ? caption.textContent.trim() : options.id, parts: parts};
@@ -165,7 +207,10 @@
     }
     restored(handle.restore());
     function persistChoice() {
-      if (!deferChoice && options.choice && typeof handle.choice === 'function') handle.choice(options.choice());
+      if (deferChoice || !options.choice || typeof handle.choice !== 'function') return;
+      choosing = true;
+      try { handle.choice(options.choice()); }
+      finally { choosing = false; }
     }
     persistChoice();
     document.addEventListener('ctm:store-enabled', persistChoice);
@@ -186,6 +231,9 @@
       choiceChanged: function () {
         if (!restoring) {
           deferChoice = false; persistChoice();
+          // The new choice has an empty answer record. Reattach practice
+          // immediately, even if the learner leaves before the edit timer.
+          if (options.generated && options.generated.read().length) handle.flush({notify: false});
           document.dispatchEvent(new CustomEvent('ctm:store-clear', {detail: {
             component: 'math-exercise', id: options.id, runtimeId: cell.dataset.ctmRuntimeId,
             course: store.course, page: store.page, reason: 'variant'}}));

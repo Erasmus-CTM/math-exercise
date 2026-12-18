@@ -49,12 +49,13 @@ function page({records=[record(),record(1)],local={},session={},query='?variant=
  w.document.addEventListener=(type,fn,options)=>type==='DOMContentLoaded'?ready=fn:original(type,fn,options);
  w.__mathExerciseTestMode=true;w.__mathExerciseConfig={lang};
  const errors=[];w.console.error=(...args)=>errors.push(args);
- w.CTMLayout={ready(){}};w.CTMAssets={url(){throw new Error('Intentional renderer-unavailable control');}};
+ w.CTMLayout={ready(){}};w.CTMAssets={url(name){if(name==='pyodide')return 'https://example.invalid/pyodide/';throw new Error('Intentional renderer-unavailable control');}};
  for(const path of ['locales/ctm-locale.js','locales/common.js','locales/ui.js','locales/math-exercise.js','ui/ctm-store.js'])w.eval(lib(path));
  if(!missingChooser)w.eval(lib('ui/variants.js'));
  if(disabled)w.CTMStore.setEnabled(false);
  let runtime=0;const requests=[],tracked=[];const py={loadPackage:async()=>{}};
  w.eval(lib('runtime/pyodide-runtime.js'));
+  w.CTMWorker = {start: async () => {runtime++; return Object.assign(py, {terminate() {}});}};
  Object.assign(w.MathExerciseRuntime,{trackInitialUI(p){tracked.push(p);p.catch(()=>{});},ensurePyodide:async()=>{runtime++;return py;},ensureGuard:async()=>{},ensureCheckers:async()=>{},stopCount:()=>0,whenSlow:()=>()=>{},
  callCheckers:async(_py,name,request)=>{requests.push({name,request:plain(request)});return JSON.stringify({status:'correct',score:1});}});
  w.eval(matrixInputSource);w.eval(own('math-store.js'));w.eval(own('math-exercise.js'));
@@ -108,7 +109,7 @@ test('native Markdown stays text and custom requests carry exact context, never 
  p.close();
 });
 test('cancel does not advance/persist seen; accepted change clears old grades, announces and focuses',async()=>{
- const p=page({lang:'de'});assert.equal(p.element.querySelector('.math-pool-reload').textContent,'Neue Variante');
+ const p=page({lang:'de'});assert.equal(p.element.querySelector('.math-pool-reload').textContent,p.w.CTMLocales.table('math-exercise','de').newVariant);
  p.field().value='2/3';await check(p);const before=p.local();assert.equal(p.stored().result.status,'correct');
  const accepted=[];p.element.addEventListener('math-exercise:variant-accepted',event=>accepted.push(plain(event.detail)));
  const resets=[];p.w.document.addEventListener('ctm:store-clear',event=>resets.push(plain(event.detail)));
@@ -156,6 +157,7 @@ test('save disabled uses choice-only session state and enabling saving persists 
 });
 test('handwritten pools share stable choice without native grading; legacy generated HTML retains its renderer',()=>{
  let p=page({pool:true});assert.equal(p.element.querySelector('.math-variant-number').textContent,'Variant 2');
+ assert.equal(p.element.querySelector('.math-variant-number').hidden,true);
  const local=p.local();p.close();p=page({pool:true,local,query:''});assert.equal(p.stored().variant.n,2);assert.equal(p.runtime,0);p.close();
  const legacy=record();legacy.question='<strong>Legacy HTML</strong> _[2/3]';
  p=page({records:[legacy],legacy:true});assert.equal(p.element.querySelector('strong').textContent,'Legacy HTML');p.close();

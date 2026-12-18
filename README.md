@@ -1,5 +1,7 @@
 # math-exercise: Make mathematics something students can try
 
+New documentation (draft): [https://erasmus-ctm.github.io/ctm-assessment/docs/math/](https://erasmus-ctm.github.io/ctm-assessment/docs/math/)
+
 Add questions to your Quarto notes that students can answer and check immediately. Use a missing value, an algebraic expression, a vector, a matrix or a construction on a diagram. Optional AI feedback can help students decide what to try next.
 
 [Try a mathematics activity](https://erasmus-ctm.github.io/math-exercise/) · [Authoring guide](docs/authoring.md)
@@ -43,7 +45,7 @@ the example link at the top of this README to try the rendered page.
 - [Adapt your first activity](docs/authoring.md)
 - [Install and configure the extension](docs/installation.md)
 - [Look up a specific option](docs/reference.md)
-- [Generate variants from one template](docs/build-time-variants.md) (needs Python 3 and PyYAML at build time)
+- [Generate variants from one template](docs/build-time-variants.md) (needs Python, PyYAML and SymPy on the computer that builds the page: [see what to install](docs/installation.md#what-the-build-needs))
 
 These guides assume you can edit and render a Quarto document. The authoring
 guide starts with the teaching task; setup details are kept separately.

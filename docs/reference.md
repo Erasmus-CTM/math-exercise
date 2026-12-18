@@ -56,6 +56,10 @@ Legacy `parameters` syntax fails explicitly. See [native authoring](build-time-v
 | `mat{name=A, rows=2, cols=auto, ...}` | resizable matrix | student chooses an `auto` dimension |
 
 Multiple fields in one exercise are checked together when clicking **Check**.
+In a one-line field, Enter clicks **Check**. In a wide (two-row) field, Enter
+starts a new line. In every kind of input (fields, matrix cells, equivalence
+reasoning lines, drag-and-drop lists), Ctrl+Enter (Cmd+Enter on a Mac) clicks
+**Check**; or Tab to the button.
 The answer inside `[...]` is a SymPy expression, e.g. `pi * 9`, `x**2 + 2*x + 1`.
 
 Vector components are separated by commas. Matrix columns are separated by
@@ -70,7 +74,7 @@ generated labels. The same label is the field's accessible name (its
 question with several vectors or matrices, a name also gives the number of its
 answer (in the order of the markers): `Answer field 2, Component 1`, and
 `Answer field 3` for a scalar field after them. A cell of a dynamic matrix is
-named by ctm-libs, as `A, Rows 1, Columns 2`.
+named by ctm-libs from the catalogue text `matrixCell`, as `A, row 1, column 2`.
 
 Dynamic matrices use `mat{...}` and currently require `mode: custom`. Each
 matrix needs a unique `name`; `rows` and `cols` are either a fixed non-negative
@@ -130,19 +134,23 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `label` | string | `math-exercise-N` | Unique ID of the exercise |
-| `caption` | string | — | Title shown above the exercise |
-| `vars` | comma-separated | — | SymPy variables, e.g. `x, y, r` |
+| `caption` | string | — | Title shown above the exercise. With a caption the exercise starts closed, and a student opens it by selecting the title |
+| `vars` | comma-separated, each with an optional kind | — | the variables of the answer, e.g. `x, y, r`. A kind after a variable says what it is: `x real, n integer`. See [Variables, domains and exact values](#variables-domains-and-exact-values) |
+| `check-domain` | `true` / `false` | `false` | also ask that the answer is defined at the same real values as the correct answer. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
+| `decimals` | `close` / `exact` | `close` | `exact` accepts a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
-| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact` |
+| `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
 | `decplaces` | integer | — | only for `mode: numeric`: round both sides to N decimal places before comparing |
 | `sigfigs` | integer | — | only for `mode: numeric`: round both sides to N significant figures before comparing |
 | `form` | `factored` / `expanded` / `single_fraction` / `lowest_terms` | — | representation additionally required for correctness — only for `mode: equivalent`/`exact` |
 | `checker` | multiline Python | — | trusted author checker for `mode: custom`; define `check(response, symbols)` |
-| `tests` | multiline Python or `.py` path | — | optional build-time assertions; define `test(check, symbols)` |
-| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load in the page's start stage, with the other Python packages of the page, and again before a check if they are missing |
+| `tests` | list of cases, multiline Python or `.py` path | — | optional build-time checks: a list of cases (name, answers, expected result), or Python that defines `test(check, symbols)`; see [Tests owned by an exercise](question-tests.md) |
+| `packages` | comma-separated package names | — | Pyodide packages the checker needs, e.g. `networkx`; intended for `mode: custom`. They load into the checker's own worker; a fresh custom worker loads them on every Check, using cached downloads where available |
 | `givens` | multiline `name = expression` | — | exact data for a `mode: custom` checker without variants; the checker reads `response['variables']`. Same restricted grammar as generated mathematics; not together with `variables` |
 | `similar-data` | comma-separated names | — | givens (or number/expression variables of `variables`) that a generated similar problem may replace; `mode: custom` only. See [Similar practice problems](#similar-practice-problems) |
+| `note` | text | — | a short note that names each generated variant in the review, written with the variables (`variables` only) |
+| `variants` | integer | `25` | the number of approved variants that the generator aims for in an exercise with `variables` |
 | `response` | `jsxgraph:iframe-id` | — | obtain arbitrary JSON from a JSXGraph assessment iframe instead of expression fields |
 | `embed-response` | `true` / `false` | `false` | move the referenced JSXGraph iframe into the exercise card, between the question and controls |
 | `partial-credit` | `true` / `false` | `false` | average multiple fields, partially score sets, and award `form-credit` for equivalent answers in the wrong form |
@@ -163,6 +171,9 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `boards` | comma-separated iframe IDs | — | JSXGraph iframes that receive the values of a generated variant, or the values of a handwritten pool of variants. See [Optional figures for variants](variant-figures.md) |
 | `board-title` | text | — | accessible title of those figure iframes |
 | `solution-target` | element ID | — | page element that shows the solution of a generated variant, instead of the exercise card |
+
+A `#|` line whose name is not in this table is not an option of math-exercise. It is ignored, and the build says so with a warning that names the exercise and the
+option the name looks like (`#| tolerence: 0.01` is `tolerance`). A site built with `ctm-assessment: strict: true` stops on the warning.
 
 ---
 
@@ -281,6 +292,15 @@ new language is added there with all its texts; see ctm-libs'
 Accepts **any mathematically equivalent** representation.
 `pi*9`, `9*pi`, `3**2 * pi` are all correct for `[pi * 9]`.
 
+An exact key is compared with an exact answer exactly: a different number is wrong however
+small the difference, so `0` and `(1/2)**41` are not accepted for `(1/2)**40`. When a decimal number is
+involved (`0.1 + 0.2` for `0.3`), the usual noise of floating-point numbers is allowed: up to 10⁻¹⁰, and
+for values below 1 up to 10⁻¹⁰ times the value, so `1.602e-19` is not accepted for `-1.602e-19`. For large values
+the allowance is in proportion to the value (`6.022e23` and `6.022*10**23` are the same number). A sum of decimal
+numbers that comes to zero is zero: `0.1 + 0.2 - 0.3` and `0` accept each other, because the noise of such a sum is
+that of its terms, not of its value.
+`mode: set` compares each element the same way, with 10⁻⁸ for decimal numbers.
+
 ### `mode: equivalent` + `reject: expression`
 
 Equivalent terms are accepted – **except** the given expression.
@@ -328,8 +348,12 @@ different representation) is rejected.
 
 Compares **numeric values** instead of symbolic expressions – useful for
 rounding, measurement, or approximation tasks. Exactly one of the following
-options controls the allowed deviation (without one, a small fixed tolerance
-applies):
+options controls the allowed deviation. Without one, the answer must equal the
+correct value to within 10⁻⁸ of the correct value's size: |answer − correct| ≤ 10⁻⁸·|correct|, so
+`1.000000005` is accepted for `1`, `3.2000000001e-9` for `3.2e-9`, and `0` or `1.602e-19`
+are not accepted for `-1.602e-19`. A correct value of `0` accepts only `0` (and a value that is zero up to rounding
+noise, such as `0.1 + 0.2 - 0.3`, or an exact number that is zero though not simplified, such as
+`sqrt(2) + sqrt(3) - sqrt(5 + 2*sqrt(6))`); use `tolerance` to accept small deviations from it:
 
 | Option | Meaning |
 |--------|---------|
@@ -337,6 +361,8 @@ applies):
 | `tolerance: 5%` | relative tolerance: 5% of the correct value |
 | `decplaces: 2` | round both values to 2 decimal places, then compare (school rounding of the decimal value: 5.395 → 5.40, 0.125 → 0.13) |
 | `sigfigs: 3` | round both values to 3 significant figures, then compare (same school rounding) |
+
+Set one of the three. If you set more, only the first of `decplaces`, `sigfigs`, `tolerance` (in this order) is used, and the build warns about the others.
 
 ```yaml
 #| mode: numeric
@@ -348,6 +374,14 @@ Approximate π to two decimal places: _[pi]
 (≈ 0.0116) are not. With `tolerance: 0.01`, the wrongly rounded `3.15` would
 also be accepted, so choose a tolerance no larger than half a unit in the last
 requested digit.
+
+Numbers outside the range of a floating-point number (about 10³⁰⁸ and 10⁻³⁰⁸) are compared
+exactly, by the same options: `10**400 + 10**380` is not accepted for `10**400` with
+`tolerance: 0` or `tolerance: 1`, and `1e-400` is not accepted for `0` with `tolerance: 1%`.
+A number whose exponent is above 10000 (`1e20000`) is accepted only when it equals the correct
+value to the 15 digits the checker keeps of it; `tolerance`, `decplaces` and `sigfigs` do not apply
+to it. A `Sum`, `Integral` or `Limit` that reaches infinity is evaluated first, so a divergent key
+such as `Limit(x**2, x, oo)` is the infinity `oo`.
 
 ### `mode: string` / `mode: string_ci`
 
@@ -498,8 +532,8 @@ Give a positive integer: _[]
 
 When an exercise contains tests, `quarto render` runs them using native
 Python and stops the build on failure, identifying the exercise label. Install
-SymPy in that build environment, plus any packages imported by the checker
-(for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
+the packages in [What the build needs](installation.md#what-the-build-needs),
+plus any packages imported by the checker (for example, NetworkX). Set `MATH_EXERCISE_PYTHON` to choose a Python
 executable. Exercises without a tests block retain their existing build
 requirements. The tests run in ctm-checkers, CTM Assessment's Python checker
 library, which also grades in the browser (see
@@ -599,8 +633,7 @@ iframe window and request id, times out after five seconds, and has a 1 MB
 accidental-overload limit.
 
 Custom checkers that need another package included with Pyodide may list it in
-the exercise options. Packages are downloaded only before the first check that
-needs them and are shared by later exercises on the page:
+the exercise options. The browser can cache package downloads, but every custom Check loads the packages into a fresh interpreter:
 
 ```yaml
 #| mode: custom
@@ -622,6 +655,35 @@ bridge communicates with `postMessage`; the parent never attempts direct DOM
 access. Custom checker code and board source remain visible in the generated
 page and must come from trusted document authors.
 
+### Variables, domains and exact values
+
+Three options change what "the same value" means. Each is off by default, so an exercise that does not use them is graded as before. They work with the `equivalent`, `exact` and `set` modes; in another mode the build warns that they have no effect.
+
+**A kind in `vars`: what is known about a variable.** Without a kind, a variable may be any number, even a complex one, so `Abs(x)` is not accepted for `sqrt(x^2)`. For a real `x` the two are equal.
+Write the kind after the variable, and the correct answer and the student's answer are both read with it.
+
+```
+#| vars: x real
+#| reject: sqrt(x^2)
+Simplify $\sqrt{x^2}$ for real $x$: _[Abs(x)].
+```
+
+The kinds are `real`, `positive`, `nonnegative` and `integer`. Each stands directly after its variable, and the entries are separated by commas or spaces: `vars: x positive, n integer, y`. Here `y` has no kind.
+With `x positive`, the answer `x` is accepted for `sqrt(x^2)`. This is different from the `assume_pos=true` setting of the step-by-step input (see [equiv.md](equiv.md)) and from Maxima's `assume(...)` in STACK question code; they work on other inputs.
+Only equivalence uses the kind. `reject`, `mode: exact` and `form` look at how the answer is written, with no kind, so the student's `sqrt(x^2)` is still caught by `reject: sqrt(x^2)` and still not an exact copy of `Abs(x)`.
+Only these four lowercase words are kinds; every other name is a variable, as before. A kind word with no variable before it, two kinds for one variable and a misspelt kind after a variable (`x reals`, `x Real`) stop the build and say what to write.
+
+**`check-domain: true`: the same real values.** An ordinary check accepts `(x^2-1)/(x-1)` for `x+1`, because they are equal wherever both are defined. That suits a task that asks the student to simplify.
+If the domain is part of the task, add `check-domain: true`: the answer must also be defined at the same real values as the correct answer, and `(x^2-1)/(x-1)` is then not accepted for `x+1`.
+The student is told where it differs, at the difference nearest to 0: "Your answer is not defined at x = 1, but the correct answer is." A point is written exactly when it is simple (`1`, `-7/13`, `3.14`, `π/2`) and as a decimal with "≈" otherwise (`x ≈ 1.414`). On a Norwegian or German page the decimal comma is used (`x ≈ 1,414`, `3,14`).
+The check looks at the places where a fraction, a root or a logarithm stops being defined. It finds them exactly for a fraction of polynomials (up to degree 24), on the whole real line. For any other expression, and for a polynomial of higher degree (searched only out to 300), it looks for a change of sign: closely between -30 and 30, more coarsely out to 300, and out to 3000 when the expression has `exp` or `log`.
+It cannot prove that two domains are equal. It misses a place that it does not find: one where the expression touches 0 without changing sign (`cos(x-1/3)-1`), one beyond that range, or one in a very large expression. A step that is not a real number counts as undefined, so `x^(1/3)` is undefined for negative `x`. In `mode: set` this check looks at each item separately. It does not check the domain of a matrix or a set written as a single mathematical object.
+
+**`decimals: exact`: the exact value.** By default (`decimals: close`) a decimal that agrees with the correct answer to about ten digits is accepted, so `0.33333333333` is accepted for `1/3`. That suits an answer from a measurement.
+If the task asks for the exact value, write `decimals: exact`: a decimal is accepted only when it is exactly the value (`0.5` for `1/2`). It does not ask for a particular way of writing the answer; for that, use `mode: exact` or `form`.
+
+In the page's request to ctm-checkers the options are `var_kinds`, `check_domain` and `decimals`; teachers write only the names above.
+
 ### Partial credit
 
 Partial credit is opt-in for built-in modes:
@@ -631,7 +693,15 @@ Partial credit is opt-in for built-in modes:
 #| form-credit: 0.5
 ```
 
-- Multiple fields are averaged, with empty fields counting as zero.
+- Multiple fields are averaged, with empty fields counting as zero. The score
+  on the screen and the score that is saved are the same number; a blank field
+  does not make the saved result invalid. A field that cannot be read (a typing
+  error such as `7+`) also earns zero and keeps its "could not read" message; the
+  other fields keep their share. (An exercise where nothing could be checked, every field blank
+  or unreadable, is not an attempt and is not saved as one.) A field whose key
+  cannot be checked (the student sees "tell your teacher") is left out of the
+  grade altogether: it counts neither as zero nor in the total, so one such
+  field and one correct answer are saved as correct.
 - `set` uses `max(0, M − (S − M)) / E`, where `M` is the number of matched
   elements, `E` the number expected, and `S` the number submitted: each extra
   guess cancels one match. For an expected set of four, `1, 2` scores 0.5 and
@@ -942,34 +1012,26 @@ Brackets: `(` `)`
 
 ## Interaction with a Pyodide extension
 
-The extension works **with and without** a `{pyodide}` code block:
+Math exercises work with or without interactive Python cells on the same page.
+All ordinary math questions on a page use one dedicated Python worker, independent
+of the notebook and programming exercises. SymPy starts loading in the background.
+Drag-and-drop questions use the same worker but do not need SymPy.
 
-- **With a block:** the Pyodide extension initializes the runtime;
-  math-exercise waits for that instance and reuses it.
-- **Without a block:** Pyodide starts loading in the background when the page
-  opens; SymPy is loaded in the start stage when the page opens, so the first **Check**
-  finds it there (see [Installation](installation.md)).
+Custom checkers run teacher-written Python code. Every custom Check uses a fresh
+Python worker, which is discarded afterwards. Packages used in custom checkers
+can take time to load on each Check, even when their downloads are cached.
+Equivalence-reasoning questions use their Maxima runtime instead.
 
-The checks are ctm-checkers, the Python checker library of CTM Assessment,
-installed once per runtime as its own package (`ctm_checkers`), so learner code
-in Pyodide cells that rebinds names such as `symbols`, `Matrix`, `sqrt`,
-`__import__` or `globals` does not break checks; if other code removes the
-package, the next Check installs it again.
-Answers are parsed by SymPy, which evaluates Python: input containing `__`
-is rejected, and interpreter state that an answer or a custom checker changes
-(`builtins`, standard streams, recursion limit, `sys.path`, working directory,
-CTM modules) is restored after each check, so other exercises on the page keep
-working. Grading still runs in the learner's browser and is not tamper-proof.
+A slow Check offers **Stop** after 20 seconds. Loading has its own timer: after
+180 seconds the page offers Stop, or reports a startup failure. Stop discards only the math worker involved; if ordinary
+math checks are waiting for that worker, they are cancelled too. The next
+Check starts a new worker. Interactive Python notebook variables and running
+programming exercises are unaffected. Change the check time with
+`math-exercise: {stop-after: 30}` (seconds), or for all CTM components with
+`ctm-assessment: {stop-after: 30}`.
 
-If the Pyodide extension restarts its runtime, the next Check sets SymPy up
-again, and a check that was running (also during SymPy's setup) is repeated
-once on the new runtime. With a runtime in a worker (pyodide-interaktiv), a
-check that takes longer than 20 s, for example an answer such as `9**9**9**9`,
-offers **Stop** (the time to load SymPy and packages is not counted; a load that has not finished after 180 s offers Stop, or ends with a message while Python is still starting), which restarts Python for the whole page; a stopped check (from
-any component's Stop) is not repeated, and checks waiting behind it are stopped too (the next Check runs on the restarted Python). Change the time with
-`math-exercise: {stop-after: 30}` (seconds), or for all CTM components of a
-project with `ctm-assessment: {stop-after: 30}`. Python running on the page itself cannot be interrupted; the
-page then has to be reloaded.
+Grading runs in the learner's browser; this separation prevents accidental
+interference between activities, not deliberate changes to browser-side grades.
 
 Python cells (pyodide-interaktiv) come with CTM Assessment. List only the
 package as the filter:
@@ -1047,7 +1109,7 @@ const renderer = MatrixInput.create({
   idPrefix: 'question1',
   zeroDimensions: 'reject',
   maxEntries: 64,
-  labels: { matrixRows: 'Rows', matrixColumns: 'Columns' },
+  labels: { matrixCell: '{name}, row {row}, column {column}' },
   onChange({ kind, value }) {
     // Invalidate validation, grading and feedback evidence on every change.
     // kind is edit, resize, or write; value contains untouched raw strings.
@@ -1084,8 +1146,8 @@ the other configured axis when adding a row/column. Math-exercise opts into
 this historical policy and retains its custom-checker transport's whitespace
 trimming; other consumers must choose their own zero-dimension contract.
 
-Optional labels are `matrixRows`, `matrixColumns`, `matrixAddRow`,
-`matrixRemoveRow`, `matrixAddColumn`, `matrixRemoveColumn`, and `emptyMatrix`.
+The optional labels (the cell name `matrixCell`, the size controls and the
+status texts) are listed in ctm-libs' `docs/step6-matrix-labels.md`.
 Existing math-exercise locales supply them through its adapter. Each consumer
 should choose a distinct `idPrefix` for each editor group.
 

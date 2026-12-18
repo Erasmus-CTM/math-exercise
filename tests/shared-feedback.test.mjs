@@ -12,7 +12,7 @@ function setup({mode = 'equivalent', question = 'Compute 6 times 7: _[SECRET_EXP
   cell.dataset.structuralFieldLabels = JSON.stringify(rendered.structuralLabels);
   cell.dataset.checker = JSON.stringify('SECRET_CHECKER');
   let runs = 0, result = {status: 'wrong', score: 0, feedback: 'SECRET_CHECK_MESSAGE', expected: 'SECRET_RESULT'};
-  p.window.mainPyodide = {loadPackage: async () => {}, globals: {set() {}}, runPythonAsync: async () => { runs++; return JSON.stringify(result); }};
+  p.window.mathWorker = {loadPackage: async () => {}, globals: {set() {}}, runPythonAsync: async () => { runs++; return JSON.stringify(result); }};
   if (graph) cell.dataset.response = 'jsxgraph:graph';
   p.api.setupCell(cell);
   for (const input of cell.querySelectorAll('.math-input')) input.value = '40';
@@ -75,7 +75,7 @@ test('copy prompts use the same four teaching steps, shared settings and no tran
 
 test('Check completing after an edit cannot become feedback evidence', async () => {
   const p = setup(); let resolve;
-  p.window.mainPyodide.runPythonAsync = () => new Promise(r => { resolve = r; });
+  p.window.mathWorker.runPythonAsync = () => new Promise(r => { resolve = r; });
   const button = p.cell.querySelector('.math-check-btn'); button.click();
   await new Promise(r => setTimeout(r, 0)); edit(p, '41'); resolve('{}');
   await new Promise(r => setTimeout(r, 0));
@@ -149,11 +149,15 @@ for (const lang of ['en', 'de', 'nb']) test('actual adapter preserves ' + lang +
   p.dom.window.close();
 });
 
-test('canonical math context excludes other shared activities and previous feedback', async () => {
+test('a named note in the same reading step excludes other activities and previous feedback', async () => {
   const p = setup();
   const ctx = p.document.createElement('div'); ctx.id = 'lesson'; ctx.className = 'ai-feedback-context';
   ctx.innerHTML = '<p>Allowed lesson <span data-ai-feedback-tex="x^2">WRONG_GLYPHS</span></p><div class="ai-feedback-activity">PRIVATE_ACTIVITY</div><div class="ai-feedback-output">PRIVATE_FEEDBACK</div><div class="ai-feedback-settings">PRIVATE_SETTINGS</div>';
-  p.document.body.append(ctx); p.cell.dataset.contextMode = 'explicit'; p.cell.dataset.contextRefs = 'lesson';
+  const step = p.document.createElement('details');
+  step.open = true;
+  p.document.body.append(step);
+  step.append(ctx, p.cell);
+  p.cell.dataset.contextMode = 'explicit'; p.cell.dataset.contextRefs = 'lesson';
   const body = await feedback(p);
   assert.match(data(body).materials[0].text, /Allowed lesson/);
   assert.match(data(body).materials[0].text, /x\^2/);
@@ -177,8 +181,8 @@ test('a long check in a worker runtime offers Stop; a stopped check is not repea
   p.api.setQuestionContent(cell.querySelector('.math-exercise-question'), rendered);
   cell.dataset.fields = JSON.stringify(rendered.fieldIds);
   let checks = 0, restarts = 0, reject;
-  p.window.mainPyodide = {loadPackage: async () => {}, globals: {set: async () => {}},
-    restart() { restarts++; reject(new Error('Python was restarted.')); },
+  p.window.mathWorker = {loadPackage: async () => {}, globals: {set: async () => {}},
+    terminate() { restarts++; reject(new Error('Python was restarted.')); },
     runPythonAsync: code => code.includes(ANY_CHECK) ? (checks++, new Promise((_, r) => { reject = r; })) : Promise.resolve()};
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '9**9**9**9';
@@ -201,7 +205,7 @@ test('loading SymPy does not count towards stop-after; the check itself does', a
   cell.dataset.fields = JSON.stringify(rendered.fieldIds);
   let loaded;
   const loading = new Promise(r => { loaded = r; });   // a slow network
-  p.window.mainPyodide = {loadPackage: () => loading, globals: {set: async () => {}}, restart() {},
+  p.window.mathWorker = {loadPackage: () => loading, globals: {set: async () => {}}, terminate() {},
     runPythonAsync: code => code.includes(ANY_CHECK) ? new Promise(() => {}) : Promise.resolve()};
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '2';
@@ -222,8 +226,8 @@ test('a SymPy load that never finishes still offers Stop, after the load limit',
   p.api.setQuestionContent(cell.querySelector('.math-exercise-question'), rendered);
   cell.dataset.fields = JSON.stringify(rendered.fieldIds);
   let rejectLoad;
-  p.window.mainPyodide = {loadPackage: () => new Promise((_, reject) => { rejectLoad = reject; }), globals: {set: async () => {}},
-    restart() { rejectLoad(new Error('Python was restarted.')); }, runPythonAsync: () => Promise.resolve()};
+  p.window.mathWorker = {loadPackage: () => new Promise((_, reject) => { rejectLoad = reject; }), globals: {set: async () => {}},
+    terminate() { rejectLoad(new Error('Python was restarted.')); }, runPythonAsync: () => Promise.resolve()};
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '2';
   cell.querySelector('.math-check-btn').click();
@@ -247,33 +251,28 @@ function stopCell(setup) {
   return {p, cell};
 }
 
-test('reloading SymPy after a runtime restart is timed by the load limit, not stop-after', async () => {
-  const {p, cell} = stopCell(w => { w.__mathExerciseSlowCheckMs = 50; w.__qExercisePyodideTimeout = 5000; });
-  let rejectCheck = null, reloaded = null, repeated = 0;
-  const v1 = {loadPackage: async () => {}, globals: {set: async () => {}}, restart() {},
-    runPythonAsync: code => code.includes(ANY_CHECK) ? new Promise((_, r) => { rejectCheck = r; }) : Promise.resolve()};
-  const v2 = {loadPackage: () => new Promise(r => { reloaded = r; }), globals: {set: async () => {}}, restart() {},
-    runPythonAsync: code => code.includes(ANY_CHECK) ? (repeated++, Promise.resolve(JSON.stringify({status: 'correct', score: 1}))) : Promise.resolve()};
-  p.window.mainPyodide = v1;
+test('a notebook restart does not interrupt a math check', async () => {
+  const {p, cell} = stopCell(w => { w.__mathExerciseSlowCheckMs = 5000; });
+  let finish;
+  const py = {loadPackage: async () => {}, globals: {set: async () => {}},
+    runPythonAsync: code => code.includes(ANY_CHECK) ? new Promise(r => {finish = r;}) : Promise.resolve()};
+  p.window.mathWorker = py;
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '2';
-  cell.querySelector('.math-check-btn').click();
-  for (let i = 0; i < 200 && !rejectCheck; i++) await new Promise(r => setTimeout(r, 1));
-  // pyodide-interaktiv restarts its worker (an interactive cell's Stop or restart).
+  const button = cell.querySelector('.math-check-btn');
+  button.click();
+  for(let i=0;i<200&&!finish;i++) await new Promise(r=>setTimeout(r,2));
+  assert.ok(finish);
   p.window.dispatchEvent(new p.window.Event('qpyodide-runtime-restart'));
-  p.window.mainPyodide = v2;
-  rejectCheck(new Error('Python was restarted.'));
-  await new Promise(r => setTimeout(r, 300));
-  assert.equal(cell.querySelector('.math-stop-btn'), null, 'no Stop while SymPy reloads');
-  reloaded();
-  for (let i = 0; i < 200 && cell.querySelector('.math-check-btn').disabled; i++) await new Promise(r => setTimeout(r, 2));
-  assert.equal(repeated, 1);
+  p.window.mainPyodide = {loadPackage(){throw Error('notebook worker must not be used');}};
+  finish(JSON.stringify({status:'correct',score:1}));
+  await settle(button);
   assert.ok(cell.querySelector('.math-fb-ok'));
   p.dom.window.close();
 });
 
 test('a worker that never finishes starting ends the check with a message after the load limit', async () => {
-  const {p, cell} = stopCell(w => { w.__mathExerciseSlowCheckMs = 30; w.__qExercisePyodideTimeout = 200; w.qpyodideInstance = new Promise(() => {}); });
+  const {p, cell} = stopCell(w => { w.__mathExerciseSlowCheckMs = 30; w.__qExercisePyodideTimeout = 200; w.mathWorker = new Promise(() => {}); });
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '2';
   cell.querySelector('.math-check-btn').click();
@@ -285,34 +284,34 @@ test('a worker that never finishes starting ends the check with a message after 
 
 const PACKAGE_CELL = '<div id="cell" class="math-exercise-cell" data-label="t" data-context-mode="none" data-mode="equivalent" data-packages=\'["numpy"]\'><div class="math-exercise-question"></div><button class="math-check-btn">Check</button><button class="math-legend-btn">Help</button><div class="math-legend-panel" style="display:none"></div><div class="math-feedback-area"></div></div>';
 
-test('reloading the exercise packages after a runtime restart is timed by the load limit', async () => {
-  const p = loadPage(PACKAGE_CELL, {lang: 'en'}, w => { w.__mathExerciseSlowCheckMs = 50; w.__qExercisePyodideTimeout = 5000; });
+test('stopping a math package load and explicitly retrying uses a fresh worker', async () => {
+  const p = loadPage(PACKAGE_CELL, {lang: 'en'}, w => { w.__mathExerciseSlowCheckMs = 50; w.__qExercisePyodideTimeout = 40; });
   const cell = p.document.querySelector('#cell');
   const rendered = p.api.renderTaskText('Compute: _[2]', 'cell', '', 'col', 'equivalent');
   p.api.setQuestionContent(cell.querySelector('.math-exercise-question'), rendered);
   cell.dataset.fields = JSON.stringify(rendered.fieldIds);
   let rejectNumpy = null, numpyV2 = null;
   const v1 = {loadPackage: name => String(name).includes('numpy') ? new Promise((_, r) => { rejectNumpy = r; }) : Promise.resolve(),
-    globals: {set: async () => {}}, restart() {}, runPythonAsync: async () => JSON.stringify({status: 'correct', score: 1})};
+    globals: {set: async () => {}}, terminate() {}, runPythonAsync: async () => JSON.stringify({status: 'correct', score: 1})};
   const v2 = {loadPackage: name => String(name).includes('numpy') ? new Promise(r => { numpyV2 = r; }) : Promise.resolve(),
-    globals: {set: async () => {}}, restart() {}, runPythonAsync: async () => JSON.stringify({status: 'correct', score: 1})};
-  p.window.mainPyodide = v1;
+    globals: {set: async () => {}}, terminate() {}, runPythonAsync: async () => JSON.stringify({status: 'correct', score: 1})};
+  p.window.mathWorker = v1;
   p.api.setupCell(cell);
   cell.querySelector('.math-input').value = '2';
   cell.querySelector('.math-check-btn').click();
   for (let i = 0; i < 200 && !rejectNumpy; i++) await new Promise(r => setTimeout(r, 1));
   assert.ok(rejectNumpy, 'numpy is loading');
-  // An interactive cell restarts the worker while numpy loads.
-  p.window.dispatchEvent(new p.window.Event('qpyodide-runtime-restart'));
-  p.window.mainPyodide = v2;
-  rejectNumpy(new Error('Python was restarted.'));
+  for (let i=0;i<200&&!cell.querySelector('.math-stop-btn');i++) await new Promise(r=>setTimeout(r,2));
+  cell.querySelector('.math-stop-btn').click();
+  rejectNumpy(new Error('Python stopped'));
+  const button = cell.querySelector('.math-check-btn');
+  await settle(button);
+  p.window.mathWorker = v2;
+  button.click();
   for (let i = 0; i < 200 && !numpyV2; i++) await new Promise(r => setTimeout(r, 1));
   assert.ok(numpyV2, 'numpy reloads on the new runtime');
-  await new Promise(r => setTimeout(r, 300));   // numpy still loading, far below the 5 s load limit
-  const note = cell.querySelector('.math-feedback-area').textContent;
-  assert.equal(cell.querySelector('.math-stop-btn'), null, 'no Stop while numpy reloads: ' + note);
   numpyV2();
   for (let i = 0; i < 200 && cell.querySelector('.math-check-btn').disabled; i++) await new Promise(r => setTimeout(r, 2));
-  assert.ok(cell.querySelector('.math-fb-ok'), 'the repeated check is graded');
+  assert.ok(cell.querySelector('.math-fb-ok'), 'the explicit retry is graded');
   p.dom.window.close();
 });

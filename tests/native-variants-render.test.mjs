@@ -60,7 +60,7 @@ test('native Quarto bridge enforces approval and preserves exact contexts across
    const requestFile=join(dir,'native-request.json');writeFileSync(requestFile,JSON.stringify(operation));
    const input=openSync(requestFile,'r');
    const output=spawnSync(process.env.QUARTO_PYTHON||'python3',[join(dir,'_extensions/math-exercise/question-variants.py'),'--stdin'],{
-    cwd:dir,env:{...renderEnv,CTM_CHECKERS_WHEEL:join(dir,'_extensions/ctm-checkers',checker.wheel)},
+    cwd:dir,env:{...renderEnv,CTM_VARIANTS_REVIEW_PAGE:'1',CTM_CHECKERS_WHEEL:join(dir,'_extensions/ctm-checkers',checker.wheel)},
     stdio:[input,'pipe','pipe'],encoding:'utf8',timeout:120000});
    closeSync(input);
    assert.equal(output.status,0,output.stdout+output.stderr);return JSON.parse(output.stdout);

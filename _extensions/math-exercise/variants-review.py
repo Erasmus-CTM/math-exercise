@@ -24,10 +24,68 @@ import time
 from urllib.parse import unquote
 
 LIMIT = 1024 * 1024
+APPROVAL_LEVELS = ("required", "agent", "optional")
+
+AGENT_HELP = """
+Review by an AI agent (no API key; the agent is the one running these commands).
+
+Use this when an agent, not a person, judges the generated variants. Every
+decision is stored as made by the agent, with its name and a reason, and the
+review page marks it so that a person can override it later. A person's decision
+on the same variant always wins. The pages publish an agent's approvals only at
+approval: agent (a person's approvals count at every level; at approval: required
+the agent's approvals do not publish).
+
+Steps, all with --project, --file and --label of the exercise:
+  1. Export the proposals as JSON, with everything the review page shows:
+       variants-review.py --project . --file lesson.qmd --label q --agent-export proposals.json
+     (the export names the template, the values, the model answers, the worked
+     solutions, the tests and any earlier decision; it lists "judge" and says
+     which proposals have canDecide false because a person already decided them)
+  2. Judge every proposal and write decisions.json:
+       {"version": 1, "baseHash": "<baseHash from proposals.json>",
+        "decisions": [{"id": "<id>", "hash": "<hash>",
+                       "status": "approved" or "rejected",
+                       "reason": "one or two sentences"}]}
+     Copy id, hash and baseHash from the export. A reason is required for every
+     decision, approvals included. A variant whose tests did not pass cannot be
+     approved. The file does not name the agent.
+  3. Record the decisions, naming the model or tool that made them:
+       variants-review.py --project . --file lesson.qmd --label q --agent "Claude Opus 5.5 via Claude Code" --decisions decisions.json
+     Nothing is recorded when a single decision is wrong (a stale hash, a missing
+     reason, a decision of a person that stands); the message names every problem.
+     When the question or the history changed meanwhile, export again.
+  4. After the question changed but the model answers did not (for example a
+     reworded solution), the changed variants lose their approval. To approve
+     those again without reading them one by one:
+       variants-review.py --project . --file lesson.qmd --label q --agent "..." --approve-again
+     This approves, as the agent, every changed approval whose model answers are
+     unchanged and whose tests pass. It does not judge the changed text, so use
+     it only when that is what you want.
+
+What to judge:
+  - Fit: does the variant keep the intent of the template (sizes and ranges of the
+    numbers, nice numbers, the same difficulty as the other variants)?
+  - Exceptional cases: a division by zero, a degenerate matrix, a = b, a zero or
+    repeated root, an answer that is also what a typical mistake gives, a model
+    answer that the checks would not accept, a worked solution or feedback that no
+    longer matches the values.
+  Approve only when the variant fits and hits no exceptional case; otherwise reject
+  it and say why.
+
+Rules for an agent:
+  - Record decisions only with --agent. Never edit the files in _variants/, never
+    apply a review page download (question-variants.py apply), never send a decide
+    request on standard input and never click in the review page: those record a
+    person's decision, and the commands refuse to do so inside an agent session.
+    Do not try to get round the refusal.
+  - The commands read the question and the history themselves. Never write a
+    request file for them.
+"""
 
 
 class Review:
-    def __init__(self, project, source, label, language="en"):
+    def __init__(self, project, source, label, language="en", approval=None):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", label) or ".." in label:
             raise ValueError("label must be a safe manifest filename")
         self.project = str(Path(project).resolve(strict=True))
@@ -39,6 +97,9 @@ class Review:
         if language not in ("en", "de", "nb"):
             raise ValueError("review language must be en, de or nb")
         self.language = language
+        if approval is not None and approval not in APPROVAL_LEVELS:
+            raise ValueError("approval must be one of " + ", ".join(APPROVAL_LEVELS))
+        self.approval_level = approval
         self.manifest = "_variants/" + label + ".yml"
         self.wrapper = Path(__file__).with_name("question-variants.py")
         self.preview_directory = tempfile.TemporaryDirectory(prefix="ctm-student-review-")
@@ -57,13 +118,76 @@ class Review:
         return self.component().current_source(dict(projectRoot=self.project,
             file=self.source, sourceFile=self.source, label=self.label))
 
-    def run(self, *arguments):
+    def run(self, *arguments, review_page=False):
+        """Run the wrapper. A person's click (review_page) is recorded as such, even when an agent started this server."""
+        environment = dict(os.environ, CTM_VARIANTS_REVIEW_PAGE="1") if review_page else None
         result = subprocess.run([sys.executable, "-I", str(self.wrapper), "--project", self.project,
             "--file", self.source, "--label", self.label, *map(str, arguments)],
-            cwd=self.wrapper.parent, capture_output=True, timeout=330)
+            cwd=self.wrapper.parent, capture_output=True, timeout=330, env=environment)
         if result.returncode:
             raise ValueError(result.stderr.decode("utf-8", "replace")[-8000:] or "native review failed")
         return result
+
+    def approval(self):
+        """The approval level of the page this exercise is on, as the build reads it.
+
+        An explicit level wins, then CTM_VARIANTS (a wrong value stops, as in the build), then the
+        page's `ctm-assessment: variants: approval`, read with ctm-libs' own settings reader (the one
+        the build uses; it needs Quarto and the installed ctm-libs), then required. When that reader
+        cannot be run the strictest level, required, is shown: an agent's decision then still reads as
+        waiting for a person.
+        """
+        if self.approval_level is not None:
+            return self.approval_level
+        level = os.environ.get("CTM_VARIANTS") or None
+        if level is not None and level not in APPROVAL_LEVELS + ("review",):
+            raise ValueError("CTM_VARIANTS must be required, optional, agent or review.")
+        if level not in APPROVAL_LEVELS:
+            level = self.page_setting() or "required"
+        self.approval_level = level
+        return level
+
+    def page_setting(self):
+        quarto = os.environ.get("CTM_VARIANTS_QUARTO") or shutil.which("quarto")
+        base = Path(self.wrapper).resolve().parent
+        project = Path(self.project)
+        folders = [base.parent / "ctm-libs", project / "_extensions" / "ctm-libs", *sorted((project / "_extensions").glob("*/ctm-libs"))]
+        reader = next((folder / "read-settings.ts" for folder in folders if (folder / "read-settings.ts").is_file()), None)
+        if not quarto or reader is None:
+            return None
+        try:
+            inspected = json.loads(self.render_command([quarto, "inspect", self.source], self.project, dict(os.environ),
+                timeout=30, output_limit=8 * 1024 * 1024, return_output=True))
+            metadata = inspected["formats"]["html"]["metadata"]
+            configuration = inspected.get("project", {}).get("config", {})
+            profiles = os.environ.get("QUARTO_PROFILE")
+            defaults = configuration.get("profile", {}).get("default", []) if isinstance(configuration.get("profile"), dict) else []
+            profiles = profiles.split(",") if profiles else ([defaults] if isinstance(defaults, str) else defaults)
+            section = metadata.get("ctm-assessment")
+            read = subprocess.run([quarto, "run", str(reader)], cwd=self.project, timeout=30, capture_output=True,
+                input=json.dumps({"projectDirectory": inspected.get("project", {}).get("dir", self.project),
+                    "inputFile": str(Path(self.project) / self.source), "profiles": profiles, "sections": ["ctm-assessment"],
+                    "documentMeta": {"ctm-assessment": section if isinstance(section, dict) else {}}}).encode())
+            output = json.loads(read.stdout)
+        except (ValueError, KeyError, AttributeError, TypeError, OSError, subprocess.SubprocessError):
+            return None
+        if output.get("errors"):
+            raise ValueError("; ".join(output["errors"]))
+        found = output.get("settings", {}).get("ctm-assessment", {}).get("variants.approval")
+        return found.get("value") if isinstance(found, dict) and found.get("value") in APPROVAL_LEVELS else None
+
+    def agent(self, command, *, agent=None, decisions=None, output=None, reason=None):
+        """Run an agent command of the wrapper (it resolves the records itself) and return its standard output."""
+        arguments = [command]
+        if agent is not None:
+            arguments += ["--agent", agent]
+        if decisions is not None:
+            arguments += ["--decisions", Path(decisions).resolve()]
+        if output is not None:
+            arguments += ["--output", output if str(output) == "-" else Path(output).resolve()]
+        if reason is not None:
+            arguments += ["--reason", reason]
+        return self.run(*arguments).stdout.decode("utf-8")
 
     def page(self, endpoint):
         response = json.loads(self.run("review").stdout)
@@ -83,8 +207,8 @@ class Review:
                 url=endpoint + "previews/" + slug + "/" + language + "/index.html")
                 for language in languages]
         from ctm_variants.review import document
-        return document(response, connected_endpoint=endpoint, student_previews=previews,
-            language=self.language).encode("utf-8")
+        return document(response, approval=self.approval(), connected_endpoint=endpoint,
+            student_previews=previews, language=self.language).encode("utf-8")
 
     def copy_extensions(self, target):
         """Copy installed packages, never arbitrary project resources."""
@@ -363,7 +487,8 @@ class Review:
             path.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
             # apply reconstructs options and records from the current source,
             # validates the whole batch, then performs one leased atomic write.
-            self.run("apply", path)
+            # The server records what a person clicked, even when an agent started it.
+            self.run("apply", path, review_page=True)
 
     def generate(self, value):
         if (type(value) is not dict or set(value) != {"action", "baseHash"}
@@ -445,7 +570,8 @@ def server(review, port=0):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=AGENT_HELP,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--file", required=True)
     parser.add_argument("--label", required=True)
@@ -455,9 +581,36 @@ def main():
     parser.add_argument("--export-student-previews", type=Path)
     parser.add_argument("--response-json", type=Path)
     parser.add_argument("--url-prefix")
+    parser.add_argument("--approval", choices=APPROVAL_LEVELS,
+        help="the approval level the review page shows (default: CTM_VARIANTS, else the page's ctm-assessment variants approval, else required)")
+    agent = parser.add_argument_group("review by an AI agent (the steps are at the end of this help)")
+    agent.add_argument("--agent-export", type=Path, metavar="FILE",
+        help="write the proposals as JSON for the agent to judge (- for standard output)")
+    agent.add_argument("--agent", metavar="NAME",
+        help="the model or tool that decides, e.g. 'Claude Opus 5.5 via Claude Code'; goes with --decisions or --approve-again")
+    agent.add_argument("--decisions", type=Path, metavar="FILE", help="record the agent's decisions from this JSON file (needs --agent)")
+    agent.add_argument("--approve-again", action="store_true",
+        help="as the agent, approve again the changed variants whose model answers are unchanged and whose tests pass (needs --agent)")
+    agent.add_argument("--reason", help="the reason recorded by --approve-again")
     args = parser.parse_args()
-    review = Review(args.project, args.file, args.label, args.language)
+    agent_mode = [bool(args.agent_export), bool(args.decisions), args.approve_again]
+    if sum(agent_mode) > 1:
+        parser.error("use one of --agent-export, --decisions, --approve-again")
+    if bool(args.decisions or args.approve_again) != bool(args.agent):
+        parser.error("--decisions and --approve-again need --agent NAME, and --agent goes with one of them")
+    if args.reason and not args.approve_again:
+        parser.error("--reason goes with --approve-again")
+    if any(agent_mode) and (args.export_student_previews is not None):
+        parser.error("the agent options are separate from the student preview export")
+    review = Review(args.project, args.file, args.label, args.language, args.approval)
     try:
+        if args.agent_export is not None:
+            sys.stdout.write(review.agent("agent-export", output=args.agent_export))
+            return
+        if args.decisions is not None or args.approve_again:
+            sys.stdout.write(review.agent("agent-approve-again" if args.approve_again else "agent-decide",
+                                          agent=args.agent, decisions=args.decisions, reason=args.reason))
+            return
         if args.export_student_previews is not None:
             if args.response_json is None or args.url_prefix is None:
                 parser.error("export requires --response-json and --url-prefix")

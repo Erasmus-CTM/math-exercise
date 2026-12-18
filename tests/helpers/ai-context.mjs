@@ -34,6 +34,13 @@ export function loadPage(html = '', config = {}, prepare = () => {}) {
       json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: 'Which area carries the shared flux?' } }] }),
     };
   };
+  w.CTMWorker = {start: async options => {
+    if (options.publish !== false || options.page !== false) throw new Error('Expected a private math worker');
+    const py = await w.mathWorker;
+    if (!py) throw new Error('No mocked math worker supplied');
+    if (!py.terminate) py.terminate = () => {};
+    return py;
+  }};
   prepare(w);
   shared.forEach(code => w.eval(code));
   w.AIFeedback.typesetFeedback = async () => {};
@@ -91,7 +98,7 @@ export async function requestFeedback(page, cell, labels = ['Answer']) {
 export async function clickFeedback(page, cell) {
   // The UI/checker/request boundary is real; only Python execution and HTTP
   // are mocked. Checker mathematics is covered by the existing Python tests.
-  page.window.mainPyodide = {
+  page.window.mathWorker = {
     loadPackage: async () => {},
     runPythonAsync: async () => JSON.stringify({ status: 'wrong', score: 0 }),
     globals: { set() {} },

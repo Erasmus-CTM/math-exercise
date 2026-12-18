@@ -4,6 +4,92 @@
 
 - **The examples site is deployed with the GitHub Pages Actions deploy, not by pushing to `gh-pages`.** The build job uploads the tested site as the Pages artifact (named by the run attempt, so a re-run does not meet the artifact of the first attempt). A separate deploy job, the only one that can write Pages (`pages: write`, `id-token: write`), runs `actions/deploy-pages` in the `github-pages` environment, only for `main`, without a checkout, and skips the deploy when its commit is no longer the head of `main`. Nothing is pushed to a `gh-pages` branch any more. The repository settings for this are: Pages, Source: GitHub Actions; Environments, github-pages, deployment branches: main only. Test: `tests/pages-publish-policy.test.mjs`.
 
+- Stop explains which waiting maths checks will also stop and returns keyboard focus to Check.
+
+- Feedback can use a named note in the same hint or solution as the activity. Exercises outside that box skip the note.
+
+- Switching versions keeps work on generated practice problems. Exports include the question and its teacher-check status.
+- Changing the domain or decimal comparison rule on a generated maths question requires a fresh decision and marks earlier grades as out of date.
+- An invalid teacher key no longer costs a mark when the learner skips that field in a mixed question.
+
+- **Saved work** includes ordered steps and lines of reasoning. Students can also copy these answers or include them in an export.
+
+- **Stop stays available during a slow check** when you edit your answer or change the question version. You can stop the old check and check the new answer. Removing a practice problem also stops its calculation. Equivalence reasoning exercises can show Stop on pages without a Python notebook.
+
+- **Try another version** sits with the actions below the exercise. The page still remembers the selected version without displaying its number.
+
+- **A later custom check can start faster.** After the first custom check loads its packages, editing a custom answer can prepare one unused Python worker. It waits for Check before running the checker, handles one attempt and stops. A spare expires after 30 seconds or on leaving the page.
+- **Check the translated status markers of a dynamic matrix.** The shared catalogue gives the matrix status texts, for example "Column 2: depends on the others", in the page’s language. `docs/reference.md` lists where the shared labels are described. Needs the ctm-libs with translated status texts. Tests: `tests/accessible-names-render.test.mjs` (English and Norwegian).
+
+- **A blank field in a partial-credit exercise is saved as zero, as it is shown.** With two fields, one correct and one blank, the page showed 50 % but saved no result at all (the blank field made the saved result invalid). The score on the screen and the saved result now come from one function (`aggregateResults`): a blank field is a valid field worth zero, and a field that cannot be read (such as `7+`) also earns zero and keeps its message, and the saved result is invalid only when no field could be checked at all (every field blank or unreadable). An exercise with no answer at all is still not an attempt and is not saved. Without partial credit, a blank field now saves the exercise as wrong (it was not saved). Tests: `tests/store.test.mjs`, `tests/browser/answer-checking.spec.mjs` (the displayed score, the saved record and the restored page agree).
+- **Text the checker refuses no longer stops the whole check.** A slip such as `(`, `sin(`, `x=` or `@` in one field now earns zero for that field, shows its message, and the other fields are graded and saved. The same applies to notation the checker cannot read in a generated practice problem (for example, an unknown variable). A stopped, restarted or not-loaded runtime still ends the check, as does a problem with the practice question itself. Tests: `tests/store.test.mjs` and `tests/browser/answer-checking.spec.mjs`.
+- **A field whose key cannot be checked is left out of the grade.** When the checker says the exercise itself cannot decide (its key cannot be evaluated or cannot be read to the decimal places asked for), that field shows the "tell your teacher" text and counts neither as zero nor in the total: one such field and one correct answer save as correct, not 50 %. If no field could be graded, nothing is saved. Tests: `tests/store.test.mjs`.
+- **Enter and Ctrl+Enter.** Enter in a one-line field checks, as before; Enter that confirms an input-method composition (`isComposing`, or `keyCode` 229 in Safari) no longer checks. In a wide (two-row) field Enter starts a new line. Ctrl+Enter or Cmd+Enter checks from every kind of input (fields, matrix cells, equivalence reasoning lines, drag-and-drop items), once, before the input uses the key; the inputs say so with `aria-keyshortcuts`. Docs: `docs/reference.md`. Tests: `tests/store.test.mjs`, `tests/browser/answer-checking.spec.mjs`.
+- **Each check is announced once.** One field: the line that is shown ("Correct!", "Mathematically correct, but not in the requested form. ...", "Please enter an answer."). Several fields: "2 of 3 correct. Overall score: 67%." The text goes to a polite live region (`role="status"`, hidden from sight; also in practice problems), is emptied when the answer changes or a new check starts (including cancelling a delayed announcement from the previous check), and is spoken after the result is saved, so a missing text of an older ctm-libs (`resSummary`, `resNotChecked`) cannot stop grading. In an equivalence reasoning exercise the editor's own validation message is silent during a check, so the check speaks once. The detailed feedback stays an ordinary region that can be read by moving to it. Test page: `answer-checking-tests.qmd`. Tests: `tests/browser/answer-checking.spec.mjs`, `tests/store.test.mjs`, `tests/catalogue-keys.test.mjs` (every text the script uses is in the real catalogue). Not tried with a screen reader.
+
+- **Three ways to ask for more than ordinary equivalence: a kind in `vars`, `check-domain` and `decimals: exact`.** All are off by default, so an existing exercise is graded as before; the page sends them to ctm-checkers only when they are set,
+  and the pool revision of an existing exercise does not change. A kind after a variable (`vars: x real, n integer`; `real`, `positive`, `nonnegative`, `integer`) reads the correct answer and the student's answer with it, so `Abs(x)` is accepted for `sqrt(x^2)`
+  when `x` is real; the kinds are taken out of `vars` before the page sees it, so every other use of `vars` reads the variables as before. `check-domain: true` also asks that the answer is defined at the same real values as the correct one, so
+  `(x^2-1)/(x-1)` is not accepted for `x+1`; the student sees where: "Your answer is not defined at x = 1, but the correct answer is." (texts in the ctm-libs catalogue; the English text is the fallback). `decimals: exact` accepts a decimal only
+  when it is exactly the value, so `0.33333333333` is not accepted for `1/3` (`decimals: close` is the default). They apply to the equivalent, exact and set modes; in another mode the build warns. A kind word in the wrong place, a misspelt kind and
+  another value of `decimals` stop the build with a message that says what to write; a value other than `true` or `false` for `check-domain` warns (a strict build stops). A page that uses them needs ctm-checkers API 1.2 and says so otherwise.
+  A similar practice problem stores only the kinds of the variables it has (so a renamed variable never leaves a kind behind), and the model is told. A point that is not exact is written with "≈" (`x ≈ 1.414`), with the decimal comma on a Norwegian or German page. Docs: "Variables, domains and exact values" in `docs/reference.md`; `options.yml`.
+  Tests: `tests/assume-domain-exact-value.test.mjs`.
+
+- **Two exercises with the same generated label stop the build, and the setup is described in one table.** A generated exercise keeps its review history in
+  `_variants/<label>.yml`, one file per label for the whole project, so two pages (or a math exercise and a STACK card) with the same label
+  shared one history and mixed up their approvals. `question-variants.py` now stops before anything is generated or saved and names both places
+  ("The label ... is used by more than one question ... Rename the label in one of them"); histories saved before keep their approvals and are
+  marked with their page the next time they are saved. The same exercise on several pages (the same block text) is one question and may share its history; a translated copy is another exercise and needs its own label. The check reads every page Quarto builds, `.md` pages included, and a profile file never hides pages from it. The label option and the docs now say "unique in the project", not "unique on the page".
+  The option list describes both forms of `tests` (a list of cases, or Python). `docs/installation.md` has one table of what the build needs
+  (Python 3.12 recommended, PyYAML 6, SymPy 1.13.3) with `python3 -m pip` and `python3 -c` commands (`python` on Windows) that match the interpreter the build runs, and the README links to it instead of saying "Python 3 and PyYAML".
+  Needs the ctm-checkers with `ctm_variants.identity`; with an older one the check is skipped. A history that records its page can be read only by that ctm-checkers or newer, so move the CTM Assessment pins together. The `tests` example names its case `model answer`. Tests: `tests/test_variant_label_per_project.py`,
+  `tests/test_options.py`.
+
+- **A dynamic matrix cell has a singular name in the page's language.** The Lua and JavaScript renderers and feedback use the ctm-libs catalogue text `matrixCell`, for example "B, row 1, column 2", instead of the plural size-control words. Needs ctm-libs with `matrixCell`. Tests: `tests/accessible-names-render.test.mjs` and `tests/store.test.mjs`.
+
+- **Two rounding options on one exercise are reported, and an exercise that cannot check an answer says so.** (1) In numeric mode only one of `decplaces`, `sigfigs` and `tolerance` is used, in that order, and the others were ignored without a word. The build now warns, for example "decplaces and tolerance are both set; only decplaces is used. Remove the other." (`ctm-assessment: strict: true` stops on it, as on any warning). (2) When the checker reports that the teacher's answer cannot be read to the decimal places or figures asked for ("This answer cannot be checked: ..."), the student sees "This exercise cannot check answers at this precision. Please tell your teacher." instead of "The input could not be processed", which blamed the student. Other input errors keep the generic text. The new text is `errNotCheckable` in the ctm-libs catalogue (English, German, Bokmål); with an older ctm-libs the generic text stays. Tests: `tests/option-names.test.mjs`, `tests/not-checkable.test.mjs`.
+
+- **At `approval: agent`, "approved by an agent only" is a note, not a warning.** The level is chosen on purpose, so the message
+  "N of N published variants were approved by an agent only" is now shown as a note (an ordinary output line, always visible), and a strict build (`ctm-assessment: strict: true`)
+  no longer stops on it. At `optional` the warnings about unapproved variants are unchanged, and a strict build still stops on them.
+  `question-variants.py` passes on the `notes` of ctm-checkers and `native-variants.lua` shows them as notes with `quarto.log.output`; with an older ctm-checkers that has no notes
+  the message stays a warning. Needs the ctm-checkers that returns notes. Docs: "Who approves a variant" in `docs/build-time-variants.md`.
+  Tests: `tests/agent-level-strict-render.test.mjs` (a strict render passes at `agent` and stops at `optional`), `tests/test_agent_approval.py`.
+
+- **The READMEs link to the new documentation site, and a stale statement is fixed** (documentation only, no change to the code). The README and docs/README point to the new documentation (draft). `docs/graph-editor.md` lists only `ctm-assessment` as the filter, as the other guides do.
+- **Review of generated variants by an AI agent, and the approval level `agent`.** `approval` now has three levels: `required` (the default; a person's approval),
+  `agent` (a person's or an agent's approval) and `optional` (unchanged). `question-variants.py` takes the levels from ctm-checkers (`history.APPROVAL_LEVELS`) and
+  names them when it meets another value, where it used to say only "invalid approval/render mode". New commands let an agent judge the variants without an API key:
+  `agent-export` (the proposals as JSON: values, model answers, worked solutions, feedback, tests, the template as authored and earlier decisions), `agent-decide`
+  (a decisions file and `--agent NAME`; every decision needs a reason) and `agent-approve-again` (changed variants with unchanged answers, recorded as the agent's).
+  `variants-review.py` offers them as `--agent-export FILE`, `--agent NAME --decisions FILE` and `--approve-again`, and its `--help` lists the steps, what to judge (fit, and
+  exceptional cases) and what never to do. The commands rebuild the records from the source and the saved history, as `apply` does, and accept no request file.
+  A person's decision always wins: an agent cannot change it, and a person's decision on the review page replaces an agent's. Because `apply` and a decide request on standard input
+  record a person's decision, they now refuse to run inside an agent session (a guard, not a lock); the review server, which records a person's click, is not affected, even when an agent started it.
+  The review page is given the page's level (`--approval`, else `CTM_VARIANTS`, else `ctm-assessment: variants: approval` of the page, read with ctm-libs' own settings reader, else `required`; a wrong `CTM_VARIANTS` stops with the build's message), so variants that an agent decided read as decided at `agent`
+  and as waiting for a person at `required`. Docs: "Who approves a variant" in `docs/build-time-variants.md`. Tests: `tests/test_agent_approval.py`.
+  Needs the ctm-checkers that has the agent path (`ctm_variants.agent`), and for `approval: agent` on a page a ctm-libs that accepts the level.
+
+- **A `#|` option that math-exercise does not know is reported.** `#| tolerence: 0.01` was ignored without a word: the exercise was built and graded with no tolerance.
+  The build now warns, naming the exercise and the option the name looks like (`did you mean tolerance?`), and `ctm-assessment: strict: true` stops on the warning like on any other.
+  The names that count are the `where: cell` entries of `options.yml`, read by `option-names.lua`. The options of a generated exercise (`variables:`) are checked too
+  (`note`, which only such an exercise uses, is now listed in `options.yml` and the reference). `options.yml` now lists `variants` (the target number of approved variants, read by the generator), which the check would otherwise
+  have reported, and `caption` says that the exercise starts closed. `tests/test_options.py` now reads the Python files of the extension too, so an option they read and the file lacks fails. Tests: `tests/option-names.test.mjs`, `tests/test_options.py`.
+- **`#| reject:` in `mode: numeric` is reported.** It has no effect there (numeric mode does not compare the form of an answer), so the build warns "`reject` has no effect in numeric mode; use `mode: exact` for a required form.", and `ctm-assessment: strict: true` stops on it. An empty `reject` does not warn. Grading does not change. Test: `tests/option-names.test.mjs`.
+- **Reference: the default of `mode: numeric`, exact constants and large and small numbers** (`docs/reference.md`). Without `tolerance`, `decplaces` or `sigfigs`, `mode: numeric`
+  allows 10⁻⁸ of the correct value's size (a correct value of `0` accepts only `0`, and a value that is zero up to rounding noise, such as `0.1 + 0.2 - 0.3`), as ctm-checkers from 0.15 does; before, small correct values were compared with 10⁻⁸ absolute. The same
+  page now describes the exact comparison of exact constants, and what is compared exactly or not at all beyond the range of a float.
+
+- **A wrong `compare` of a drag-and-drop input stops the build.** `parsons.lua` did not check the value, so a page with `compare: rows` built, and
+  the learner saw "The input could not be processed" at Check; with tests the build stopped at "invalid or empty input needs an explicit verdict
+  expectation", which does not name `compare`. The build now stops for a value other than `cells`, `column-sets`, `row-sets`, `set-columns` and
+  `set-rows` (the ways ctm-checkers knows), and for `cells`, `row-sets` or `set-rows` on an input without `rows`, with a message that names `compare`, the
+  value and the valid values. The example of `compare` in `options.yml` and `docs/parsons.md` was `rows`, which is invalid; it is now `set-rows`, and the
+  description in `options.yml` says in plain English what each of the five values does. Tests: `tests/parsons.test.mjs`.
+- **Comments in equivalence reasoning answers no longer show a red `\mbox`.** STACK writes the text of a comment as `\mbox{...}`, which KaTeX does not know, so
+  the comment appeared as a red `\mbox` followed by squashed italic letters. `math-exercise.js` now gives KaTeX the macro `\mbox` as `\text`, for every
+  formula it typesets. Test: `tests/browser/equiv.spec.mjs` (an equivalence comment in the page has no red text and shows its text as text).
 
 - **The browser tests seed the AI-feedback settings under the per-site name.** ctm-libs now keeps the settings under
   `ai-feedback-config-v2|<course>` instead of one fixed name, so `tests/browser/similar-problems.spec.mjs` saves them through one helper
@@ -82,7 +168,7 @@
   the build stops on a line that no learner could write; `tests/browser/equiv.spec.mjs` grades the model answer of every example against itself in the real
   runtime; `allowempty` stops the build; a line that takes too long says that it is too large to check; messages that echo the learner's text are plain text; a
   step marked wrong has no tick; Copy and Remove are 44px icon buttons on the row of the box on a phone; the dependency of the runtime is named after the
-  version of ctm-stack. Audit fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
+  version of ctm-stack. Fix (a blocker): a trivial argument had full marks (the given line written again, or rewritten once without solving anything), because the
   last line was only required to be equivalent to the model answer's and the first line of a correct argument is equivalent to its last. The last line is now compared
   by form (STACK's `ATEqualComAss`: up to the order of terms and factors, of the parts of an `or` and of the sides of an equation); the new option `final` of a cell is
   `form` (default), `equiv` (the earlier check) or `none` (`true` and `false` are the older spellings of `form` and `none`), the build refuses another value;
@@ -139,13 +225,13 @@
 - Every answer field has an accessible name, which screen readers announce:
   the exercise's `field-labels`, else the localized component or cell (`Row 1,
   column 2`), else `Answer` or `Answer field n`, as in feedback. Before, the
-  inputs had none (CTM audit UX-1). The Lua and JS renderers name fields the
+  inputs had none. The Lua and JS renderers name fields the
   same way; dynamic matrix cells keep ctm-libs' names, now also in the first
   (Lua) render, whose size controls are localized too.
 - A restored practice problem's computed key is computed again from its recipe
   before the first check, and is labelled unverified until then. Before, an
-  edited saved key kept its computed label and was graded with (CTM audit
-  GR-4); now Check stays disabled, as for changed givens. Restoring still
+  edited saved key kept its computed label and was graded with it; now Check
+  stays disabled, as for changed givens. Restoring still
   needs neither AI nor Python. Enter in an answer field clicks Check, so a
   restored problem's checks before grading also run for Enter.
 - Similar problems accept model output that means the same: a custom-checked

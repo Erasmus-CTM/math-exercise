@@ -1,6 +1,4 @@
-// The checks (ctm-checkers, called through ctm-libs) survive a replaced
-// Pyodide runtime and are isolated from learner code that shares the
-// interpreter's global namespace.
+// Normal mathematics uses a private worker; checker calls still use ctm-libs.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,76 +46,108 @@ function fakeRuntime(name, log, { failOnce } = {}) {
   };
 }
 
-test('SymPy setup and packages are bound to the runtime and repeated after a restart', async () => {
+test('normal grader is reused independently of the notebook; Stop starts a replacement', async () => {
   const log = [];
   const first = fakeRuntime('a', log), second = fakeRuntime('b', log);
-  const { context, window, api } = load({ qpyodideInstance: Promise.resolve(first) });
-  assert.equal(await api.ensureSympy(), first);
+  first.terminate = () => log.push('a:terminated');
+  second.terminate = () => log.push('b:terminated');
+  const {context, window, api} = load({CTMWorker: {start: async options => {
+    assert.equal(options.publish, false); assert.equal(options.page, false);
+    return log.includes('a:terminated') ? second : first;
+  }}});
+  const notebook = {loadPackage() {throw Error('Notebook used by math');}};
+  context.mainPyodide = notebook;
+  context.qpyodideInstance = Promise.resolve(notebook);
   assert.equal(await api.ensureSympy(), first);
   await api.ensurePackages(['networkx']); await api.ensurePackages(['networkx']);
-  assert.deepEqual(log, ['a:load:sympy', 'a:install', 'a:load:networkx']);
   window.dispatch('qpyodide-runtime-restart');
-  context.mainPyodide = undefined;
-  context.qpyodideInstance = Promise.resolve(second);
+  assert.equal(await api.ensureSympy(), first);
+  assert.deepEqual(log, ['a:load:sympy','a:install','a:load:networkx']);
+  api.stopNormal();
+  assert.equal(context.mainPyodide, notebook);
   assert.equal(await api.ensureSympy(), second);
   await api.ensurePackages(['networkx']);
-  assert.deepEqual(log.slice(3), ['b:load:sympy', 'b:install', 'b:load:networkx']);
+  assert.deepEqual(log.slice(3), ['a:terminated','b:load:sympy','b:install','b:load:networkx']);
 });
 
-test('a check interrupted by a restart is repeated once on the new runtime', async () => {
-  const log = [];
-  let replacement;
-  const { context, api } = load();
-  const first = fakeRuntime('a', log, { failOnce: async () => { context.mainPyodide = undefined; context.qpyodideInstance = Promise.resolve(replacement); } });
-  replacement = fakeRuntime('b', log);
-  context.qpyodideInstance = Promise.resolve(first);
-  const result = await api.checkField({ value: '1', dataset: { answer: '1' } }, 'equivalent', {});
-  assert.equal(result.status, 'correct');
-  assert.ok(log.includes('b:check'));
+test('custom checker workers are fresh on every call and discarded afterwards', async () => {
+  const log = []; let starts = 0;
+  const {api} = load({CTMWorker:{start:async()=>{
+    const name = String(++starts), py = fakeRuntime(name, log);
+    py.terminate = () => log.push(name + ':terminated');
+    return py;
+  }}});
+  const field = {value:'1',dataset:{answer:'1'}};
+  await api.checkField(field, 'equivalent', {});
+  await api.checkCustom({kind:'expressions',raw:['1'],inputs:{}}, {checker:'def check(r): return True',packages:['networkx']});
+  await api.checkCustom({kind:'expressions',raw:['1'],inputs:{}}, {checker:'def check(r): return True',packages:['networkx']});
+  await api.checkField(field, 'equivalent', {});
+  assert.equal(starts,3);
+  assert.deepEqual(log.filter(x=>x.endsWith(':check')||x.endsWith(':terminated')),
+    ['1:check','2:check','2:terminated','3:check','3:terminated','1:check']);
 });
 
-test('a restart during the first SymPy setup is retried on the new runtime', async () => {
+test('a stopped hung grader holds up no check on its replacement', async () => {
   const log = [];
-  let replacement;
-  const { context, window, api } = load();
-  const first = fakeRuntime('a', log);
-  first.loadPackage = async pkg => {
-    log.push('a:load:' + pkg);
-    context.mainPyodide = undefined; context.qpyodideInstance = Promise.resolve(replacement);
-    window.dispatch('qpyodide-runtime-restart');
-    throw new Error('Python was restarted.');
-  };
-  replacement = fakeRuntime('b', log);
-  context.qpyodideInstance = Promise.resolve(first);
-  const result = await api.checkField({ value: '1', dataset: { answer: '1' } }, 'equivalent', {});
-  assert.equal(result.status, 'correct');
-  assert.deepEqual(log, ['a:load:sympy', 'b:load:sympy', 'b:install', 'b:check']);
-});
-
-test('a check on a runtime that never answers holds up no check on the next runtime', async () => {
-  const log = [];
-  const { context, window, api } = load();
   const hung = fakeRuntime('a', log), next = fakeRuntime('b', log);
-  const run = hung.runPythonAsync;
-  let sent = false;
+  const run = hung.runPythonAsync; let sent = false, starts = 0;
+  hung.terminate = () => {};
+  next.terminate = () => {};
   hung.runPythonAsync = code => {
     if (!code.includes(ANY_CHECK)) return run(code);
-    sent = true;
-    return new Promise(() => {});   // a worker that stopped answering
+    sent = true; return new Promise(() => {});
   };
-  context.qpyodideInstance = Promise.resolve(hung);
-  const first = api.checkField({ value: '1', dataset: { answer: '1' } }, 'equivalent', {});
-  for (let i = 0; i < 400 && !sent; i++) await new Promise(resolve => setTimeout(resolve, 5));
-  assert.ok(sent);
-  // The page's Python is replaced (another component restarted it).
-  window.dispatch('qpyodide-runtime-restart');
-  context.mainPyodide = undefined;
-  context.qpyodideInstance = Promise.resolve(next);
-  const second = api.checkField({ value: '2', dataset: { answer: '2' } }, 'equivalent', {});
-  const settled = await Promise.race([second.then(result => ({ ...result })), new Promise(resolve => setTimeout(() => resolve('hangs'), 2000))]);
-  assert.deepEqual(settled, { status: 'correct', score: 1 });
-  assert.deepEqual(log, ['a:load:sympy', 'a:install', 'b:load:sympy', 'b:install', 'b:check']);
-  void first;   // never settles: its runtime never answers
+  const {api} = load({CTMWorker:{start:async()=> (++starts === 1 ? hung : next)}});
+  const first = api.checkField({value:'1',dataset:{answer:'1'}},'equivalent',{});
+  const stopped = assert.rejects(first, /stopped by the learner/);
+  for(let i=0;i<400&&!sent;i++) await new Promise(r=>setTimeout(r,5));
+  assert.ok(sent); api.stopNormal(); await stopped;
+  assert.equal((await api.checkField({value:'2',dataset:{answer:'2'}},'equivalent',{})).status,'correct');
+  assert.equal(starts,2);
+});
+
+test('normal grader failure is visible; the next Check creates a replacement', async () => {
+  const log = []; let starts = 0, fail;
+  const first = fakeRuntime('a',log), next = fakeRuntime('b',log);
+  const run = first.runPythonAsync;
+  first.terminate = () => {};
+  next.terminate = () => {};
+  first.runPythonAsync = code => {
+    if (!code.includes(ANY_CHECK)) return run(code);
+    fail(new Error('worker gone'));
+    return Promise.reject(new Error('worker gone'));
+  };
+  const {api} = load({ CTMWorker: {start: async options => {
+    fail = options.onFailure;
+    return ++starts === 1 ? first : next;
+  } } });
+  const field = {value:'1',dataset:{answer:'1'}};
+  await assert.rejects(api.checkField(field,'equivalent',{}),/worker gone/);
+  assert.equal(starts,1,'failed checks are not silently replayed');
+  assert.equal((await api.checkField(field,'equivalent',{})).status,'correct');
+  assert.equal(starts,2);
+});
+
+test('stopping math during startup retires a late worker without touching the notebook', async () => {
+  const log = []; let finish, starts = 0;
+  const first = fakeRuntime('a',log), second = fakeRuntime('b',log);
+  first.terminate = () => log.push('a:terminated');
+  second.terminate = () => {};
+  const {context,api} = load({CTMWorker:{start:async()=>{
+    if (++starts === 1) return new Promise(r=>{finish=r;});
+    return second;
+  }}});
+  const notebook = context.mainPyodide = {name:'notebook'};
+  const pending = api.checkField({value:'1',dataset:{answer:'1'}},'equivalent',{});
+  const stopped = assert.rejects(pending,/stopped by the learner/);
+  for(let i=0;i<100&&!finish;i++) await new Promise(r=>setTimeout(r,2));
+  assert.ok(finish);
+  api.stopNormal(); await stopped;
+  assert.equal(await api.ensureSympy(),second);
+  finish(first);
+  await new Promise(r=>setTimeout(r,5));
+  assert.ok(log.includes('a:terminated'));
+  assert.equal(context.mainPyodide,notebook);
 });
 
 test('learner rebinding of SymPy names and of the names call texts use does not reach the checks (CPython)', { skip: spawnSync(python, ['-c', 'import sympy']).status ? 'SymPy required' : false }, async () => {
@@ -127,7 +157,7 @@ test('learner rebinding of SymPy names and of the names call texts use does not 
   const ops = [];
   const recorder = { loadPackage: async () => {}, globals: { set: async (name, value) => { ops.push(['set', name, value]); } },
     runPythonAsync: async code => { ops.push(['run', code]); return code.includes(ANY_CHECK) ? '{"status": "correct", "score": 1.0}' : undefined; } };
-  const { api } = load({ qpyodideInstance: Promise.resolve(recorder) });
+  const { api } = load({ CTMWorker: {start: async () => recorder} });
   await api.ensureSympy();
   const setup = ops.length;
   await api.checkField({ value: '1', dataset: { answer: '1' } }, 'equivalent', {});
@@ -214,4 +244,51 @@ print('isolated')
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /isolated/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('editing can prepare only one unused worker and each custom check consumes one', async () => {
+  const log = []; let starts = 0;
+  const {window, api} = load({CTMWorker:{start:async()=>{
+    const name = String(++starts), py = fakeRuntime(name, log);
+    py.terminate = () => log.push(name + ':terminated');
+    return py;
+  }}});
+  const check = () => api.checkCustom({kind:'expressions',raw:['1'],inputs:{}},
+    {checker:'def check(response, symbols): return True',packages:['numpy']});
+  api.prepareWhileEditing();
+  await check();
+  assert.equal(starts, 1);
+  api.prepareWhileEditing(); api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(log.filter(x=>x.startsWith('2:')), ['2:load:sympy','2:install']);
+  await Promise.all([check(),check()]);
+  assert.equal(starts, 3);
+  for (const name of ['2','3']) assert.deepEqual(log.filter(x=>x.startsWith(name+':')),
+    ['load:sympy','install','load:numpy','check','terminated'].map(x=>name+':'+x));
+  api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  window.dispatch('pagehide');
+  assert.equal(log.at(-1),'4:terminated');
+  await check();
+  assert.equal(starts,5);
+});
+
+test('a worker that fails after preparation cannot consume the next Check', async () => {
+  const log = [], starts = [];
+  const {api} = load({CTMWorker:{start:async options=>{
+    starts.push(options);
+    const name = String(starts.length), py = fakeRuntime(name, log);
+    py.terminate = () => log.push(name + ':terminated');
+    return py;
+  }}});
+  const check = () => api.checkCustom({kind:'expressions',raw:['1'],inputs:{}},
+    {checker:'def check(response, symbols): return True'});
+  await check();
+  api.prepareWhileEditing();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(log.at(-1),'2:install');
+  starts[1].onFailure(new Error('lost prepared worker'));
+  await check();
+  assert.equal(starts.length,3);
+  assert.deepEqual(log.filter(x=>x.endsWith(':check')),['1:check','3:check']);
 });
