@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feedback can use a named note in the same hint or solution as the activity. Exercises outside that box skip the note.
+
 - Switching versions keeps work on generated practice problems. Exports include the question and its teacher-check status.
 - Changing the domain or decimal comparison rule on a generated maths question requires a fresh decision and marks earlier grades as out of date.
 - An invalid teacher key no longer costs a mark when the learner skips that field in a mixed question.

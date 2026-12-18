@@ -1298,7 +1298,7 @@
   function resolveContexts(cell) {
     var text = '';
     try { text = JSON.parse(cell.dataset.context || '""'); } catch (_) {}
-    var materials = window.AIFeedback.contextMaterials({mode:cell.dataset.contextMode || 'auto', refs:cell.dataset.contextRefs || '', text});
+    var materials = window.AIFeedback.contextMaterials({mode:cell.dataset.contextMode || 'auto', refs:cell.dataset.contextRefs || '', text}, cell);
     var authoredContext = '';
     try { authoredContext = JSON.parse(cell.dataset.contextText || '""'); } catch (_) {}
     if (cell.dataset.contextMode !== 'none' && authoredContext) {
