@@ -80,9 +80,10 @@ test('the Pages artifact is the tested site, only for main, named by the attempt
   assert.match(upload, /upload-pages-artifact@v5/);
   assert.match(upload, /if: success\(\) && github\.ref == 'refs\/heads\/main'/);
   const name = upload.match(/^ {10}name: (.*)$/m);
+  assert.ok(job('build').includes(`outputs:\n      site: ${name[1]}`));
   assert.ok(name && name[1].includes('${{ github.run_attempt }}'), 'the artifact name carries the attempt');
   assert.match(upload, /^ {10}path: _site\/$/m);
-  assert.ok(stepOf(job('deploy'), 'actions/deploy-pages@').includes(`artifact_name: ${name[1]}`), 'deploy-pages reads the same name');
+  assert.ok(stepOf(job('deploy'), 'actions/deploy-pages@').includes('artifact_name: ${{ needs.build.outputs.site }}'), 'deploy-pages reads the same name');
 });
 
 test('a deploy of an older commit is skipped: the head check is the first step and guards the deploy', () => {
