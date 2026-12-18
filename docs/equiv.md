@@ -102,11 +102,13 @@ on the line, and is not graded. A valid argument is graded: every step has to be
 grade) says that it is too large to check and the worker is replaced. A wrong argument is shown back as STACK's own typeset
 argument, with the step where it breaks marked.
 
-The cell loads ctm-libs' widget and messages, the shared admission of ctm-checkers, and ctm-stack's runtime files, only when the page has
-an equiv cell; the runtime (about 4 MB compressed, about 26 MB uncompressed) is requested when the first line is checked, from the page's own server (`site_libs`).
-The 4 MB needs a server that compresses what it sends (GitHub Pages and the usual web servers do; a plain file share does not): for an exam use one that does,
-and open the page once beforehand so that the browser has the runtime. A page works offline once it is loaded. For an offline exam, build with `assets: local`: the equiv cell then needs nothing from the
-network, as the page's own math renderer is local too.
+A page with only equivalence exercises loads Maxima when a student first checks an argument.
+The runtime files total 47.6 MB uncompressed, or about 7.6 MB if the server compresses every file with gzip.
+Starting Maxima can take ten seconds or more. A native STACK card on the same page can start the download earlier.
+
+To use an equivalence exercise without internet access, build with `assets: local` and serve the site on the local network.
+Keep that server available. Opening the page alone does not load the checker.
+Try a complete check in a fresh browser profile before class.
 
 ## Checked when the site is built
 

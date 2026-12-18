@@ -146,8 +146,13 @@ exercise need. Anything else, or a malformed attribute, stops the render with a 
 
 A cell holds either drag-and-drop inputs or answer fields (`_[ ]`, `vec[ ]`, `mat[ ]`), not both; several inputs in one cell are
 graded one by one and the score is their mean. They are not offered with `variables` or a pool (an exercise with `variables` that only mentions `.parsons` in its text is not
-affected). The learner's placement is not
-kept in the browser's saved answers.
+affected).
+
+Give the exercise a unique label to save the learner's arrangement in the
+browser. The steps return in the same order when the page reopens. If you
+change the exercise, the learner can still read the old arrangement.
+**Copy answer** and **Export my answers** include the placed steps even when
+saving is off.
 
 ## A custom checker
 

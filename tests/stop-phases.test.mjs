@@ -18,6 +18,109 @@ const tick = (ms = 1) => new Promise(r => setTimeout(r, ms));
 async function until(fn, n = 400, ms = 5) { for (let i = 0; i < n && !fn(); i++) await tick(ms); return fn(); }
 const area = cell => cell.querySelector('.math-feedback-area').textContent;
 
+for (const mode of ['equivalent', 'custom']) {
+  test(mode + ': removing a practice problem stops its own calculation', async t => {
+    const p = loadPage(CELL('practice', mode, []), {lang: 'en'});
+    t.after(() => p.dom.window.close());
+    const cell = prep(p, 'practice', mode);
+    cell.dataset.similarGenerated = 'true';
+    let running = false, ended = 0;
+    p.window.mathWorker = {
+      loadPackage: async () => {}, globals: {set() {}},
+      runPythonAsync: async code => {
+        if (code.includes(ANY_CHECK)) { running = true; return new Promise(() => {}); }
+      },
+      terminate() { ended++; }
+    };
+    p.api.setupCell(cell);
+    cell.querySelector('.math-input').value = '2';
+    const check = cell.querySelector('.math-check-btn');
+    check.click();
+    assert.ok(await until(() => running));
+    cell._mathExerciseDispose();
+    cell.remove();
+    assert.equal(ended, 1);
+    assert.ok(await until(() => !check.disabled));
+    assert.equal(area(cell), '');
+  });
+
+  test(mode + ': an edit leaves Stop available and a retry checks only the latest answer', async t => {
+    const p = loadPage(CELL('cell', mode, []), {lang: 'en'}, w => { w.__mathExerciseSlowCheckMs = 10; });
+    t.after(() => p.dom.window.close());
+    const cell = prep(p, 'cell', mode);
+    let starts = 0, ends = 0;
+    const requests = [];
+    p.window.CTMWorker.start = async () => {
+      const attempt = ++starts;
+      return {
+        loadPackage: async () => {},
+        globals: {set(name, text) {
+          if (name === '_ctm_request') {
+            const request = JSON.parse(text);
+            requests.push(mode === 'custom' ? request.response.raw[0] : request.student);
+          }
+        }},
+        runPythonAsync: async code => {
+          if (!code.includes(ANY_CHECK)) return;
+          if (attempt === 1) return new Promise(() => {});
+          return JSON.stringify({status: 'correct', score: 1});
+        },
+        terminate() { ends++; }
+      };
+    };
+    p.api.setupCell(cell);
+    const input = cell.querySelector('.math-input'), check = cell.querySelector('.math-check-btn');
+    input.value = '1';
+    check.click();
+    const stop = await until(() => cell.querySelector('.math-stop-btn'));
+    assert.ok(stop);
+    input.value = '2';
+    input.dispatchEvent(new p.window.Event('input', {bubbles: true}));
+    assert.ok(stop.isConnected);
+    stop.click();
+    assert.ok(await until(() => !check.disabled));
+    assert.equal(ends, 1);
+    assert.equal(area(cell), '');
+    assert.equal(input.value, '2');
+    check.click();
+    assert.ok(await until(() => !check.disabled));
+    assert.match(area(cell), /Correct/);
+    assert.deepEqual(requests, ['1', '2']);
+  });
+}
+
+test('removing a queued practice problem leaves the active ordinary check alone', async t => {
+  const p = loadPage(CELL('a', 'equivalent', []) + CELL('b', 'equivalent', []), {lang: 'en'});
+  t.after(() => p.dom.window.close());
+  const a = prep(p, 'a', 'equivalent'), b = prep(p, 'b', 'equivalent');
+  b.dataset.similarGenerated = 'true';
+  let finish, calls = 0, ends = 0;
+  p.window.mathWorker = {
+    loadPackage: async () => {}, globals: {set() {}},
+    runPythonAsync: async code => {
+      if (!code.includes(ANY_CHECK)) return;
+      if (++calls === 1) return new Promise(resolve => { finish = resolve; });
+      return JSON.stringify({status: 'correct', score: 1});
+    },
+    terminate() { ends++; }
+  };
+  for (const cell of [a, b]) {
+    p.api.setupCell(cell);
+    cell.querySelector('.math-input').value = '2';
+  }
+  a.querySelector('.math-check-btn').click();
+  assert.ok(await until(() => finish));
+  b.querySelector('.math-check-btn').click();
+  await tick();
+  b._mathExerciseDispose();
+  b.remove();
+  finish(JSON.stringify({status: 'correct', score: 1}));
+  assert.ok(await until(() => !b.querySelector('.math-check-btn').disabled));
+  assert.match(area(a), /Correct/);
+  assert.equal(ends, 0);
+  assert.equal(calls, 1);
+});
+
 test('a hard restart cancels active and queued checks without package loads or replay', async () => {
   const p = loadPage(CELL('a', 'equivalent', ['scipy']) + CELL('b', 'equivalent', ['numpy']), {lang:'en'}, w => { w.__mathExerciseSlowCheckMs = 50; });
   const a = prep(p,'a','equivalent'), b = prep(p,'b','equivalent');
