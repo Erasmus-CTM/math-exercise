@@ -69,6 +69,40 @@ class ResolverTests(unittest.TestCase):
         ignored = dict(numeric, **{"check-domain": "true", "decimals": "exact"})
         self.assertEqual(self.row(options=numeric)["hash"], self.row(options=ignored)["hash"])
 
+    def test_written_form_and_domain_use_the_key_that_students_see(self):
+        from ctm_variants.validation import validate_math_candidate
+        for key, simplified, flags in (("x+x", "2*x", {"mode": "exact"}),
+                                       ("x/x", "1", {"check-domain": "true"})):
+            with self.subTest(key=key):
+                row = self.row("_[" + key + "]", options=dict(flags, tests=[
+                    {"name": "different form or domain", "answers": ["raw('" + simplified + "')"],
+                     "expect": "wrong"}]))
+                data = row["data"]
+                self.assertTrue(validate_math_candidate(data["options"], ".", context=data["context"],
+                    teacher_inputs=data["teacher_inputs"])["passed"])
+                self.assertNotEqual(row["hash"], self.row("_[" + simplified + "]", options=flags)["hash"])
+
+    def test_custom_grading_tracks_variables_used_only_by_the_checker(self):
+        from sympy import Integer
+        from ctm_variants.validation import validate_math_candidate
+        checker = """def check(response, symbols):
+    values = response['variables']
+    return {'correct': bool(abs(response['answers']['Answer'] - values['a']) <= values['margin'])}
+"""
+        rows = []
+        for margin, expected in ((1, "wrong"), (2, "correct")):
+            row = self.row("Estimate {@a@}: _[{@a@}]",
+                variables={"a": Integer(5), "margin": Integer(margin)}, choices=[Integer(5)],
+                options={"mode": "custom", "checker": checker,
+                         "tests": [{"name": "upper bound", "answers": [7], "expect": expected}]})
+            data = row["data"]
+            self.assertTrue(validate_math_candidate(data["options"], ".", context=data["context"],
+                teacher_inputs=data["teacher_inputs"])["passed"])
+            rows.append(row)
+        self.assertEqual(rows[0]["id"], rows[1]["id"])
+        self.assertEqual(rows[0]["snapshot"]["teacher"], rows[1]["snapshot"]["teacher"])
+        self.assertNotEqual(rows[0]["hash"], rows[1]["hash"])
+
     def test_labels_required_and_counted_and_tests_not_silently_discarded(self):
         for options in ({}, {"field-labels": ""}, {"field-labels": "A,A"}, {"field-labels": "A,B"}):
             with self.assertRaisesRegex(ValueError, "field-labels"):

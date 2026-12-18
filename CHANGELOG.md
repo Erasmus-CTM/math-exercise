@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A failed Python startup is reported as a loading problem. Students can check again once the file is available.
+- After changing the choices in a template, authors can review new proposals even if none of the previous choices still work. Exact and domain checks keep the original form of the key.
+- **Review existing custom variants again.** A custom checker can read variables that the student never sees. The saved approval now covers their values and types. The earlier decisions remain in the history.
+
 - Math exercises warn about unrecognised values for `mode`, `form`, `vecdir`, `partial-credit`, `pool` and `embed-response`. The warning lists the accepted values. A strict CTM Assessment build stops on these warnings.
 - When Quarto cannot launch Python for author tests or generated variants, it shows how to check the selected interpreter. Ordinary exercises without tests still render without Python.
 - With the updated ctm-checkers, `question-tests.py` checks built-in answer keys even on exercises without test cases. Generated questions are checked after substitution.

@@ -303,10 +303,15 @@
   // Convert low-level errors into localized, human-readable messages
   // ---------------------------------------------------------------------------
 
+  function runtimeUnavailable(error) {
+    return error && (error.workerFailed || error.code === 'python-runtime-unavailable' ||
+      error.code === 'python-worker-missing' || error.code === 'pyodide-timeout');
+  }
+
   // True when the checker refused the learner's text itself (it raises before
   // reading it), and not when the runtime was stopped, replaced or not loaded.
   function refusedStudentText(err, generated, student) {
-    if (!err || err.cancelled || err.restarted) return false;
+    if (!err || err.cancelled || err.restarted || runtimeUnavailable(err)) return false;
     var msg = String(err && err.message || err);
     if (/did not finish loading|Failed to load|stopped by the learner/i.test(msg)) return false;
     if (/ValueError: SyntaxError: unsupported input\s*$/.test(msg)) return true;
@@ -326,6 +331,7 @@
   }
 
   function friendlyError(raw) {
+    if (runtimeUnavailable(raw)) return L.errRuntime;
     var msg = String(raw || '');
     if (/did not finish loading|Failed to load: https?:/.test(msg))
       return L.errRuntime;
@@ -2202,7 +2208,7 @@
         // Cancellation/infrastructure failures are not completed grading
         // results and must not overwrite a previously completed score.
         fbDiv.innerHTML = '<div class="math-fb-err">&#9888;&nbsp;' +
-          (stopped() || err && (err.cancelled || err.restarted) ? escHtml(L.errStopped) : friendlyError(String(err))) + '</div>';
+          (stopped() || err && (err.cancelled || err.restarted) ? escHtml(L.errStopped) : friendlyError(err)) + '</div>';
         announceResult(function () { return plain(fbDiv.textContent); });
       } finally {
         stopOnRemoval = null;
