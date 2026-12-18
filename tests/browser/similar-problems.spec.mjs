@@ -775,6 +775,12 @@ test("an agreeing re-check retains the flag, including in copy/export, without a
         .some((part) => part.text?.includes('"flagged":true')),
     ),
   ).toBe(true);
+  const files = await page.evaluate(() => window.CTMExport.open());
+  for (const content of [files.markdown, files.html]) {
+    expect(content).toContain("Differentiate");
+    expect(content).toContain("flagged");
+    expect(content).toContain("unverified");
+  }
   const calls = traffic.length;
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(original.locator(".math-generated-label")).toContainText(

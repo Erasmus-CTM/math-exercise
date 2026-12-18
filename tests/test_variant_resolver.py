@@ -55,6 +55,20 @@ class ResolverTests(unittest.TestCase):
         self.assertNotEqual(self.row("${@a@}-{@a+1@}$ _[1]")["hash"],
                             self.row("${@a+1@}-{@a@}$ _[1]")["hash"])
 
+    def test_stricter_equivalence_rules_change_approval_and_saved_variant_hash(self):
+        old = self.row()
+        self.assertEqual(old["hash"], "8236396ee4ed2804")  # Before these options were tracked.
+        defaults = {"check-domain": "false", "decimals": "close"}
+        self.assertEqual(old["hash"], self.row(options=defaults)["hash"])
+        for rule in ({"check-domain": "true"}, {"decimals": "exact"}):
+            with self.subTest(rule=rule):
+                changed = self.row(options=rule)
+                self.assertEqual(old["id"], changed["id"])
+                self.assertNotEqual(old["hash"], changed["hash"])
+        numeric = {"mode": "numeric"}
+        ignored = dict(numeric, **{"check-domain": "true", "decimals": "exact"})
+        self.assertEqual(self.row(options=numeric)["hash"], self.row(options=ignored)["hash"])
+
     def test_labels_required_and_counted_and_tests_not_silently_discarded(self):
         for options in ({}, {"field-labels": ""}, {"field-labels": "A,A"}, {"field-labels": "A,B"}):
             with self.assertRaisesRegex(ValueError, "field-labels"):

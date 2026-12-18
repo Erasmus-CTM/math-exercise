@@ -262,7 +262,7 @@ test('a text the checker refuses is that field\'s own zero; a stop or a failed l
   assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 2);
   // Every field refused: nothing could be checked.
   a.value = 'x='; c.value = '@';
-  p.verdict(refuse);
+  p.verdict(request => request.student ? refuse() : {status: 'empty', score: 0});
   await check(p);
   assert.deepEqual(p.events.at(-1), {status: 'invalid', score: 0});
   // A runtime that did not load is not the learner's fault: the whole check shows the error and saves nothing new.
@@ -324,6 +324,32 @@ test('a generated practice field refused for learner notation earns zero; other 
   assert.equal(p.events.length, before);
   assert.equal(p.cell.querySelectorAll('.math-fb-ok').length, 0);
   p.dom.window.close();
+});
+
+test('skipping an uncheckable key or typing a refused answer does not change the grade', async () => {
+  for (const partial of [true, false]) {
+    const p = page({mode: 'numeric', labels: ['a', 'b'], question: two.replace('data-answer="7"', 'data-answer="x"'), partial});
+    const [first, second] = p.cell.querySelectorAll('.math-input');
+    const seen = [];
+    p.verdict(request => {
+      seen.push(request.student);
+      if (request.student === '(') throw new Error('ValueError: SyntaxError: unsupported input');
+      if (request.correct === 'x') return {status: 'error', message: 'the key could not be evaluated'};
+      return {status: 'correct', score: 1};
+    });
+    await check(p);
+    assert.deepEqual(seen, [], 'checking a wholly blank submission stays local');
+    first.value = '42';
+    for (const answer of ['2', '', '(', '3']) {
+      second.value = answer;
+      seen.length = 0;
+      await check(p);
+      assert.deepEqual(p.events.at(-1), {status: 'correct', score: 1});
+      assert.match(p.cell.querySelector('.math-fb-err').textContent, /tell your teacher/);
+      assert.deepEqual(seen, answer === '(' ? ['42', '(', ''] : ['42', answer]);
+    }
+    p.dom.window.close();
+  }
 });
 
 test('a field whose key cannot be checked is left out of the grade, not counted as zero; unreadable answers still are', async () => {
