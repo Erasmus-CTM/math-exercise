@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Math exercises warn about unrecognised values for `mode`, `form`, `vecdir`, `partial-credit`, `pool` and `embed-response`. The warning lists the accepted values. A strict CTM Assessment build stops on these warnings.
+- When Quarto cannot launch Python for author tests or generated variants, it shows how to check the selected interpreter. Ordinary exercises without tests still render without Python.
+- With the updated ctm-checkers, `question-tests.py` checks built-in answer keys even on exercises without test cases. Generated questions are checked after substitution.
+- When rechecking a saved Jupyter notebook, the variant tools read each Markdown cell separately. Notebook outputs and code cells are excluded from the source size limit. This needs the updated native authoring tools.
+
 - **The examples site is deployed with the GitHub Pages Actions deploy, not by pushing to `gh-pages`.** The build job uploads the tested site as the Pages artifact (named by the run attempt, so a re-run does not meet the artifact of the first attempt). A separate deploy job, the only one that can write Pages (`pages: write`, `id-token: write`), runs `actions/deploy-pages` in the `github-pages` environment, only for `main`, without a checkout, and skips the deploy when its commit is no longer the head of `main`. Nothing is pushed to a `gh-pages` branch any more. The repository settings for this are: Pages, Source: GitHub Actions; Environments, github-pages, deployment branches: main only. Test: `tests/pages-publish-policy.test.mjs`.
 
 - Stop explains which waiting maths checks will also stop and returns keyboard focus to Check.

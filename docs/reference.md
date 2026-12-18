@@ -172,8 +172,10 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `board-title` | text | — | accessible title of those figure iframes |
 | `solution-target` | element ID | — | page element that shows the solution of a generated variant, instead of the exercise card |
 
-A `#|` line whose name is not in this table is not an option of math-exercise. It is ignored, and the build says so with a warning that names the exercise and the
-option the name looks like (`#| tolerence: 0.01` is `tolerance`). A site built with `ctm-assessment: strict: true` stops on the warning.
+The build warns when it ignores an unknown `#|` option. The warning names the exercise and suggests a similar option when it can
+(for example, `tolerance` for `#| tolerence: 0.01`). It also lists the accepted values for an unrecognised choice such as
+`#| mode: numric` or `#| pool: ture`. This check covers `mode`, `form`, `vecdir`, `partial-credit`, `pool` and `embed-response`.
+The CTM Assessment package builds with warnings by default. Setting `ctm-assessment: strict: true` stops the build on these warnings.
 
 ---
 

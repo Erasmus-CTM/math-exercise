@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / "_extensions/math-exercise/question-variants.py"
@@ -14,6 +15,14 @@ WRAPPER = ROOT / "_extensions/math-exercise/question-variants.py"
 # session. These tests record as the review server does for a person's click, so they run everywhere;
 # tests/test_agent_approval.py covers the refusal.
 PERSON = {"CTM_VARIANTS_REVIEW_PAGE": "1"}
+
+
+def has_notebook_reader():
+    # Older native installations must explain which component to update.
+    native = os.environ.get("CTM_VARIANTS_NATIVE", str(ROOT / "_extensions/ctm-checkers/native-authoring"))
+    with patch.object(sys, "path", [native, *sys.path]):
+        from ctm_variants import identity
+        return hasattr(identity, "markdown_parts")
 
 
 def process_state(pid, proc=Path("/proc")):
@@ -323,6 +332,47 @@ class WrapperTests(unittest.TestCase):
         (self.root / "lesson.qmd").write_text(hidden + "```{math-exercise}\n" + self.request["source"] + "\n```\n")
         generated = self.call(self.request)
         self.assertEqual(generated["counters"]["tested"], 2)
+
+    def test_notebook_freshness_reads_markdown_cells_independently_and_ignores_outputs(self):
+        block = "```{.math-exercise}\n#| label: q\n#| pool: true\nFirst _[2]\n---\nSecond _[3]\n```"
+        path = self.root / "notebook.IPYNB"
+        # The read-only pool request must use the current notebook, not the
+        # template in the request or the nearby lesson.qmd.
+        request = dict(self.request, action="check-pool", sourceFile=path.name)
+        cells = [
+            {"cell_type": "markdown", "source": "<!-- Example of math-exercise"},
+            {"cell_type": "code", "source": block, "outputs": [{"text": block + "x" * (1024 * 1024)}]},
+            {"cell_type": "raw", "source": block},
+            {"cell_type": "markdown", "source": block.splitlines(keepends=True)},
+        ]
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        if not has_notebook_reader():
+            self.assertIn("Update CTM Assessment", self.call(request, ok=False))
+            return
+        self.assertEqual(self.call(request)["count"], 2)
+        cells[-1]["source"] = block.replace("---\nSecond _[3]\n", "")
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        self.assertEqual(self.call(request)["count"], 1)
+        cells.append({"cell_type": "markdown", "source": block})
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        self.assertIn("exactly one current block", self.call(request, ok=False))
+        self.assertFalse((self.root / "_variants").exists())
+
+    def test_notebook_freshness_limits_total_markdown_and_never_stitches_cells(self):
+        path = self.root / "notebook.ipynb"
+        request = dict(self.request, action="check-pool", file=path.name)
+        if not has_notebook_reader():
+            path.write_text('{"cells": []}', encoding="utf-8")
+            self.assertIn("Update CTM Assessment", self.call(request, ok=False))
+            return
+        for parts, expected in [
+            (["```{math-exercise}", "#| label: q\n#| pool: true\nFirst _[2]\n```"], "exactly one current block"),
+            (["x" * (512 * 1024), "y" * (512 * 1024 + 1)], "Markdown exceeds 1 MiB"),
+        ]:
+            with self.subTest(expected=expected):
+                cells = [{"cell_type": "markdown", "source": text} for text in parts]
+                path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+                self.assertIn(expected, self.call(request, ok=False))
 
 
 if __name__ == "__main__":

@@ -25,12 +25,12 @@ const LESSON = '```{math-exercise}\n#| label: shim\n#| mode: custom\n#| vars: x\
 // and ctm-checkers under `checkers` (or none); the shim's result for the lesson.
 const QUESTION = { label: 'shim', mode: 'custom', vars: 'x', checker: 'def check(response, symbols):\n    return True\n',
   tests: 'def test(check, symbols):\n    assert check({"raw": ["x"]}, symbols)\n' };
-function run({ component, checkers, env = {}, args, question = QUESTION }) {
+function run({ component, checkers, env = {}, args, question = QUESTION, lesson = LESSON }) {
   const dir = mkdtempSync(join(tmpdir(), 'math-question-shim-'));
   try {
     cpSync(extension, join(dir, '_extensions', component), { recursive: true });
     if (checkers) cpSync(ctmCheckers, join(dir, '_extensions', checkers), { recursive: true });
-    writeFileSync(join(dir, 'lesson.qmd'), LESSON);
+    writeFileSync(join(dir, 'lesson.qmd'), lesson);
     const environment = { ...process.env, ...env };
     if (!('CTM_CHECKERS_WHEEL' in env)) delete environment.CTM_CHECKERS_WHEEL;
     delete environment.PYTHONPATH;
@@ -43,6 +43,23 @@ function run({ component, checkers, env = {}, args, question = QUESTION }) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 const passed = /^1 authored question tests passed; 0 custom questions without tests\.\n$/;
+
+test('direct QMD checks catch refused keys even without tests and leave templates to the resolver', () => {
+  const check = (mode, ...lines) => run({ component: 'math-exercise', checkers: 'ctm-checkers',
+    lesson: ['```{.math-exercise}', '#| label: number', '#| mode: ' + mode, ...lines, '```'].join('\n') });
+  const valid = check('numeric', 'Answer _[2]');
+  assert.equal(valid.status, 0, valid.stderr);
+  const template = check('numeric', '#| variables: |', '#|   n = pick([2])', '#| field-labels: Answer', '#| note: n={#n#}', 'Answer _[{#n#}]');
+  assert.equal(template.status, 0, template.stderr);
+  // Exact keys are checked by both the original and the extended ctm-checkers runner.
+  for (const result of [
+    check('exact', 'Answer _[6/8]'),
+    check('exact', '#| tests:', '#|   - name: distractor', '#|     answers: [1]', '#|     expect: wrong', 'Answer _[6/8]'),
+  ]) {
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /number: .*mode: exact.*6\/8/);
+  }
+});
 
 test('the package layout: ctm-checkers next to the component', () => {
   const result = run({ component: 'ctm-assessment/math-exercise', checkers: 'ctm-assessment/ctm-checkers' });

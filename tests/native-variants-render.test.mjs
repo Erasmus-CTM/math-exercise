@@ -18,6 +18,31 @@ const source=['#| label: native-q','#| vars: x','#| variables: |','#|   a = pick
   '#| solution',options.solution,'#| lang: nb',options.translations.nb.question,'#| solution',options.translations.nb.solution].join('\n');
 const question='Find $x + {@a@}$: _[{@a/2@}]. <b>literal</b>';
 
+test('generated numeric keys are checked after substitution, with and without author tests', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'math-resolved-keys-'));
+  try {
+    cpSync(new URL('../_extensions/math-exercise', import.meta.url), join(dir, '_extensions/math-exercise'), {recursive: true});
+    install(dir);
+    const render = (key, tests = []) => {
+      writeFileSync(join(dir, 'lesson.qmd'), [
+        '---', 'format: html', 'filters: [math-exercise]', 'math-exercise: {feedback: false}', '---', '',
+        fence + '{.math-exercise}', '#| label: number', '#| mode: numeric', '#| variables: |',
+        '#|   n = pick([2, 3])', '#| field-labels: Answer', '#| note: n={#n#}', ...tests,
+        'Use the number {#n#} _[' + key + ']', fence,
+      ].join('\n'));
+      return spawnSync(process.env.QUARTO || 'quarto', ['render', 'lesson.qmd'], {
+        cwd: dir, env: {...renderEnv, CTM_VARIANTS: 'review'}, encoding: 'utf8', timeout: 120000,
+      });
+    };
+    const valid = render('{#n#}', ['#| tests:', '#|   - name: use n', '#|     answers: [n]', '#|     expect: correct']);
+    assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+    const invalid = render('sqrt(-{#n#})');
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stdout + invalid.stderr, /number: candidate .*teacher answers:/);
+    assert.doesNotMatch(invalid.stdout + invalid.stderr, /Check the Python installation/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('native Quarto bridge enforces approval and preserves exact contexts across Lua JSON',()=>{
  const dir=mkdtempSync(join(tmpdir(),'math-native-variants-'));
  try{

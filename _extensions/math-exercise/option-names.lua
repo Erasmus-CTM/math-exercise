@@ -13,19 +13,24 @@ local INTERNAL = {
   ['tests-base'] = true, question = true, parsons = true, translations = true, solution = true, parameters = true,
 }
 
--- The keys of the entries with `where: cell`. An entry is `- key: name` followed by its `where:` line.
+-- Read the cell keys and their single-line lists of choices from options.yml.
 function M.cellKeys(text)
-  local keys, key = {}, nil
+  local keys, choices, key = {}, {}, nil
   for line in (text .. "\n"):gmatch("([^\r\n]*)\n") do
     local name = line:match("^%s*%-%s*key:%s*([%w%-]+)%s*$")
     if name then key = name end
     local where = line:match("^%s+where:%s*(%a+)")
-    if where and key then
-      if where == "cell" then keys[key] = true end
-      key = nil
+    if key and where == "cell" then keys[key] = true end
+    if keys[key] then
+      local values = line:match("^%s+values:%s*%[(.-)%]")
+      if line:match("^%s+type:%s*boolean%s*$") then values = "true, false" end
+      if values then
+        choices[key] = {}
+        for value in values:gmatch("[%w_%-]+") do table.insert(choices[key], value) end
+      end
     end
   end
-  return keys
+  return keys, choices
 end
 
 local function distance(a, b)
@@ -53,11 +58,11 @@ function M.closest(name, keys)
   return nil
 end
 
--- The names in opts that options.yml does not list, sorted, each with its closest listed option (or nil).
+-- The names in opts that options.yml does not list, and values outside the listed choices.
 -- `text` is the content of options.yml.
 function M.unknown(opts, text)
-  local keys = M.cellKeys(text)
-  if next(keys) == nil then return {} end -- options.yml unreadable: say nothing rather than everything
+  local keys, choices = M.cellKeys(text)
+  if next(keys) == nil then return {}, {} end -- options.yml unreadable: say nothing rather than everything
   local names = {}
   for name in pairs(opts) do
     if not keys[name] and not INTERNAL[name] then names[#names + 1] = name end
@@ -65,7 +70,21 @@ function M.unknown(opts, text)
   table.sort(names)
   local found = {}
   for _, name in ipairs(names) do found[#found + 1] = {name = name, suggestion = M.closest(name, keys)} end
-  return found
+  -- Other options (e.g. similar, check-domain and compare) have their own validation.
+  local invalid = {}
+  for _, name in ipairs({'mode', 'form', 'vecdir', 'partial-credit', 'pool', 'embed-response'}) do
+    local value, allowed = opts[name], choices[name]
+    if allowed and value and value ~= '' and value ~= '""' and value ~= "''" then
+      local valid = false
+      for _, choice in ipairs(allowed) do
+        if choice == value then valid = true; break end
+      end
+      if not valid then
+        invalid[#invalid + 1] = {name = name, value = value, allowed = table.concat(allowed, ', ')}
+      end
+    end
+  end
+  return found, invalid
 end
 
 return M

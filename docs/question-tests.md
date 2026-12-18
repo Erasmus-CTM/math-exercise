@@ -3,8 +3,8 @@
 Every grading mode can have declarative tests. A custom checker can also keep
 its existing Python assertions. Keep its tests with the
 exercise so that an author can review, change, and copy the assessment as one
-unit. Tests are optional: older exercises without a `tests` option render as
-before and do not require native Python.
+unit. Tests are optional. Ordinary exercises without a `tests` option render
+without native Python. Generated variants need Python to resolve their variables.
 
 Use short inline assertions for small exercises. Put larger fixtures in a
 neighboring Python file and reference it from the exercise. Both legacy forms use the same direct script, `question-tests.py`, which delegates
@@ -40,8 +40,7 @@ partial-credit: true when expecting partial credit across built-in fields.
 Per-field expectations remain available independently of that option.
 Custom graphical cases can give response instead of answers. No authored
 tests are shipped to student pages. Native declarative YAML requires
-SymPy and PyYAML on the render machine; exercises without tests still need
-no native Python.
+SymPy and PyYAML on the render machine.
 
 The format and callback contract live in ctm-checkers' docs/question-tests.md.
 It is shared with the future variants and H1 adapters. This change leaves the
@@ -130,6 +129,14 @@ containing the exercises, including included QMD files; it does not expand
 Quarto includes itself. If Quarto installed the extension under a namespace,
 use its actual path, for example
 `_extensions/Erasmus-CTM/math-exercise/question-tests.py`.
+
+The direct command also checks the teacher's answers in exercises without
+tests. For `equivalent`, `exact`, `numeric`, `set`, `string` and `string_ci`,
+it tries each key as a student answer with the exercise's grading options.
+A numeric key such as `sqrt(-1)` fails this check. Use authored tests for
+custom checkers. For `#| variables:`, render the page to check each generated
+question. The direct command skips the template. The variant tools check
+the resolved answers and run the tests for each candidate.
 
 When a rendered exercise contains tests, the Quarto filter automatically calls
 the same runner for that exercise. Set `MATH_EXERCISE_PYTHON` if Quarto should
