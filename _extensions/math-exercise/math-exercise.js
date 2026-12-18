@@ -1996,6 +1996,7 @@
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
+      var restoreCheckFocus = false;
       var cancelSlow = function () {}, phase = null, stopNote = null;
       stopOnRemoval = function () {
         // Only an active calculation owns the shared worker. Removing a
@@ -2007,11 +2008,13 @@
           var note = stopNote = document.createElement('div');
           note.className = 'math-fb-checking';
           note.textContent = (loading ? L.slowLoad : L.slowCheck) + ' ';
+          if (!customAttempt) note.append((L.stopScope || 'Stop also cancels other ordinary maths checks waiting on this page.') + ' ');
           var stopBtn = document.createElement('button');
           stopBtn.type = 'button';
           stopBtn.className = 'btn btn-sm btn-outline-danger math-stop-btn';
           stopBtn.textContent = L.stop;
           stopBtn.addEventListener('click', function () {
+            restoreCheckFocus = document.activeElement === stopBtn;
             if (customAttempt) stopCustom(customAttempt); else stopNormal();
           });
           note.appendChild(stopBtn);
@@ -2207,6 +2210,7 @@
         // A check abandoned after an edit returns early: its Stop note goes too.
         fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = outdated;
+        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus();
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }

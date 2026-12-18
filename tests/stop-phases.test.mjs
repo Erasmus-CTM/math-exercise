@@ -74,11 +74,14 @@ for (const mode of ['equivalent', 'custom']) {
     check.click();
     const stop = await until(() => cell.querySelector('.math-stop-btn'));
     assert.ok(stop);
+    assert.equal(area(cell).includes('other ordinary maths checks'), mode !== 'custom');
+    stop.focus();
     input.value = '2';
     input.dispatchEvent(new p.window.Event('input', {bubbles: true}));
     assert.ok(stop.isConnected);
     stop.click();
     assert.ok(await until(() => !check.disabled));
+    assert.equal(p.window.document.activeElement, check);
     assert.equal(ends, 1);
     assert.equal(area(cell), '');
     assert.equal(input.value, '2');

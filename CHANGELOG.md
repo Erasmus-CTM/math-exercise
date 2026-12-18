@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop explains which waiting maths checks will also stop and returns keyboard focus to Check.
+
 - Feedback can use a named note in the same hint or solution as the activity. Exercises outside that box skip the note.
 
 - Switching versions keeps work on generated practice problems. Exports include the question and its teacher-check status.
