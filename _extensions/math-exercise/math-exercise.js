@@ -1090,6 +1090,8 @@
     var empty = { status: 'empty', score: 0.0 };
     var canCheckKey = !opts.generated && mode !== 'string' && mode !== 'string_ci';
     if (!val && !(canCheckKey && opts.checkBlankKeys)) return empty;
+    if (canCheckKey && !(el.dataset.answer || '').trim())
+      return {status: 'error', message: 'the key could not be evaluated'};
     return runOnCurrentRuntime(async function (py) {
       var result = JSON.parse(await callCheckers(py, 'check', {
         ...(opts.generated ? {generated: true, learner: true} : {}),

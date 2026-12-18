@@ -327,8 +327,8 @@ test('a generated practice field refused for learner notation earns zero; other 
 });
 
 test('skipping an uncheckable key or typing a refused answer does not change the grade', async () => {
-  for (const partial of [true, false]) {
-    const p = page({mode: 'numeric', labels: ['a', 'b'], question: two.replace('data-answer="7"', 'data-answer="x"'), partial});
+  for (const key of ['x', '', '  ']) for (const partial of [true, false]) {
+    const p = page({mode: 'numeric', labels: ['a', 'b'], question: two.replace('data-answer="7"', `data-answer="${key}"`), partial});
     const [first, second] = p.cell.querySelectorAll('.math-input');
     const seen = [];
     p.verdict(request => {
@@ -346,7 +346,7 @@ test('skipping an uncheckable key or typing a refused answer does not change the
       await check(p);
       assert.deepEqual(p.events.at(-1), {status: 'correct', score: 1});
       assert.match(p.cell.querySelector('.math-fb-err').textContent, /tell your teacher/);
-      assert.deepEqual(seen, answer === '(' ? ['42', '(', ''] : ['42', answer]);
+      assert.deepEqual(seen, !key.trim() ? ['42'] : answer === '(' ? ['42', '(', ''] : ['42', answer]);
     }
     p.dom.window.close();
   }
