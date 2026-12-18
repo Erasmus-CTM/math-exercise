@@ -449,6 +449,40 @@ test('a practice problem cell without the region gets one', async () => {
   p.dom.window.close();
 });
 
+test('a slow equivalence check offers Stop without a notebook and cannot grade a later edit', async t => {
+  const p = page({mode: 'equiv', question: '<div class="math-equiv"></div>',
+    equiv: {inputs: [{name: 'proof', initial: [''], answer: ['x=1'], options: {}}]}});
+  t.after(() => p.dom.window.close());
+  const input = p.cell.querySelector('.ctm-equiv-input'), button = p.cell.querySelector('.math-check-btn');
+  const client = p.w.CTMEquivRuntime.open();
+  let offerStop, rejectGrade;
+  const schedule = p.w.setTimeout.bind(p.w);
+  p.w.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 20000) return schedule(callback, delay, ...args);
+    offerStop = callback;
+  };
+  p.w.CTMEquivRuntime.open = () => ({
+    running: true,
+    grade: () => new Promise((_, reject) => { rejectGrade = reject; }),
+    stop: reason => rejectGrade(new Error(reason))
+  });
+  input.value = 'x=2';
+  button.click();
+  assert.equal(typeof offerStop, 'function');
+  offerStop();
+  input.value = 'x=1';
+  input.dispatchEvent(new p.w.Event('input', {bubbles: true}));
+  p.cell.querySelector('.math-stop-btn').click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(p.events, []);
+  assert.equal(button.disabled, false);
+  assert.equal(input.value, 'x=1');
+  assert.equal(p.cell.querySelector('.math-feedback-area').textContent, '');
+  p.w.CTMEquivRuntime.open = () => client;
+  await check(p);
+  assert.deepEqual(p.events, [{status: 'correct', score: 1}]);
+});
+
 test('editing or checking again cancels a delayed equivalence announcement', async () => {
   const p = page({mode: 'equiv', question: '<div class="math-equiv"></div>',
     equiv: {inputs: [{name: 'proof', initial: [''], answer: ['x=1'], options: {}}]}});

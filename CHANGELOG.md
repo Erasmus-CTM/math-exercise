@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Saved work** includes ordered steps and lines of reasoning. Students can also copy these answers or include them in an export.
+
+- **Stop stays available during a slow check** when you edit your answer or change the question version. You can stop the old check and check the new answer. Removing a practice problem also stops its calculation. Equivalence reasoning exercises can show Stop on pages without a Python notebook.
+
 - **Try another version** sits with the actions below the exercise. The page still remembers the selected version without displaying its number.
 
 - **A later custom check can start faster.** After the first custom check loads its packages, editing a custom answer can prepare one unused Python worker. It waits for Check before running the checker, handles one attempt and stops. A spare expires after 30 seconds or on leaving the page.
