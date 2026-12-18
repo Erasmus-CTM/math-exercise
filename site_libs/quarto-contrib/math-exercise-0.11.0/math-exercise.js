@@ -1619,12 +1619,16 @@
     var structuralLabelById = {};
     var checkedEvidence = null;
     var feedbackHandle = null;
+    var stopOnRemoval = null;
     var revision = 0;
     var visualKey = null, visual = null;
     function invalidateFeedback() {
       revision++;
       announce('');
       checkedEvidence = null;
+      // An edit or a change of version invalidates the result. The checker
+      // may still be busy, so keep its Stop button until the check ends.
+      if (!fbDiv.querySelector('.math-stop-btn')) fbDiv.replaceChildren();
       if (output && feedbackHandle) output.replaceChildren();
       if (feedbackHandle) feedbackHandle.cancel();
     }
@@ -1685,7 +1689,6 @@
       questionDiv.querySelectorAll('.math-parsons, .math-equiv').forEach(function (host) {
         host.classList.remove('math-input-ok', 'math-input-partial', 'math-input-wrong', 'math-input-err');
       });
-      fbDiv.innerHTML = '';
       if (storedAnswers) storedAnswers.changed();
     }
 
@@ -1831,7 +1834,7 @@
       if (feedbackHandle) feedbackHandle.cancel();
       checkedEvidence = null;
       announce('');
-      var snapshot = localSnapshot(), client = null, cancelSlow = function () {}, stopNote = null;
+      var snapshot = localSnapshot(), client = null, slowTimer;
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       var notice = function (text) {
@@ -1854,8 +1857,9 @@
         var loading = !client.running;
         notice(loading ? equivText('checkLoading', 'Loading the equivalence checker…') : L.checking);
         // A check that takes long can be stopped: the worker is replaced at the next check. Loading the runtime has the load limit.
-        cancelSlow = globalThis.MathExerciseRuntime.whenSlow(loading ? globalThis.MathExerciseRuntime.loadTimeout : SLOW_CHECK_MS, function () {
-          var note = stopNote = document.createElement('div');
+        // This worker has its own Stop control even without a Python notebook.
+        slowTimer = setTimeout(function () {
+          var note = document.createElement('div');
           note.className = 'math-fb-checking';
           note.textContent = (loading ? L.slowLoad : L.slowCheck) + ' ';
           var stopBtn = document.createElement('button');
@@ -1865,10 +1869,9 @@
           stopBtn.addEventListener('click', function () { client.stop('Stopped by the learner'); });
           note.appendChild(stopBtn);
           fbDiv.replaceChildren(note);
-        });
+        }, loading ? globalThis.MathExerciseRuntime.loadTimeout : SLOW_CHECK_MS);
         var options = Object.assign({}, spec.options);
         var result = await client.grade({answer: read.text, teacher: spec.answer.join('\n'), options: options});
-        cancelSlow();
         if (snapshot !== localSnapshot()) return;
         var host = equivEditor.element.parentNode || equivEditor.element;
         host.classList.remove('math-input-ok', 'math-input-wrong', 'math-input-err');
@@ -1919,8 +1922,8 @@
         fbDiv.replaceChildren(equivMessage('math-fb-err', '⚠ ', text));
         announceResult(function () { return plain(text); }, true);
       } finally {
-        cancelSlow();
-        if (stopNote && stopNote.isConnected) stopNote.remove();
+        clearTimeout(slowTimer);
+        fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = false;
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
@@ -1978,6 +1981,7 @@
       checkedEvidence = null;
       announce('');
       var checkSnapshot = localSnapshot();
+      var checkRevision = revision;
       var checkEpoch = normalEpoch;
       var customAttempt = mode === 'custom' ? {} : null;
       function stopped() { return customAttempt ? !!customAttempt.stopped : checkEpoch !== normalEpoch; }
@@ -1986,6 +1990,12 @@
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
       var cancelSlow = function () {}, phase = null, stopNote = null;
+      stopOnRemoval = function () {
+        // Only an active calculation owns the shared worker. Removing a
+        // waiting practice problem must leave the current question alone.
+        if (customAttempt) stopCustom(customAttempt);
+        else if (phase === false && !stopped()) stopNormal();
+      };
       var offerStop = function (loading) {
           var note = stopNote = document.createElement('div');
           note.className = 'math-fb-checking';
@@ -2014,8 +2024,14 @@
           loading ? globalThis.MathExerciseRuntime.loadTimeout : SLOW_CHECK_MS);
         cancelSlow = function () { clearTimeout(timer); };
       };
-      var waitingForPython = function () { cancelSlow(); phase = null; };
+      var waitingForPython = function () {
+        cancelSlow();
+        phase = null;
+        if (stopNote && stopNote.isConnected) stopNote.remove();
+        stopNote = null;
+      };
       var onRunning = function () {
+        if (checkRevision !== revision) throw cancelledError();
         fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
         timePhase(false);
       };
@@ -2024,6 +2040,7 @@
         if (mode === 'parsons') await runOnLightRuntime(function () { return Promise.resolve(); });
         else if (!customAttempt) await prepareRuntime(checkOpts.packages);
         if (stopped()) throw cancelledError();
+        if (checkRevision !== revision) return;
         waitingForPython();
         // A restored practice problem computes its saved keys again first
         // (math-similar.js), timed and stopped as a check. False: they are
@@ -2036,6 +2053,8 @@
           // original question's (otherwise shared) normal worker.
           var verify = async function (py) {
             return cell._similarBeforeCheck(onRunning, async function (name, request, start) {
+              // Each restored key waits its turn in the shared queue.
+              if (phase === false) waitingForPython();
               return JSON.parse(await callCheckers(py, name, request, start));
             });
           };
@@ -2157,15 +2176,17 @@
         publishStoredResult(fieldResults);
         announceResult(function () { return summaryOf(fieldResults, grade); });
       } catch (err) {
+        if (checkRevision !== revision) return;
         // Cancellation/infrastructure failures are not completed grading
         // results and must not overwrite a previously completed score.
         fbDiv.innerHTML = '<div class="math-fb-err">&#9888;&nbsp;' +
           (stopped() || err && (err.cancelled || err.restarted) ? escHtml(L.errStopped) : friendlyError(String(err))) + '</div>';
         announceResult(function () { return plain(fbDiv.textContent); });
       } finally {
+        stopOnRemoval = null;
         cancelSlow();
         // A check abandoned after an edit returns early: its Stop note goes too.
-        if (stopNote && stopNote.isConnected) stopNote.remove();
+        fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = outdated;
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
@@ -2253,7 +2274,7 @@
       cell.dataset.structuralFieldLabels = JSON.stringify(r.structuralLabels);
       fieldIds = r.fieldIds; structuralFieldLabels = r.structuralLabels; structuralLabelById = {};
       rememberCurrentLabels(); setupDynamicMatrices(); fillInitialValues(); warnExtraFieldLabels();
-      renderMathInQuestion(questionDiv); attachKeyListeners(); fbDiv.innerHTML = '';
+      renderMathInQuestion(questionDiv); attachKeyListeners();
       publishVariant();
       if (variantBoards) variantBoards.changed();
       updateVariantLabel();
@@ -2432,7 +2453,11 @@
       questionDiv.addEventListener('input', function () { output.replaceChildren(); });
     }
     if (reconfigBtn) reconfigBtn.replaceWith(window.AIFeedback.settingsButton(L.outputLanguageCode));
-    cell._mathExerciseDispose = function () { if (feedbackHandle) feedbackHandle.dispose(); };
+    cell._mathExerciseDispose = function () {
+      revision++;
+      if (stopOnRemoval) stopOnRemoval();
+      if (feedbackHandle) feedbackHandle.dispose();
+    };
     cell._mathExerciseSetup = true;
 
   }
