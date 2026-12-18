@@ -92,3 +92,46 @@ test('two proofs keep their own steps, credit and readable text through reload a
   assert.equal(revised.editor.read().used[0][0].length, 0);
   assert.match(revised.cell.querySelector('.math-saved-answer pre').textContent, /Second\nFirst/);
 });
+
+test('switching a pool clears the original grade but keeps independently answered practice', t => {
+  for (const save of [true, false]) {
+    const dom = new JSDOM('<main><div id="cell"><div id="question"></div></div></main>', {
+      url: 'https://example.org/rain.html', runScripts: 'outside-only'
+    });
+    const w = dom.window;
+    t.after(() => w.close());
+    w.TextEncoder = TextEncoder;
+    library.forEach(script => w.eval(script));
+    w.eval(adapter);
+    w.CTMLocales = {table: () => ({})};
+    const element = w.document.getElementById('cell');
+    element.dataset.ctmSource = 'rain';
+    element.dataset.ctmSave = String(save);
+    const variants = [1,2].map(n => ({n, id: 'v'+n, hash: 'hash'+n}));
+    let variant = variants[0], practice = [];
+    const answers = w.MathExerciseStore.attach({
+      element, question: w.document.getElementById('question'), id: 'rain',
+      fields: () => [], invalidate() {}, variant: () => variant, variants: () => variants,
+      choice: () => ({variant, seen: [variant.n]}),
+      generated: {read: () => practice.slice(), clear: () => {practice = [];}, retain() {}}
+    });
+    const child = {n: 1, inputs: {fields: {1: '31'}}, flag: {flagged: true}};
+    practice.push(child);
+    answers.result({status: 'correct', score: 1});
+    variant = variants[1];
+    answers.changed();
+    answers.choiceChanged();
+    assert.deepEqual(practice, [child]);
+    const key = w.CTMStore.key('rain');
+    const record = JSON.parse((save ? w.localStorage : w.sessionStorage).getItem(key));
+    assert.equal(record.variant.n, 2);
+    assert.equal(record.result, undefined);
+    if (save) assert.deepEqual(record.inputs.generated, [child]);
+    else {
+      assert.equal(w.localStorage.getItem(key), null);
+      assert.deepEqual(record.inputs, {});
+    }
+    w.CTMStore.clearPage();
+    assert.deepEqual(practice, []);
+  }
+});

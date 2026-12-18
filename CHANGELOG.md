@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Feedback can use a named note in the same hint or solution as the activity. Exercises outside that box skip the note.
+
+- Switching versions keeps work on generated practice problems. Exports include the question and its teacher-check status.
+- Changing the domain or decimal comparison rule on a generated maths question requires a fresh decision and marks earlier grades as out of date.
+- An invalid teacher key no longer costs a mark when the learner skips that field in a mixed question.
+
 - **Saved work** includes ordered steps and lines of reasoning. Students can also copy these answers or include them in an export.
 
 - **Stop stays available during a slow check** when you edit your answer or change the question version. You can stop the old check and check the new answer. Removing a practice problem also stops its calculation. Equivalence reasoning exercises can show Stop on pages without a Python notebook.

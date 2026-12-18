@@ -37,9 +37,13 @@ test('a typed answer: every value of 0.10\'s globals, with their types', async (
   assert.equal(py.requests[0].call, 'check');
   assert.deepEqual(JSON.parse(py.requests[0].text), { student: '5.395', correct: '5.40', vars: 'x y', mode: 'numeric', reject: 'x',
     tolerance: '', decplaces: '2', sigfigs: '', form: '', partial_credit: true, form_credit: 0.25 });
-  // Defaults, as 0.10 set them: empty strings, equivalent mode, no partial credit.
-  await p.api.checkField({ value: 'x', dataset: {} }, '', {});
-  assert.deepEqual(JSON.parse(py.requests[1].text), { student: 'x', correct: '', vars: '', mode: 'equivalent', reject: '',
+  // A missing teacher key must not send a gradeable answer to the runtime.
+  const missing = await p.api.checkField({ value: 'x', dataset: {} }, '', {});
+  assert.deepEqual({ ...missing }, { status: 'error', message: 'the key could not be evaluated' });
+  assert.equal(py.requests.length, 1);
+  // Defaults for a valid field: empty options, equivalent mode, no partial credit.
+  await p.api.checkField({ value: 'x', dataset: { answer: 'x' } }, '', {});
+  assert.deepEqual(JSON.parse(py.requests[1].text), { student: 'x', correct: 'x', vars: '', mode: 'equivalent', reject: '',
     tolerance: '', decplaces: '', sigfigs: '', form: '', partial_credit: false, form_credit: 0.5 });
   // An integral form credit arrives as an integer (as Pyodide converted 0.10's
   // number); one that is not a number, or outside [0, 1], is the default (the cell's rule).

@@ -149,11 +149,15 @@ for (const lang of ['en', 'de', 'nb']) test('actual adapter preserves ' + lang +
   p.dom.window.close();
 });
 
-test('canonical math context excludes other shared activities and previous feedback', async () => {
+test('a named note in the same reading step excludes other activities and previous feedback', async () => {
   const p = setup();
   const ctx = p.document.createElement('div'); ctx.id = 'lesson'; ctx.className = 'ai-feedback-context';
   ctx.innerHTML = '<p>Allowed lesson <span data-ai-feedback-tex="x^2">WRONG_GLYPHS</span></p><div class="ai-feedback-activity">PRIVATE_ACTIVITY</div><div class="ai-feedback-output">PRIVATE_FEEDBACK</div><div class="ai-feedback-settings">PRIVATE_SETTINGS</div>';
-  p.document.body.append(ctx); p.cell.dataset.contextMode = 'explicit'; p.cell.dataset.contextRefs = 'lesson';
+  const step = p.document.createElement('details');
+  step.open = true;
+  p.document.body.append(step);
+  step.append(ctx, p.cell);
+  p.cell.dataset.contextMode = 'explicit'; p.cell.dataset.contextRefs = 'lesson';
   const body = await feedback(p);
   assert.match(data(body).materials[0].text, /Allowed lesson/);
   assert.match(data(body).materials[0].text, /x\^2/);

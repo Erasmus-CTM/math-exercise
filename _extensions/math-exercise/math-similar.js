@@ -1511,7 +1511,7 @@
       exportParts: () =>
         records.flatMap((record) => [
           {
-            kind: "text",
+            kind: "answer",
             label: L.similarGenerated,
             text: displayedQuestion(record.spec),
           },
@@ -1521,7 +1521,7 @@
             text: record.inputs?.fields?.[index + 1] || "",
           })),
           {
-            kind: "text",
+            kind: "answer",
             label: L.similarGenerated,
             text: JSON.stringify({
               direction: record.direction,

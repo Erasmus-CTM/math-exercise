@@ -1086,10 +1086,14 @@
   function checkCustom(response, opts, onStart, attempt) {var answer=JSON.parse(JSON.stringify(response)),options=JSON.parse(JSON.stringify(opts));return checkCustomNow(answer,options,onStart,attempt);}
   async function checkFieldNow(el, mode, opts, onStart) {
     var val = el.value.trim();
-    if (!val) return { status: 'empty', score: 0.0 };
     opts = opts || {};
+    var empty = { status: 'empty', score: 0.0 };
+    var canCheckKey = !opts.generated && mode !== 'string' && mode !== 'string_ci';
+    if (!val && !(canCheckKey && opts.checkBlankKeys)) return empty;
+    if (canCheckKey && !(el.dataset.answer || '').trim())
+      return {status: 'error', message: 'the key could not be evaluated'};
     return runOnCurrentRuntime(async function (py) {
-      return JSON.parse(await callCheckers(py, 'check', {
+      var result = JSON.parse(await callCheckers(py, 'check', {
         ...(opts.generated ? {generated: true, learner: true} : {}),
         student:   val,
         correct:   el.dataset.answer || '',
@@ -1107,6 +1111,9 @@
         ...(opts.checkDomain ? {check_domain: true} : {}),
         ...(opts.decimals === 'exact' ? {decimals: 'exact'} : {}),
       }, onStart));
+      // An empty request checks the key alone. Older checkers can give a
+      // syntax error for an empty answer, which must still count as blank.
+      return val || uncheckableKeyMessage(result.message) ? result : empty;
     });
   }
 
@@ -1291,7 +1298,7 @@
   function resolveContexts(cell) {
     var text = '';
     try { text = JSON.parse(cell.dataset.context || '""'); } catch (_) {}
-    var materials = window.AIFeedback.contextMaterials({mode:cell.dataset.contextMode || 'auto', refs:cell.dataset.contextRefs || '', text});
+    var materials = window.AIFeedback.contextMaterials({mode:cell.dataset.contextMode || 'auto', refs:cell.dataset.contextRefs || '', text}, cell);
     var authoredContext = '';
     try { authoredContext = JSON.parse(cell.dataset.contextText || '""'); } catch (_) {}
     if (cell.dataset.contextMode !== 'none' && authoredContext) {
@@ -2138,13 +2145,19 @@
           announceResult(function () { return summaryOf([safeResult(custom)], null); });
           return;
         }
+        // When another answer may earn marks, a broken key must be excluded
+        // even if the student skips its field. Keep an all-blank check local.
+        var fieldOpts = Object.assign({}, checkOpts, {checkBlankKeys: fieldIds.length > 1 && fieldIds.some(function (id) {
+          var field = document.getElementById(id);
+          return field && field.value.trim();
+        })});
         for (var i = 0; i < fieldIds.length; i++) {
           var el     = document.getElementById(fieldIds[i]);
           if (!el) continue;
           var prefix = fieldIds.length > 1 ? escHtml(fieldLabel(i)) + ': ' : '';
           waitingForPython();
           var res, submitted = el.value;
-          try { res = await checkField(el, mode, checkOpts, onRunning); }
+          try { res = await checkField(el, mode, fieldOpts, onRunning); }
           catch (fieldError) {
             // The checker refuses some typed text before it reads it (an
             // unclosed bracket, "x=", "@"). That is this field's own problem:
@@ -2152,6 +2165,12 @@
             // a restart or a failed load still ends the whole check.
             if (!refusedStudentText(fieldError, checkOpts.generated, submitted) || stopped()) throw fieldError;
             res = { status: 'error', score: 0, message: String(fieldError) };
+            // Admission stopped before the checker could read the key.
+            // Never send the refused text again.
+            if (fieldOpts.checkBlankKeys && !fieldOpts.generated) {
+              var key = await checkField({value: '', dataset: el.dataset}, mode, fieldOpts, onRunning);
+              if (uncheckableKeyMessage(key.message)) res = key;
+            }
           }
           cancelSlow();
           if (checkSnapshot !== localSnapshot() || stopped()) return;

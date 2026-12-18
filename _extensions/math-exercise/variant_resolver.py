@@ -233,6 +233,13 @@ def resolver(question, options, *, file="<question>", label="<exercise>"):
                 from ctm_checkers.variants import encode
                 canonical_variables[name] = json.dumps(encode(value), sort_keys=True, separators=(",", ":"))
         grading = {key: copy.deepcopy(original.get(key, default)) for key, default in GRADING_DEFAULTS.items()}
+        # This snapshot also identifies a student's saved variant. Keep the
+        # existing hash when the stricter equivalence rules are off or ignored.
+        if grading["mode"] in ("equivalent", "exact", "set"):
+            if original.get("check-domain") in (True, "true"):
+                grading["check-domain"] = True
+            if original.get("decimals") == "exact":
+                grading["decimals"] = "exact"
         grading["partial-credit"] = grading["partial-credit"] in (True, "true")
         grading["checker"] = hashlib.sha256(original.get("checker", "").encode("utf-8")).hexdigest()
         approved = snapshot(identity, canonical_teacher, grading, canonical_variables)
