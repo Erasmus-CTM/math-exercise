@@ -111,15 +111,36 @@ def parse_source(source):
     return options, default["question"]
 
 
+def _source_parts(file):
+    """Count authored Markdown against the source limit, excluding notebook outputs."""
+    limit = 1024 * 1024
+    if file.suffix != ".ipynb":
+        if file.stat().st_size > limit:
+            raise ValueError("sourceFile must name the current authored file inside projectRoot (at most 1 MiB)")
+        return [file.read_text(encoding="utf-8")]
+    try:
+        from ctm_variants.identity import markdown_parts
+    except ImportError as error:
+        raise ValueError("Update CTM Assessment to read exercises from Jupyter notebooks.") from error
+    parts = []
+    for _, text in markdown_parts(file):
+        limit -= len(text.encode("utf-8"))
+        if limit < 0:
+            raise ValueError("sourceFile notebook Markdown exceeds 1 MiB")
+        if "math-exercise" in text:
+            parts.append(text)
+    return parts
+
+
 def current_source(payload):
     """Re-read the labelled block for file/UI mutations before resolving it."""
     import shutil
     import subprocess
     from ctm_variants.review import _path
     file = _path(payload["projectRoot"], payload.get("sourceFile", payload.get("file", "")))
-    if not file.is_file() or file.stat().st_size > 1024 * 1024:
-        raise ValueError("sourceFile must name the current authored file inside projectRoot (at most 1 MiB)")
-    text = file.read_text(encoding="utf-8")
+    if not file.is_file():
+        raise ValueError("sourceFile must name the current authored file inside projectRoot")
+    parts = _source_parts(file)
     quarto = os.environ.get("CTM_VARIANTS_QUARTO") or shutil.which("quarto")
     if not quarto:
         raise ValueError("sourceFile freshness needs Quarto on PATH (or explicit CTM_VARIANTS_QUARTO)")
@@ -128,13 +149,6 @@ def current_source(payload):
     # math-exercise); Pandoc's markdown reader otherwise treats the bare-brace
     # info as inline code. No project/component filter or authored executable
     # code is loaded.
-    parsed = subprocess.run([quarto, "pandoc", "--from", "commonmark_x", "--to", "json"],
-        input=text, text=True, capture_output=True, timeout=15)
-    if parsed.returncode:
-        raise ValueError("sourceFile Pandoc extraction failed: " + parsed.stderr[:4096])
-    if len(parsed.stdout.encode("utf-8")) > 8 * 1024 * 1024:
-        raise ValueError("sourceFile AST exceeds byte budget")
-    document = json.loads(parsed.stdout)
     blocks = []
     def walk(node):
         if isinstance(node, dict):
@@ -146,7 +160,18 @@ def current_source(payload):
         elif isinstance(node, list):
             for child in node:
                 walk(child)
-    walk(document.get("blocks", []))
+    # Parse each notebook cell on its own. A comment or open fence in one
+    # cell cannot hide an exercise in the next cell or create one across cells.
+    remaining = 8 * 1024 * 1024
+    for text in parts:
+        parsed = subprocess.run([quarto, "pandoc", "--from", "commonmark_x", "--to", "json"],
+            input=text, text=True, capture_output=True, timeout=15)
+        if parsed.returncode:
+            raise ValueError("sourceFile Pandoc extraction failed: " + parsed.stderr[:4096])
+        remaining -= len(parsed.stdout.encode("utf-8"))
+        if remaining < 0:
+            raise ValueError("sourceFile AST exceeds byte budget")
+        walk(json.loads(parsed.stdout).get("blocks", []))
     found = []
     for raw in blocks:
         options, question = parse_source(raw)

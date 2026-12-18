@@ -80,13 +80,11 @@ function M.generate(raw, question, opts, ctm, language)
   local payload = {version=1,action='resolve',source=raw,question=question,options=opts,
     projectRoot=project,file=file,label=label,manifest='_variants/' .. label .. '.yml',
     approval=approval,renderMode=renderMode,reviewCatalog=reviewCatalog == '1' or nil,solutionTarget=opts['solution-target']}
-  local python = os.getenv('MATH_EXERCISE_PYTHON') or (pandoc.system.os == 'mingw32' and 'python' or 'python3')
+  local python = dofile(quarto.utils.resolve_path('python-command.lua'))
   local script = quarto.utils.resolve_path('question-variants.py')
   local environment = ctm.checkers.environment()
   environment.CTM_VARIANTS_QUARTO = quarto.config.cli_path()
-  local ok, output = pcall(pandoc.system.with_environment, environment, function()
-    return pandoc.pipe(python,{script,'--stdin'},quarto.json.encode(payload))
-  end)
+  local ok, output = python.run(environment, script, payload)
   assert(ok, file .. ': ' .. label .. ': native variant resolution failed: ' .. tostring(output))
   -- Quarto's JSON decoder discards null fields. The exact context codec must
   -- retain variant:null and undecided n:null across the Lua/HTML boundary.

@@ -51,15 +51,48 @@ test('every cell option of options.yml is known, and a misspelling is named with
   assert.deepEqual([...unknown].sort(), ['mod|mode', 'partial_credit|partial-credit', 'tolerence|tolerance', 'zzzzzz|']);
 });
 
-function project(source) {
+function project(source, strict = false) {
   const dir = mkdtempSync(join(tmpdir(), 'math-option-names-'));
   cpSync(extension, join(dir, '_extensions/math-exercise'), {recursive: true});
   install(dir);
-  writeFileSync(join(dir, 'lesson.qmd'), '---\ntitle: Options\nformat: html\nfilters: [math-exercise]\nmath-exercise: {feedback: false}\n---\n\n' + source);
+  const settings = strict ? 'filters: [math-exercise, _extensions/ctm-libs/ctm-libs-end.lua]\nctm-assessment: {strict: true}' : 'filters: [math-exercise]';
+  writeFileSync(join(dir, 'lesson.qmd'), '---\ntitle: Options\nformat: html\n' + settings + '\nmath-exercise: {feedback: false}\n---\n\n' + source);
   return dir;
 }
 const fence = '```';
 const exercise = (options, body = 'The area of a circle of radius 3 is _[28.27].') => `${fence}{.math-exercise}\n${options}\n${body}\n${fence}\n\n`;
+
+test('misspelt choices and switches warn by default and stop a strict build', {skip: !available && 'Quarto required'}, () => {
+  const bad = ['mode: numric', 'form: factord', 'vecdir: rpw', 'partial-credit: ture', 'pool: flase', 'embed-response: fals'];
+  for (const strict of [false, true]) {
+    const dir = project(exercise(['label: typo', 'tolerence: 0.01', ...bad].map(line => '#| ' + line).join('\n')), strict);
+    try {
+      const result = spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000});
+      const output = result.stdout + result.stderr;
+      if (strict) {
+        assert.notEqual(result.status, 0);
+        assert.match(output, /strict: true stops the render.*7 warnings/);
+      } else {
+        assert.equal(result.status, 0, output);
+        assert.equal(output.match(/is not understood/g).length, bad.length, output);
+      }
+      assert.match(output, /did you mean `tolerance`/);
+      for (const line of bad) assert.ok(output.includes('typo: `#| ' + line + '` is not understood'), output);
+      assert.match(output, /equivalent, exact, numeric, string, string_ci/);
+      assert.match(output, /true, false/);
+    } finally { rmSync(dir, {recursive: true, force: true}); }
+  }
+});
+
+test('strict mode accepts listed values and leaves multiline text alone', {skip: !available && 'Quarto required'}, () => {
+  const dir = project(exercise('#| label: words\n#| mode: string_ci\n#| pool: false\n#| embed-response: false\n#| context-text: |\n#|   mode: numric\n#|   pool: ture', 'Spell _[Hello].')
+    + exercise('#| label: frac\n#| mode: exact\n#| form: single_fraction\n#| vecdir: row\n#| partial-credit: true', 'Answer _[1/2].'), true);
+  try {
+    const result = spawnSync(quarto, ['render', 'lesson.qmd'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 180000});
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(result.stderr, /is not an option|is not understood/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
 
 test('rendering warns once for each option that is not listed, and builds the exercise', {skip: !available && 'Quarto required'}, () => {
   const dir = project(exercise('#| label: area\n#| mode: numeric\n#| tolerence: 0.01') + exercise('#| label: fine\n#| mode: numeric\n#| tolerance: 0.01\n#| bogus: 1'));

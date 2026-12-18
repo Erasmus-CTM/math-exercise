@@ -276,9 +276,14 @@ local function warnUnknownOptions(opts, eid)
   if not file then return end
   local text = file:read('*a')
   file:close()
-  for _, option in ipairs(dofile(quarto.utils.resolve_path('option-names.lua')).unknown(opts, text)) do
-    quarto.log.warning('math-exercise: ' .. (opts['label'] or eid) .. ': `#| ' .. option.name .. '` is not an option of math-exercise'
+  local unknown, invalid = dofile(quarto.utils.resolve_path('option-names.lua')).unknown(opts, text)
+  local label = 'math-exercise: ' .. (opts['label'] or eid) .. ': '
+  for _, option in ipairs(unknown) do
+    quarto.log.warning(label .. '`#| ' .. option.name .. '` is not an option of math-exercise'
       .. (option.suggestion and (' (did you mean `' .. option.suggestion .. '`?)') or '') .. ' and is ignored.')
+  end
+  for _, option in ipairs(invalid) do
+    quarto.log.warning(label .. '`#| ' .. option.name .. ': ' .. option.value .. '` is not understood. Choose one of ' .. option.allowed .. '.')
   end
 end
 
@@ -1085,7 +1090,7 @@ local function buildExercise(el, state)
         ctm.fail("an equiv input needs ctm-stack, which holds the Maxima runtime. Install CTM Assessment: " .. INSTALL)
       end
       local register = dofile(pandoc.path.join({stackFolder, 'native', 'equiv-assets.lua'}))
-      local python = os.getenv('MATH_EXERCISE_PYTHON') or (pandoc.system.os == 'mingw32' and 'python' or 'python3')
+      local python = dofile(quarto.utils.resolve_path('python-command.lua')).choose()
       local equivRuntime
       equivPackage, equivRuntime = register({folder = stackFolder, project = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file),
         version = tostring(ctm.version), python = python})
@@ -1138,12 +1143,10 @@ local function buildExercise(el, state)
   -- script runs them in ctm-checkers (its wheel on PYTHONPATH).
   if not opts["variables"] and opts["tests"] and opts["tests"]:match("%S") then
     local script = quarto.utils.resolve_path("question-tests.py")
-    local python = os.getenv("MATH_EXERCISE_PYTHON") or (pandoc.system.os == "mingw32" and "python" or "python3")
+    local python = dofile(quarto.utils.resolve_path('python-command.lua'))
     opts["tests-base"] = quarto.project.directory or pandoc.path.directory(quarto.doc.input_file)
     opts["question"] = questionText
-    local ok, result = pcall(pandoc.system.with_environment, ctm.checkers.environment(), function()
-      return pandoc.pipe(python, {script, "--stdin"}, quarto.json.encode(opts))
-    end)
+    local ok, result = python.run(ctm.checkers.environment(), script, opts)
     if not ok then
       io.stderr:write("math-exercise: author tests failed for " .. (opts["label"] or eid) .. "\n" .. tostring(result) .. "\n")
       io.stderr:flush()

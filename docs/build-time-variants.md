@@ -51,6 +51,12 @@ python _extensions/math-exercise/variants-review.py \
   --project . --file _includes/variants/triangle.qmd --label variant-triangle
 ```
 
+For a Jupyter notebook (`.ipynb`), keep each exercise in one Markdown cell.
+The current source check reads the saved Markdown cells separately. Its
+1 MiB limit applies to their combined text. Code, outputs and notebook metadata
+are ignored. This requires a CTM Assessment installation with notebook support
+in its native authoring tools.
+
 The helper shows the current overview and actual rendered student views. Saving
 uses the current source and manifest lease. Downloaded decisions are rechecked
 against fresh disk source; changed content needs explicit reapproval. Historical

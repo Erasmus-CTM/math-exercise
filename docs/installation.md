@@ -77,7 +77,8 @@ It should print `1.13.3`. The build runs `python3` on macOS and Linux and
 `python` on Windows, so on Windows write `python` (or `py -3`) in both
 commands. If the build cannot find this Python, set the environment variable
 `MATH_EXERCISE_PYTHON` to the full path of the Python you installed the
-packages into.
+packages into. If the selected interpreter cannot start, the build prints
+the check command with the path it tried.
 
 ---
 

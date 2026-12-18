@@ -324,6 +324,40 @@ class WrapperTests(unittest.TestCase):
         generated = self.call(self.request)
         self.assertEqual(generated["counters"]["tested"], 2)
 
+    def test_notebook_freshness_reads_markdown_cells_independently_and_ignores_outputs(self):
+        block = "```{.math-exercise}\n#| label: q\n#| pool: true\nFirst _[2]\n---\nSecond _[3]\n```"
+        path = self.root / "notebook.ipynb"
+        # The read-only pool request must use the current notebook, not the
+        # template in the request or the nearby lesson.qmd.
+        request = dict(self.request, action="check-pool", sourceFile=path.name)
+        cells = [
+            {"cell_type": "markdown", "source": "<!-- Example of math-exercise"},
+            {"cell_type": "code", "source": block, "outputs": [{"text": block + "x" * (1024 * 1024)}]},
+            {"cell_type": "raw", "source": block},
+            {"cell_type": "markdown", "source": block.splitlines(keepends=True)},
+        ]
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        self.assertEqual(self.call(request)["count"], 2)
+        cells[-1]["source"] = block.replace("---\nSecond _[3]\n", "")
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        self.assertEqual(self.call(request)["count"], 1)
+        cells.append({"cell_type": "markdown", "source": block})
+        path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+        self.assertIn("exactly one current block", self.call(request, ok=False))
+        self.assertFalse((self.root / "_variants").exists())
+
+    def test_notebook_freshness_limits_total_markdown_and_never_stitches_cells(self):
+        path = self.root / "notebook.ipynb"
+        request = dict(self.request, action="check-pool", file=path.name)
+        for parts, expected in [
+            (["```{math-exercise}", "#| label: q\n#| pool: true\nFirst _[2]\n```"], "exactly one current block"),
+            (["x" * (512 * 1024), "y" * (512 * 1024 + 1)], "Markdown exceeds 1 MiB"),
+        ]:
+            with self.subTest(expected=expected):
+                cells = [{"cell_type": "markdown", "source": text} for text in parts]
+                path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
+                self.assertIn(expected, self.call(request, ok=False))
+
 
 if __name__ == "__main__":
     unittest.main()
