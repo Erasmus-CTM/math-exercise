@@ -44,19 +44,20 @@ function run({ component, checkers, env = {}, args, question = QUESTION, lesson 
 }
 const passed = /^1 authored question tests passed; 0 custom questions without tests\.\n$/;
 
-test('direct QMD checks catch refused numeric keys even without tests and leave templates to the resolver', () => {
-  const check = (...lines) => run({ component: 'math-exercise', checkers: 'ctm-checkers',
-    lesson: ['```{.math-exercise}', '#| label: number', '#| mode: numeric', ...lines, '```'].join('\n') });
-  const valid = check('Answer _[2]');
+test('direct QMD checks catch refused keys even without tests and leave templates to the resolver', () => {
+  const check = (mode, ...lines) => run({ component: 'math-exercise', checkers: 'ctm-checkers',
+    lesson: ['```{.math-exercise}', '#| label: number', '#| mode: ' + mode, ...lines, '```'].join('\n') });
+  const valid = check('numeric', 'Answer _[2]');
   assert.equal(valid.status, 0, valid.stderr);
-  const template = check('#| variables: |', '#|   n = pick([2])', '#| field-labels: Answer', '#| note: n={#n#}', 'Answer _[{#n#}]');
+  const template = check('numeric', '#| variables: |', '#|   n = pick([2])', '#| field-labels: Answer', '#| note: n={#n#}', 'Answer _[{#n#}]');
   assert.equal(template.status, 0, template.stderr);
+  // Exact keys are checked by both the original and the extended ctm-checkers runner.
   for (const result of [
-    check('Answer _[sqrt(-1)]'),
-    check('#| tests:', '#|   - name: distractor', '#|     answers: [1]', '#|     expect: wrong', 'Answer _[sqrt(-1)]'),
+    check('exact', 'Answer _[6/8]'),
+    check('exact', '#| tests:', '#|   - name: distractor', '#|     answers: [1]', '#|     expect: wrong', 'Answer _[6/8]'),
   ]) {
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /number: .*answer key \(sqrt\(-1\)\).*full credit/);
+    assert.match(result.stderr, /number: .*mode: exact.*6\/8/);
   }
 });
 

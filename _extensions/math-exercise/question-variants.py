@@ -114,7 +114,7 @@ def parse_source(source):
 def _source_parts(file):
     """Count authored Markdown against the source limit, excluding notebook outputs."""
     limit = 1024 * 1024
-    if file.suffix != ".ipynb":
+    if file.suffix.lower() != ".ipynb":
         if file.stat().st_size > limit:
             raise ValueError("sourceFile must name the current authored file inside projectRoot (at most 1 MiB)")
         return [file.read_text(encoding="utf-8")]
