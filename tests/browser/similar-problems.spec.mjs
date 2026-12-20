@@ -1599,13 +1599,13 @@ test("a translated mismatch still retires a restored key", async ({page}) => {
   await expect(child.locator(".math-check-btn")).toBeDisabled();
 });
 
-test("practice questions use the shared timeout message", async ({page}) => {
+for (const code of ["TIMEOUT", "STREAM_INCOMPLETE"]) test("practice questions translate " + code, async ({page}) => {
   const {original} = await open(page);
-  const message = await page.evaluate(() => {
-    const error = new AIFeedback.FeedbackError("TIMEOUT", "internal timeout");
+  const message = await page.evaluate(code => {
+    const error = new AIFeedback.FeedbackError(code, "internal timeout");
     AIFeedback.getGenerationClient = () => ({complete: async () => { throw error; }});
     return AIFeedback.errorText(error);
-  });
+  }, code);
   await original.getByRole("button", {name: "Harder", exact: true}).click();
   await expect(original.locator(".math-similar-status")).toContainText(message);
   await expect(original.locator(".math-similar-status")).not.toContainText("internal timeout");

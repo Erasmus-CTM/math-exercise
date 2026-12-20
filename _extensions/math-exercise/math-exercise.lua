@@ -228,7 +228,7 @@ local function ensureVariantBoards()
   })
 end
 
-local function parseOptions(raw)
+local function parseOptions(raw, native)
   local opts, lines, source = {}, {}, {}
   for line in (raw .. "\n"):gmatch("([^\r\n]*)\n") do
     table.insert(source, line)
@@ -240,28 +240,9 @@ local function parseOptions(raw)
     local k, v = line:match("^#|%s*(.-):%s*(.-)%s*$")
     if k and v then
       if k == "forbid-calls" then
-        i = i + 1
-        if v == "" then
-          local entries = {}
-          while i <= #source do
-            local entry = source[i]:match("^#|%s+%-%s+(.+)$")
-            if not entry then break end
-            entries[#entries + 1] = entry
-            i = i + 1
-          end
-          v = table.concat(entries, ", ")
-        end
-        v = v:match("^%[(.*)%]$") or v
-        local names = {}
-        for name in v:gmatch("[^,]+") do
-          name = name:match("^%s*(.-)%s*$")
-          name = name:match([[^"(.*)"$]]) or name:match("^'(.*)'$") or name
-          if not name:match("^[%a_][%w_]*$") then
-            fail("math-exercise: forbid-calls needs function names such as diff, integrate.")
-          end
-          names[#names + 1] = name
-        end
-        if #names > 0 then opts[k] = table.concat(names, ", ") end
+        local names
+        names, i = native.forbidCalls(v, source, i + 1)
+        if names ~= "" then opts[k] = names end
       elseif v == "|" or (k == "tests" and v == "") then
         local block = {}
         i = i + 1
@@ -1031,7 +1012,7 @@ local function buildExercise(el, state)
   local eid = "math-exercise-" .. exerciseCount
 
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
-  local opts, questionText = parseOptions(el.text)
+  local opts, questionText = parseOptions(el.text, native)
   if opts['variables'] then opts, questionText = native.parseSource(el.text) end
   warnUnknownOptions(opts, eid)
   warnIgnoredOptions(opts, eid)

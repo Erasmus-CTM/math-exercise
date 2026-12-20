@@ -106,7 +106,8 @@ test('newer Quarto renders dot-form blocks with no engine setting and no Jupyter
   }finally{rmSync(bare,{recursive:true,force:true});}
 });
 
-for (const [open,shown] of [['{.math-exercise}','```{.math-exercise}'],['{math-exercise}','```{math-exercise}'],
+const quoted = '{.math-exercise note="a\\\\\\"b\\\\"}';
+for (const [open,shown] of [[quoted, fence+quoted],['{.math-exercise}','```{.math-exercise}'],['{math-exercise}','```{math-exercise}'],
   ['{#q1 .math-exercise .extra key="v"}','```{#q1 .math-exercise .extra key="v"}']]) {
   test(`the example source panel shows the opening the author wrote (${open})`,()=>{
     const dir=project(page(fence+open+'\n#| label: example\nCompute 2+2: _[4].\n'+fence+'\n',open==='{math-exercise}'));

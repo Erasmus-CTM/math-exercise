@@ -36,6 +36,11 @@ test('generated numeric keys are checked after substitution, with and without au
     };
     const valid = render('{#n#}', ['#| tests:', '#|   - name: use n', '#|     answers: [n]', '#|     expect: correct']);
     assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+    for (const restriction of [['#| forbid-calls: [diff, integrate]'], ['#| forbid-calls:', '#|   - diff', '#|   - integrate']]) {
+      const restricted = render('{#n#}', restriction);
+      assert.equal(restricted.status, 0, restricted.stdout + restricted.stderr);
+      assert.match(readFileSync(join(dir, 'lesson.html'), 'utf8'), /data-forbid-calls="diff, integrate"/);
+    }
     const invalid = render('sqrt(-{#n#})');
     assert.notEqual(invalid.status, 0);
     assert.match(invalid.stdout + invalid.stderr, /number: candidate .*teacher answers:/);
