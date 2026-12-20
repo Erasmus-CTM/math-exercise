@@ -43,6 +43,11 @@ options:
     default: close
     description: With close, a decimal that agrees to about ten digits is accepted, so 0.33333333333 is accepted for 1/3. With exact, a decimal is accepted only when it is exactly the value.
     example: "decimals: exact"
+  - key: forbid-calls
+    where: cell
+    type: string
+    description: Functions students must not use in their answers. Separate names with commas or use a YAML list.
+    example: "forbid-calls: diff, integrate"
   - key: reject
     where: cell
     type: string

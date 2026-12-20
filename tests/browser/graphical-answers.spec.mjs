@@ -1,7 +1,7 @@
 import { test, expect } from 'playwright/test';
 
 async function exercise(page, url, label) {
-  await page.goto(url, {waitUntil: 'domcontentloaded'});
+  if (url) await page.goto(url, {waitUntil: 'domcontentloaded'});
   const cell = page.locator(`.math-exercise-cell[data-label="${label}"]`);
   await cell.locator('.math-exercise-caption').click();
   const iframe = cell.locator('iframe');
@@ -101,4 +101,33 @@ test('a graph changed during Check receives no grade until checked again', async
   expect(await page.evaluate(() => graphResults)).toEqual([]);
   await button.click();
   await expect(board.cell.locator('.math-feedback-area')).toContainText('at least five vertices', {timeout: 120000});
+});
+
+test('checking and resetting one board leaves the other answer alone', async ({page}) => {
+  const a = await exercise(page, '/graphics-examples.html', 'ex-jsxgraph-pwl-monotonicity');
+  const b = await exercise(page, null, 'jsxgraph-period-window');
+  const mark = board => board.cell.locator('.math-feedback-area').innerText();
+  const geometry = () => b.frame.evaluate(() => {
+    const board = Object.values(JXG.boards).find(item => item.containerObj?.clientWidth);
+    return board.objectsList.filter(item => item.elementClass === JXG.OBJECT_CLASS_POINT)
+      .map(point => [point.X(), point.Y()]);
+  });
+  const initial = await geometry(), before = await mark(b);
+  expect(initial.length).toBeGreaterThan(1);
+  await a.iframe.scrollIntoViewIfNeeded();
+  for (let i=0; i<5; i++) await drag(page, a, [i/4,0.35], [i/4,0.15+0.15*i]);
+  await correct(a);
+  expect(await geometry()).toEqual(initial);
+  expect(await mark(b)).toBe(before);
+  // This example has no reset button. Return its five gliders to their starting positions.
+  await a.iframe.scrollIntoViewIfNeeded();
+  for (let i=0; i<5; i++) await drag(page, a, [i/4,0.15+0.15*i], [i/4,0.35]);
+  expect(await geometry()).toEqual(initial);
+  expect(await mark(b)).toBe(before);
+  const after = await mark(a);
+  await b.iframe.scrollIntoViewIfNeeded();
+  await drag(page,b,[0.8,-1.48],[1,-1.48]);
+  await drag(page,b,[4.8,-1.48],[3.5,-1.48]);
+  await correct(b);
+  expect(await mark(a)).toBe(after);
 });

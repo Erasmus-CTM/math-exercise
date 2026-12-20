@@ -139,6 +139,7 @@ option for ordinary exercises. No page script or MutationObserver is needed.
 | `check-domain` | `true` / `false` | `false` | also ask that the answer is defined at the same real values as the correct answer. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
 | `decimals` | `close` / `exact` | `close` | `exact` accepts a decimal only when it is exactly the value, so `0.33333333333` is not accepted for `1/3`. See [Variables, domains and exact values](#variables-domains-and-exact-values). For `equivalent`, `exact` and `set` |
 | `mode` | see [Check modes](#check-modes) | `equivalent` | Check mode |
+| `forbid-calls` | function names | — | Ask students to carry out these operations themselves. |
 | `reject` | SymPy expression | — | Reject this expression (even if correct) — only for `mode: equivalent`/`exact`; in `mode: numeric` it has no effect and the build warns (use `mode: exact` for a required form) |
 | `tolerance` | number or `N%` | — | only for `mode: numeric`: absolute or relative tolerance |
 | `decplaces` | integer | — | only for `mode: numeric`: round both sides to N decimal places before comparing |
@@ -302,6 +303,10 @@ the allowance is in proportion to the value (`6.022e23` and `6.022*10**23` are t
 numbers that comes to zero is zero: `0.1 + 0.2 - 0.3` and `0` accept each other, because the noise of such a sum is
 that of its terms, not of its value.
 `mode: set` compares each element the same way, with 10⁻⁸ for decimal numbers.
+
+### `forbid-calls`
+
+Use `#| forbid-calls: diff, integrate` or `#| forbid-calls: [diff, integrate]` when students should carry out an operation themselves. For example, `diff(x^2,x)` normally earns full marks for `2*x`. With `forbid-calls: diff`, the student must give the derivative without calling `diff` or `Derivative`. The key can still use these functions. This works in equivalent, exact, numeric and set modes and requires ctm-checkers API 1.3.
 
 ### `mode: equivalent` + `reject: expression`
 

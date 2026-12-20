@@ -3,6 +3,7 @@
   "use strict";
   const gradingKeys = [
     "reject",
+    "forbidCalls",
     "tolerance",
     "decplaces",
     "sigfigs",
@@ -31,7 +32,7 @@
         .filter(
           (key) =>
             authored[key] !== undefined &&
-            !(["varKinds", "checkDomain", "decimals"].includes(key) && (!authored[key] || authored[key] === "close")),
+            !(["varKinds", "checkDomain", "decimals", "forbidCalls"].includes(key) && (!authored[key] || authored[key] === "close")),
         )
         .map((key) => [key, authored[key]]),
     );
@@ -494,6 +495,7 @@
         vars: spec.vars,
         mode: spec.mode,
         generated: true,
+        ...(options.forbidCalls ? { forbid_calls: options.forbidCalls } : {}),
         reject: options.reject || "",
         form: options.form || "",
         tolerance: options.tolerance || "",
@@ -768,7 +770,7 @@
           computed = await computeKey(record.spec, field, onStart, call);
         } catch (error) {
           // The recipe gives a key that is not the saved answer's.
-          if (/Computed key disagrees with model answer/.test(String(error)))
+          if (/\[ctm:key-mismatch\]|Computed key disagrees with model answer/.test(String(error)))
             return false;
           throw error;
         }
@@ -1107,10 +1109,13 @@
         throw failure;
       } catch (error) {
         if (!controller.signal.aborted) {
+          const localized = typeof F.errorText === "function" &&
+            ["ABORTED", "TIMEOUT", "STREAM_INCOMPLETE", "OUTPUT_LIMIT"].includes(error.code)
+            ? F.errorText(error) : "";
           status.replaceChildren(
             node(
               "span",
-              error.code === "CONFIGURATION" ? error.message : L.similarFailed,
+              error.code === "CONFIGURATION" ? error.message : localized || L.similarFailed,
             ),
             button(
               error.code === "CONFIGURATION"
@@ -1125,7 +1130,7 @@
           const details = node("details"),
             summary = node("summary", L.details);
           details.append(summary, node("pre", error.message));
-          status.append(details);
+          if (!localized) status.append(details);
           console.warn("math-exercise: similar candidate rejected", error);
         }
       } finally {
@@ -1244,6 +1249,7 @@
       child.id = cell.id + "~gen~" + record.n;
       for (const key of [
         "reject",
+        "forbidCalls",
         "tolerance",
         "decplaces",
         "sigfigs",

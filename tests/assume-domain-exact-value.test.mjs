@@ -250,3 +250,35 @@ test('a ctm-checkers older than API 1.2 stops a page that uses the options, and 
   assert.notEqual(kinds.result.status, 0);
   assert.ok(kinds.output.includes('needs ctm-checkers API 1.2'), kinds.output);
 });
+
+test('teachers may reserve differentiation for students', async () => {
+  const opts = {'forbid-calls': 'diff, integrate'};
+  const answer = 'diff(x^2,x)';
+  assert.equal(grade(await pageRequest({}, answer, '2*x')).status, 'correct');
+  const reply = grade(await pageRequest(opts, answer, '2*x'));
+  assert.equal(reply.reason, 'forbidden-call');
+  const shown = {};
+  await pageRequest(opts, answer, '2*x', 'x', 'equivalent', reply, 'en', shown);
+  assert.match(shown.text, /Carry out diff yourself/);
+});
+
+test('a wrong answer shows the checker hint below the verdict', async () => {
+  for (const [answer, key, expected] of [['e^x', 'exp(x)', /Euler/], ['xsin(x)', 'x*sin(x)', /xsin is read/]]) {
+    const reply = grade(await pageRequest({}, answer, key));
+    assert.equal(reply.status, 'wrong');
+    const shown = {};
+    await pageRequest({}, answer, key, 'x', 'equivalent', reply, 'en', shown);
+    assert.match(shown.text, expected);
+  }
+});
+
+test('comma and YAML lists give the same restriction', {skip: !available}, () => {
+  const cases = [['diff, integrate'], ['[diff, "integrate"]'], ['', '  - diff', '  - integrate']];
+  const {result, output, html} = render(page(cases.map(([first, ...rest], i) =>
+    exercise('calls-' + i, ['vars: x', 'forbid-calls: ' + first, ...rest], 'Differentiate: _[2*x].')).join('')));
+  assert.equal(result.status, 0, output);
+  const dom = new JSDOM(html);
+  assert.deepEqual([...dom.window.document.querySelectorAll('.math-exercise-cell')].map(c => c.dataset.forbidCalls),
+    cases.map(() => 'diff, integrate'));
+  dom.window.close();
+});
