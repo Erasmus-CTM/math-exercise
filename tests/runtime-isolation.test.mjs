@@ -18,7 +18,7 @@ function load(globals = {}) {
   const window = { __mathExerciseConfig: { lang: 'en' }, __mathExerciseTestMode: true,
     addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
     dispatch: type => (listeners[type] || []).forEach(fn => fn({ type })) };
-  const context = vm.createContext({ console, setTimeout, clearTimeout, document: { addEventListener() {} }, window, ...globals });
+  const context = vm.createContext({ AbortController, console, setTimeout, clearTimeout, document: { addEventListener() {} }, window, ...globals });
   context.globalThis = context;
   context.addEventListener = window.addEventListener;
   vm.runInContext(runtimeSource, context);

@@ -35,6 +35,7 @@ const [source, lua, css, jsxLua, editorSource, examples, docs, quarto, graphics]
 
 function loadBundle(loadPackage) {
   const context = {
+    AbortController,
     console,
     document: { addEventListener() {} },
     CTMWorker: {start: async () => ({loadPackage, terminate() {}})},

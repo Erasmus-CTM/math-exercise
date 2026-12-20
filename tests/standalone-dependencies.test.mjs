@@ -170,13 +170,13 @@ test('a build without AI feedback has no Feedback button; feedback: true is name
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('an API3 library without the assets capability stops with its update command in either mode', { skip }, () => {
+test('an API5 library without the assets capability stops with its update command in either mode', { skip }, () => {
   for (const mode of ['cdn', 'local']) for (const capability of ['missing', 'boolean', 'invalid']) {
     const dir = project();
     try {
       const library = join(dir, '_extensions/ctm-libs');
-      assert.match(readFileSync(join(library, 'lua/ctm.lua'), 'utf8'), /api = [34]/);
-      // Reproduce an API3 installation without the new capability, using its
+      assert.match(readFileSync(join(library, 'lua/ctm.lua'), 'utf8'), /api = 5/);
+      // Reproduce an API5 installation without the new capability, using its
       // actual module loader and the real component's Quarto filter passes.
       if (capability === 'missing') rmSync(join(library, 'lua/assets.lua'));
       else writeFileSync(join(library, 'lua/assets.lua'), capability === 'boolean' ? 'return function() return true end\n' : 'return function() return {use = true} end\n');
