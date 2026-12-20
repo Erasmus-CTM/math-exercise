@@ -237,6 +237,8 @@ def resolver(question, options, *, file="<question>", label="<exercise>"):
                 from ctm_checkers.variants import encode
                 canonical_variables[name] = json.dumps(encode(value), sort_keys=True, separators=(",", ":"))
         grading = {key: copy.deepcopy(original.get(key, default)) for key, default in GRADING_DEFAULTS.items()}
+        if original.get("forbid-calls"):
+            grading["forbid-calls"] = original["forbid-calls"]
         # This snapshot also identifies a student's saved variant. Keep the
         # existing hash when the stricter equivalence rules are off or ignored.
         if grading["mode"] in ("equivalent", "exact", "set"):

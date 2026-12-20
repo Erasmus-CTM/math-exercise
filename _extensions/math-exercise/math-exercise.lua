@@ -5,7 +5,7 @@
 -- checker library of CTM Assessment, which ctm-libs finds (ctm.checkers):
 -- in the browser (its page script) and at build time (its wheel, for the
 -- authored question tests and the variant generator).
-local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercise")
+local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercise", {api = 5})
 -- Quarto replaces the global error() with a logger that lets the render
 -- continue; authoring errors must stop the render, so fail through assert.
 local function fail(message) assert(false, message) end
@@ -228,7 +228,7 @@ local function ensureVariantBoards()
   })
 end
 
-local function parseOptions(raw)
+local function parseOptions(raw, native)
   local opts, lines, source = {}, {}, {}
   for line in (raw .. "\n"):gmatch("([^\r\n]*)\n") do
     table.insert(source, line)
@@ -239,7 +239,11 @@ local function parseOptions(raw)
     local line = source[i]
     local k, v = line:match("^#|%s*(.-):%s*(.-)%s*$")
     if k and v then
-      if v == "|" or (k == "tests" and v == "") then
+      if k == "forbid-calls" then
+        local names
+        names, i = native.forbidCalls(v, source, i + 1)
+        if names ~= "" then opts[k] = names end
+      elseif v == "|" or (k == "tests" and v == "") then
         local block = {}
         i = i + 1
         while i <= #source do
@@ -1008,7 +1012,7 @@ local function buildExercise(el, state)
   local eid = "math-exercise-" .. exerciseCount
 
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
-  local opts, questionText = parseOptions(el.text)
+  local opts, questionText = parseOptions(el.text, native)
   if opts['variables'] then opts, questionText = native.parseSource(el.text) end
   warnUnknownOptions(opts, eid)
   warnIgnoredOptions(opts, eid)
@@ -1060,7 +1064,7 @@ local function buildExercise(el, state)
     if #found > 0 then
       if #parsonsSpecs > 0 then fail('math-exercise: an equiv input does not combine with a parsons input in one exercise') end
       if #found > 1 then fail('math-exercise: an exercise has one equiv input (the model answer is the one answer: of the cell)') end
-      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars', 'check-domain', 'decimals'}) do
+      for _, key in ipairs({'variables', 'checker', 'tests', 'givens', 'parsons', 'depends', 'compare', 'forbid-calls', 'reject', 'form', 'tolerance', 'decplaces', 'sigfigs', 'vars', 'check-domain', 'decimals'}) do
         if opts[key] ~= nil then fail('math-exercise: an equiv input does not combine with the option ' .. key .. ':') end
       end
       if opts['pool'] == 'true' then fail('math-exercise: an equiv input does not combine with a pool') end
@@ -1133,7 +1137,9 @@ local function buildExercise(el, state)
   -- that the clear message is the first one (the tests and the variants below would otherwise fail with a confusing one).
   do
     local _, usedKinds = parseVars(opts['vars'] or '', 'math-exercise: ' .. (opts['label'] or eid))
-    if usedKinds ~= '' or trimmed(opts['check-domain']) == 'true' or trimmed(opts['decimals']) == 'exact' then
+    if opts["forbid-calls"] then
+      ctm.checkers.require("math-exercise", "1.3")
+    elseif usedKinds ~= '' or trimmed(opts['check-domain']) == 'true' or trimmed(opts['decimals']) == 'exact' then
       ctm.checkers.require("math-exercise", "1.2")
     end
   end
@@ -1304,6 +1310,7 @@ local function buildExercise(el, state)
              .. ' id="'             .. eid                .. '"'
              .. ' data-label="'     .. attrEsc(label)     .. '"'
              .. ' data-mode="'      .. attrEsc(mode)      .. '"'
+             .. (opts["forbid-calls"] and ' data-forbid-calls="' .. attrEsc(opts["forbid-calls"]) .. '"' or "")
              .. ' data-reject="'    .. attrEsc(reject)    .. '"'
              .. ' data-vars="'      .. attrEsc(vars)      .. '"'
              .. (varKinds ~= "" and (' data-var-kinds="' .. attrEsc(varKinds) .. '"') or "")
@@ -1367,7 +1374,7 @@ local function buildExercise(el, state)
         parameters = record and record.parameters or false,
         derived = record and record.derived or false,
         variantId = record and record.id or false,
-        grading = {mode = mode, reject = reject, tolerance = tolerance,
+        grading = {mode = mode, reject = reject, forbidCalls = opts["forbid-calls"], tolerance = tolerance,
           decplaces = decplaces, sigfigs = sigfigs, form = form, vars = vars,
           -- (left out when not set, so that the revision of an existing exercise does not change)
           varKinds = varKinds ~= "" and varKinds or nil, checkDomain = checkDomain or nil, decimals = decimals == "exact" and "exact" or nil,

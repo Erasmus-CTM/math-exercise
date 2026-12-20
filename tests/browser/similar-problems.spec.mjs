@@ -1578,3 +1578,35 @@ test("givens give the original custom checker its data without variants", async 
   await original.locator(".math-check-btn").first().click();
   await expect(original.locator(".math-feedback-area").first()).toContainText("Correct!");
 });
+
+test("a translated mismatch still retires a restored key", async ({page}) => {
+  const {original} = await open(page);
+  await original.getByRole("button", {name: "Harder", exact: true}).click();
+  const child = original.locator(".math-generated-problem");
+  await expect(child).toHaveCount(1);
+  await page.reload({waitUntil: "domcontentloaded"});
+  await expect(child.locator(".math-generated-label")).toContainText(/unverified/i);
+  await page.evaluate(() => {
+    const check = window.__ctmCheck;
+    window.__ctmCheck = async (name, request) => {
+      if (name.endsWith("compute_key")) throw Error("[ctm:key-mismatch] Ulik fasit");
+      return check(name, request);
+    };
+  });
+  await child.locator(".math-input").fill("3*x^2");
+  await child.locator(".math-check-btn").click();
+  await expect(child.locator(".math-generated-saved")).toContainText("Outdated");
+  await expect(child.locator(".math-check-btn")).toBeDisabled();
+});
+
+for (const code of ["TIMEOUT", "STREAM_INCOMPLETE"]) test("practice questions translate " + code, async ({page}) => {
+  const {original} = await open(page);
+  const message = await page.evaluate(code => {
+    const error = new AIFeedback.FeedbackError(code, "internal timeout");
+    AIFeedback.getGenerationClient = () => ({complete: async () => { throw error; }});
+    return AIFeedback.errorText(error);
+  }, code);
+  await original.getByRole("button", {name: "Harder", exact: true}).click();
+  await expect(original.locator(".math-similar-status")).toContainText(message);
+  await expect(original.locator(".math-similar-status")).not.toContainText("internal timeout");
+});

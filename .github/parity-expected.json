@@ -19,6 +19,16 @@
       "path": "math-exercise/answer-checking-tests.qmd",
       "reason": "The source of the new test page exists only in the head build.",
       "required": false
+    },
+    {
+      "case": "math-exercise/sympy-examples.html#6:sympy-exponential|single|response:4",
+      "reason": "The wrong answer now explains how to write Euler’s number. The score is unchanged.",
+      "required": false
+    },
+    {
+      "case": "math-exercise/sympy-examples.html#9:sympy-derivative|single|response:5",
+      "reason": "The wrong answer now explains the missing multiplication sign. The score is unchanged.",
+      "required": false
     }
   ]
 }

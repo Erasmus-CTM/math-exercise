@@ -75,7 +75,29 @@ def parse_source(source):
         if key in options:
             raise ValueError("duplicate exercise option: " + key)
         index += 1
-        if value == "|" or (key == "tests" and not value):
+        if key == "forbid-calls":
+            if not value:
+                entries = []
+                while index < len(lines) and (item := re.match(r"^#\|\s+-\s+(.+)$", lines[index])):
+                    entries.append(item[1])
+                    index += 1
+                value = ", ".join(entries)
+            if value.startswith("[") and value.endswith("]"):
+                value = value[1:-1]
+            names = []
+            for name in value.split(","):
+                if not name:
+                    continue
+                name = name.strip()
+                if len(name) >= 2 and name[0] in ("'", '"') and name[-1] == name[0]:
+                    name = name[1:-1]
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name):
+                    raise ValueError("forbid-calls needs function names such as diff, integrate.")
+                names.append(name)
+            if not names:
+                continue
+            value = ", ".join(names)
+        elif value == "|" or (key == "tests" and not value):
             block = []
             while index < len(lines):
                 following = lines[index]

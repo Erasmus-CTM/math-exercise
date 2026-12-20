@@ -54,10 +54,11 @@
     if (!session || session.closed) return;
     session.closed = true;
     session.reject(reason);
+    session.controller.abort();
     if (session.py) session.py.terminate(reason);
   }
   function startSession(warmSympy) {
-    var session = {py: null, closed: false};
+    var session = {py: null, closed: false, controller: new AbortController()};
     session.cancelled = new Promise(function (_, reject) { session.reject = reject; });
     session.cancelled.catch(function () {});
     var runtime = globalThis.MathExerciseRuntime;
@@ -68,6 +69,7 @@
       }
       if (session.closed) throw cancelledError();
       return globalThis.CTMWorker.start({
+        signal: session.controller.signal,
         indexURL: runtime.indexURL, publish: false, page: false, pagePackages: false,
         loadTimeout: runtime.loadTimeout,
         background: {optional: warmSympy ? ['sympy'] : []},
@@ -1068,6 +1070,11 @@
       return part ? text.replace('.', part.value) : text;
     } catch (error) { return text; }
   }
+  function answerHint(res) {
+    var text = res.hint === 'euler-e' ? L.hintEulerE :
+      res.hint === 'missing-times' && res.name ? L.hintMissingTimes(res.name) : '';
+    return text ? '<br> <span class="math-fb-note">' + escHtml(text) + '</span>' : '';
+  }
   function domainNote(res) {
     var d = res && res.domain;
     if (!d || !Array.isArray(d.point) || !d.point.length) return '';
@@ -1105,6 +1112,7 @@
         correct:   el.dataset.answer || '',
         vars:      el.dataset.vars   || '',
         mode:      mode || 'equivalent',
+        ...(opts.forbidCalls ? {forbid_calls: opts.forbidCalls} : {}),
         reject:    opts.reject    || '',
         tolerance: opts.tolerance || '',
         decplaces: opts.decplaces || '',
@@ -1379,6 +1387,7 @@
     var checkOpts = {
       generated: cell.dataset.similarGenerated === "true",
       reject:    reject,
+      forbidCalls: cell.dataset.forbidCalls || '',
       tolerance: cell.dataset.tolerance || '',
       decplaces: cell.dataset.decplaces || '',
       sigfigs:   cell.dataset.sigfigs   || '',
@@ -2188,8 +2197,8 @@
           if      (res.status === 'empty')    { parts.push('<div class="math-fb-empty">'  + prefix + L.resEmpty + '</div>'); }
           else if (res.status === 'correct')  { el.classList.add('math-input-ok');    parts.push('<div class="math-fb-ok">&#10003;&nbsp;'  + prefix + L.resCorrect + '</div>'); }
           else if (res.status === 'partial')  { el.classList.add('math-input-partial'); parts.push('<div class="math-fb-partial">' + prefix + L.resPartial(Math.round(res.score * 100)) + '</div>'); }
-          else if (res.status === 'wrong')    { el.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + (cell._similarVerdict ? cell._similarVerdict(L.resWrong) : L.resWrong) + domainNote(res) + '</div>'); }
-          else if (res.status === 'rejected') { el.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + L.resRejected + '</div>'); }
+          else if (res.status === 'wrong')    { el.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + (cell._similarVerdict ? cell._similarVerdict(L.resWrong) : L.resWrong) + domainNote(res) + answerHint(res) + '</div>'); }
+          else if (res.status === 'rejected') { el.classList.add('math-input-wrong'); parts.push('<div class="math-fb-wrong">&#10007;&nbsp;' + prefix + (res.reason === 'forbidden-call' ? escHtml(L.resForbiddenCall(res.call)) : L.resRejected) + '</div>'); }
           else if (res.status === 'not_exact'){ el.classList.add(res.score > 0 ? 'math-input-partial' : 'math-input-wrong'); parts.push('<div class="' + (res.score > 0 ? 'math-fb-partial' : 'math-fb-wrong') + '">' + prefix + L.resNotExact + (res.score > 0 ? ' ' + L.resPartial(Math.round(res.score * 100)) : '') + '</div>'); }
           else if (res.status === 'not_form') { el.classList.add(res.score > 0 ? 'math-input-partial' : 'math-input-wrong'); parts.push('<div class="' + (res.score > 0 ? 'math-fb-partial' : 'math-fb-wrong') + '">' + prefix + L.resNotForm(checkOpts.form) + (res.score > 0 ? ' ' + L.resPartial(Math.round(res.score * 100)) : '') + '</div>'); }
           else                                { el.classList.add('math-input-err');   parts.push('<div class="math-fb-err">&#9888;&nbsp;'    + prefix + friendlyError(res.message) + '</div>'); }
@@ -2547,6 +2556,9 @@
     if (!cells.length && !texts.length) return;
     // Install answer, Check and storage handlers independently of the optional
     // renderer. A slow/broken stylesheet or module must not disable grading.
+    if (document.querySelector('.math-exercise-cell[data-mode="equiv"]')) {
+      await globalThis.MathExerciseRuntime.whenCheckers();
+    }
     var setupErrors = [];
     cells.forEach(function (cell) {
       try { setupCell(cell); }

@@ -189,3 +189,21 @@ test('a Stop note offered after an edit during the check goes with the abandoned
   assert.equal(restarts, 0);
   p.dom.window.close();
 });
+
+test('Stop aborts the underlying worker during startup', async t => {
+  const p = loadPage(CELL('cell', 'equivalent', []), {lang:'en'}, w => { w.__mathExerciseSlowCheckMs = 10; });
+  t.after(() => p.dom.window.close());
+  let signal;
+  p.window.CTMWorker.start = options => new Promise((resolve, reject) => {
+    signal = options.signal;
+    signal.addEventListener('abort', () => reject(signal.reason), {once:true});
+  });
+  const cell = prep(p, 'cell', 'equivalent');
+  p.api.setupCell(cell);
+  cell.querySelector('.math-input').value = '2';
+  cell.querySelector('.math-check-btn').click();
+  assert.ok(await until(() => signal));
+  assert.equal(signal.aborted, false);
+  p.api.stopNormal();
+  assert.equal(signal.aborted, true);
+});

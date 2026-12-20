@@ -3,6 +3,30 @@
 local M = {}
 local function trim(value) return value:match('^%s*(.-)%s*$') end
 
+function M.forbidCalls(v, source, i)
+  if v == "" then
+    local entries = {}
+    while i <= #source do
+      local entry = source[i]:match("^#|%s+%-%s+(.+)$")
+      if not entry then break end
+      entries[#entries + 1] = entry
+      i = i + 1
+    end
+    v = table.concat(entries, ", ")
+  end
+  v = v:match("^%[(.*)%]$") or v
+  local names = {}
+  for name in v:gmatch("[^,]+") do
+    name = name:match("^%s*(.-)%s*$")
+    name = name:match([[^"(.*)"$]]) or name:match("^'(.*)'$") or name
+    if not name:match("^[%a_][%w_]*$") then
+      error("math-exercise: forbid-calls needs function names such as diff, integrate.")
+    end
+    names[#names + 1] = name
+  end
+  return table.concat(names, ", "), i
+end
+
 function M.parseSource(raw)
   raw = raw:gsub('\r\n','\n'):gsub('\r','\n')
   local lines, opts, index = {}, {}, 1
@@ -12,7 +36,10 @@ function M.parseSource(raw)
     if not key then break end
     assert(opts[key] == nil, 'Duplicate exercise option: ' .. key)
     index = index + 1
-    if value == '|' or (key == 'tests' and value == '') then
+    if key == 'forbid-calls' then
+      value, index = M.forbidCalls(value, lines, index)
+      if value == '' then value = nil end
+    elseif value == '|' or (key == 'tests' and value == '') then
       local block = {}
       while index <= #lines do
         local line = lines[index]

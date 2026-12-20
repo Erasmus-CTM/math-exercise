@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Teachers can ask students to differentiate or integrate by hand with `forbid-calls`. Wrong answers can now explain a missing multiplication sign or how to write Euler’s number.
+- Stop also cancels Python while it loads. Reasoning exercises wait for their checker, and practice questions explain interrupted replies in the page language.
+- Example source keeps backslashes in option values. This version needs ctm-libs interface 5.
+
 - A failed Python startup is reported as a loading problem. Students can check again once the file is available.
 - After changing the choices in a template, authors can review new proposals even if none of the previous choices still work. Exact and domain checks keep the original form of the key.
 - **Review existing custom variants again.** A custom checker can read variables that the student never sees. The saved approval now covers their values and types. The earlier decisions remain in the history.
