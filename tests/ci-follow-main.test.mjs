@@ -44,15 +44,8 @@ test('every Erasmus-CTM checkout follows main unless a review ref or an input na
 
 test('JSXGraph stays pinned to a commit', () => {
   for (const path of ['.github/actions/quarto-dependencies/action.yml', '.github/workflows/parity.yml']) {
-    assert.match(read(path), /JSXGRAPH: .*\|\| '5c68cfd0ba9696bc733e30ed9652d9a2b4c4d073'/, path);
+    assert.match(read(path), /JSXGRAPH: .*\|\| '7a6cc3580b95a7bfc672ee87c03e98ff172a1c3a'/, path);
   }
-});
-
-test('the example site uses the matching JSXGraph core and stylesheet', () => {
-  const config = read('_quarto.yml');
-  const base = 'https://cdn.jsdelivr.net/npm/jsxgraph@1.14.4/distrib/';
-  assert.ok(config.includes('src_jxg: ' + base + 'jsxgraphcore.js'));
-  assert.ok(config.includes('src_css: ' + base + 'jsxgraph.css'));
 });
 
 test('each run logs the dependency commits it resolved', () => {

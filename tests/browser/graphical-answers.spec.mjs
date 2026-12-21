@@ -9,6 +9,7 @@ async function exercise(page, url, label) {
   await iframe.scrollIntoViewIfNeeded();
   const frame = await (await iframe.elementHandle()).contentFrame();
   await frame.waitForFunction(() => window.JXG && Object.values(JXG.boards).some(b => b.containerObj?.clientWidth > 0));
+  expect(await frame.evaluate(() => JXG.version)).toBe('1.14.4');
   return {cell, frame, iframe};
 }
 
