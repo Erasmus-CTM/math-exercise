@@ -26,7 +26,7 @@ inputs:
     description: Erasmus-CTM/ctm-stack commit (default the review ref, else main)
     default: ''
   jsxgraph-ref:
-    description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the commit CTM Assessment ships, 5cd0d1eeb85817922a75155aef135bec4c243a55)
+    description: jsxgraph/jsxgraph-quarto tag, branch or full commit (default the review ref, else the commit bundling JSXGraph 1.14.4, 5c68cfd0ba9696bc733e30ed9652d9a2b4c4d073)
     default: ''
 outputs:
   ctm-libs:
@@ -71,7 +71,7 @@ runs:
         LIBS: ${{ inputs.ctm-libs-ref || steps.review.outputs['ctm-libs'] || 'main' }}
         CHECKERS: ${{ inputs.ctm-checkers-ref || steps.review.outputs['ctm-checkers'] || 'main' }}
         STACK: ${{ inputs.ctm-stack-ref || steps.review.outputs['ctm-stack'] || 'main' }}
-        JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || '5cd0d1eeb85817922a75155aef135bec4c243a55' }}
+        JSXGRAPH: ${{ inputs.jsxgraph-ref || steps.review.outputs['jsxgraph'] || '5c68cfd0ba9696bc733e30ed9652d9a2b4c4d073' }}
       run: |
         { echo "ctm-libs=$LIBS"; echo "ctm-checkers=$CHECKERS"; echo "ctm-stack=$STACK"; echo "jsxgraph=$JSXGRAPH"; } >> "$GITHUB_OUTPUT"
         echo "ctm-libs $LIBS, ctm-checkers $CHECKERS, ctm-stack $STACK, JSXGraph $JSXGRAPH"

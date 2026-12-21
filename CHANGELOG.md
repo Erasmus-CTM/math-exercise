@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The example site uses JSXGraph 1.14.4 for both the board script and its stylesheet.
+
 - Teachers can ask students to differentiate or integrate by hand with `forbid-calls`. Wrong answers can now explain a missing multiplication sign or how to write Euler’s number.
 - Stop also cancels Python while it loads. Reasoning exercises wait for their checker, and practice questions explain interrupted replies in the page language.
 - Example source keeps backslashes in option values. This version needs ctm-libs interface 5.

@@ -54,6 +54,11 @@ website:
       - href: https://github.com/Erasmus-CTM/math-exercise
         text: GitHub
 
+# Match the 1.14.4 files bundled by jsxgraph-quarto. Its CDN defaults still use 1.14.3.
+jsxgraph:
+  src_jxg: https://cdn.jsdelivr.net/npm/jsxgraph@1.14.4/distrib/jsxgraphcore.js
+  src_css: https://cdn.jsdelivr.net/npm/jsxgraph@1.14.4/distrib/jsxgraph.css
+
 format:
   html:
     toc: true
