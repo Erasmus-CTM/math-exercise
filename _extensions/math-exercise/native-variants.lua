@@ -87,7 +87,7 @@ local function solutionHtml(source)
   return pandoc.write(document, 'html', {html_math_method='mathjax',wrap_text='none'}):gsub('\n',' ')
 end
 
-function M.generate(raw, question, opts, ctm, language)
+function M.generate(raw, question, opts, ctm, language, printedApproval)
   assert(ctm.variants and ctm.variants.approval and ctm.variants.renderMode,
     'math-exercise variants need the shared authoring settings. Update CTM Assessment.')
   local label = opts.label
@@ -95,6 +95,8 @@ function M.generate(raw, question, opts, ctm, language)
   local file = quarto.doc.input_file
   local project = quarto.project.directory or pandoc.path.directory(file)
   local approval, renderMode = ctm.variants.approval(), ctm.variants.renderMode()
+  -- Outside web pages ctm.variants knows CTM_VARIANTS only, and the caller read the setting.
+  if printedApproval and (os.getenv('CTM_VARIANTS') or '') == '' then approval = printedApproval end
   local reviewCandidate = os.getenv('CTM_VARIANTS_REVIEW_CANDIDATE')
   local reviewLanguage = os.getenv('CTM_VARIANTS_REVIEW_LANGUAGE')
   local reviewCatalog = os.getenv('CTM_VARIANTS_REVIEW_CATALOG')

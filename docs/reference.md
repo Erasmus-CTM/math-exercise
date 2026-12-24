@@ -15,8 +15,9 @@ Question text with an input field: _[correct_answer]
 
 Give every option in a `#|` line at the top of the block. Anything else on the opening line
 (an `#id`, other classes, `key=value`) is ignored: it sets no option and gives the exercise no
-anchor. The older opening ```` ```{math-exercise} ```` still works on Quarto 1.8; see
-[installation](installation.md) for newer Quarto.
+anchor on the web page. To link to an exercise, use its label: `[Task 1](#my-task-question)`.
+The older opening ```` ```{math-exercise} ```` still works on Quarto 1.8, but only without
+anything else on the line; see [installation](installation.md) for newer Quarto.
 
 ---
 
@@ -214,6 +215,31 @@ page that sets `lang` keeps the project's `feedback` and `stop-after`.
 `ctm-assessment: {lang: nb, stop-after: 30}` sets the language and Stop time
 of every CTM Assessment component at once; `math-exercise:` overrides them
 for this component.
+
+---
+
+## PDF, Word and other files
+
+A format without the page's scripts (PDF, Word, EPUB, Markdown, a notebook)
+prints the question with room to write. The answers, the checker and the
+options of the cell are left out.
+
+| In the exercise | On paper |
+|---|---|
+| `_[ ]`, `__[ ]`, `___[ ]` | a short line, a longer line, several lines |
+| `vec[ ]`, `mat[ ]` | an empty vector or matrix of the same size |
+| `mat{ }` | a line; the size is not given away |
+| `initial-values` | the starting answer before the line; the rows of a matrix are separated by semicolons |
+| `.parsons` | the items, with a line for the number of each step; an empty table for a grouping or a matching (its columns are always across the top) |
+| `.equiv` | the first lines, then empty lines |
+| `pool: true` | the first question of the pool |
+| `variables` | the first variant, with the same approval as on the web page; a book needs that setting in `_quarto.yml`, not in a chapter |
+
+The items of a `.parsons` input are printed in the order in which you wrote
+them, as on the web page. So do not write them in the right order.
+
+Quarto prints a `.solution` block as well. To keep it out of these files, put
+it in `::: {.content-visible when-format="html"}`.
 
 ---
 

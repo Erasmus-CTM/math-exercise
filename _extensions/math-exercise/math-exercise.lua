@@ -9,6 +9,8 @@ local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercis
 -- Quarto replaces the global error() with a logger that lets the render
 -- continue; authoring errors must stop the render, so fail through assert.
 local function fail(message) assert(false, message) end
+-- A web page or slides, where the scripts run. Every other format gets the printed question (printExercise).
+local function onPage() return quarto.doc.is_format("html:js") end
 -- The model answers of the equivalence reasoning cells of the page, checked once at the end of the document (equivFinish): the Maxima runtime starts once
 -- for all of them, not once for each cell.
 local equivPending = {node = nil, script = nil, bundle = nil, runtime = nil, cells = {}}
@@ -861,7 +863,7 @@ local function nameFields(html, fieldIds, structuralLabels, fieldLabels, answers
 end
 
 -- With `blank`, every marker becomes "…" (an exercise shown as text, without
--- answer fields). With `isHtml` the text is a generated variant's question,
+-- answer fields), or what the function `blank(head, content)` returns as HTML. With `isHtml` the text is a generated variant's question,
 -- which Pandoc has already rendered: its prose stays as it is, as in
 -- renderTaskText(..., questionIsHtml) in math-exercise.js.
 local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtml, fieldLabels)
@@ -889,7 +891,8 @@ local function processMarkers(text, exerciseId, vars, vecdir, mode, blank, isHtm
     local brace = dynamicMatrixHead and text:sub(position + #dynamicMatrixHead - 1):match("^%b{}")
 
     if (bracket or brace) and blank then
-      table.insert(prose, "…")
+      if blank == true then table.insert(prose, "…")
+      else flush(); table.insert(output, blank(head, (bracket or brace):sub(2, -2))) end
       position = position + #head - 1 + #(bracket or brace)
     elseif bracket or brace then
       local balanced = bracket or brace
@@ -1005,6 +1008,192 @@ end
 local function isExerciseBlock(b)
   return b.classes:includes("math-exercise") or b.classes:includes("{math-exercise}")
 end
+
+-- PDF, Word, EPUB and other formats: the question with room to write. The options, the answers and the checker stay out.
+-- The page's own reader (processMarkers) reads the text, so both show the same words and formulas.
+local function printExercise(el, meta)
+  local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
+  local opts, question = parseOptions(el.text, native)
+  local notice
+  if opts['variables'] then
+    opts, question = native.parseSource(el.text)
+    -- ctm.settings reads the settings for web pages only.
+    local function setting(section, key)
+      local value = type(meta[section]) == 'table' and meta[section][key]
+      return value and (type(value) == 'boolean' and tostring(value) or pandoc.utils.type(value) == 'table' and value or pandoc.utils.stringify(value))
+    end
+    local own = setting('math-exercise', 'lang') or setting('ctm-assessment', 'lang')
+    local language = own and ctm.locale.language('math-exercise', own) or ctm.locale.resolve('math-exercise')
+    local variants = setting('ctm-assessment', 'variants')
+    local approval = type(variants) == 'table' and variants.approval and pandoc.utils.stringify(variants.approval)
+    local built, generated = pcall(native.generate, el.text, question, opts, ctm, language, approval)
+    if not built then
+      fail(tostring(generated) .. (meta.book and '\nIn a book, set `ctm-assessment: {variants: {approval: ...}}` in _quarto.yml: PDF, Word and EPUB files do not read it from a chapter.' or ''))
+    end
+    question = generated.variants[1].question
+    if generated.renderMode == 'review' or generated.unapproved then
+      notice = ctm.locale.text('math-exercise', generated.renderMode == 'review' and 'variantReview' or 'variantUnapproved', language)
+    end
+  elseif opts['pool'] == 'true' then
+    question = splitTasks(question)[1] or ''
+  end
+  -- An option that parseOptions could not read (a YAML list, a checker with an empty line) can hold the answer.
+  local kept, dropped = {}, false
+  for text in (question .. "\n"):gmatch("([^\n]*)\n") do
+    if text:match("^%s*#|") then dropped = true else kept[#kept + 1] = text end
+  end
+  if dropped then
+    question = table.concat(kept, "\n")
+    local unnamed = "an exercise without a label"
+    quarto.log.warning("math-exercise: " .. (opts['label'] or unnamed) .. ": a line that starts with `#|` is not an option and is not printed.")
+  end
+
+  local function line(length) return pandoc.Str(("_"):rep(length)) end
+  -- In two parts, so that it wraps in a narrow column.
+  local function writingLine() return pandoc.Para({line(25), pandoc.Space(), line(25)}) end
+  local function matrix(rows, columns)
+    -- LaTeX's bmatrix has at most 10 columns.
+    local wide = columns > 10
+    local row = ((wide and "\\underline{\\quad} & " or "\\underline{\\quad\\quad\\quad} & ")):rep(columns):sub(1, -4)
+    local open, close = "\\begin{bmatrix} ", " \\end{bmatrix}"
+    if wide then open, close = "\\left[\\begin{array}{" .. ("c"):rep(columns) .. "} ", " \\end{array}\\right]" end
+    return pandoc.Math("InlineMath", open .. row .. (" \\\\[1ex] " .. row):rep(rows - 1) .. close)
+  end
+  local starts = opts['initial-values'] and quarto.json.decode(opts['initial-values']) or {}
+  local blanks, fields = {}, 0
+  local function blank(head, content)
+    local room, count, width = nil, 1, nil
+    if head:match("^_") then
+      -- One line for a short answer, and three that can wrap for a long one.
+      room = #head > 3 and {line(25), pandoc.Space(), line(25), pandoc.Space(), line(25)} or {line(#head == 3 and 20 or 10)}
+    elseif head == "mat{" then
+      -- Its size can be part of the answer, so only a starting matrix shows it.
+      local spec = parseDynamicMatrixSpec(content)
+      room, count, width = {line(20)}, spec.rows.initial * spec.cols.initial, spec.cols.initial
+    else
+      local rows = head == "mat[" and splitTop(content, ";") or {content}
+      local columns = #splitTop(rows[1], ",")
+      count, width = #rows * columns, columns
+      if head == "vec[" and opts['vecdir'] ~= "row" then room, width = {matrix(columns, 1)}, nil else room = {matrix(#rows, columns)} end
+    end
+    local given, any = {}, false
+    for index = 1, count do
+      local start = starts[fields + index] or ""
+      any = any or start ~= ""
+      given[index] = (start ~= "" and start or "…") .. (index == count and "" or width and index % width == 0 and "; " or ", ")
+    end
+    if any then room = {pandoc.Code(table.concat(given)), pandoc.Space(), table.unpack(room)} end
+    fields = fields + count
+    blanks[#blanks + 1] = room
+    return '<span class="math-blank">' .. #blanks .. '</span>'
+  end
+  local function read(text)
+    text = trimmed(text)
+    if not text or text == "" then return pandoc.Blocks({}) end
+    local html = processMarkers(text, "", "", "", "", blank)
+      :gsub('(">%d+</span>)(<span class="math%-blank)', "%1 %2"):gsub("\n%s*\n", "</p><p>"):gsub("\n", "<br>")
+    return pandoc.read("<p>" .. html .. "</p>", "html+tex_math_single_backslash").blocks:walk({
+      Span = function(span)
+        if span.classes:includes("math-blank") then return blanks[tonumber(pandoc.utils.stringify(span))] end
+        return span.content
+      end,
+      Inlines = function(inlines)
+        -- A formula on its own line already breaks the line.
+        local function display(inline) return inline and inline.t == "Math" and inline.mathtype == "DisplayMath" end
+        local out = pandoc.Inlines({})
+        for index, inline in ipairs(inlines) do
+          local broken = inline.t == "LineBreak" and (display(inlines[index - 1]) or display(inlines[index + 1]))
+          out:insert(broken and pandoc.SoftBreak() or inline)
+        end
+        return out
+      end,
+    })
+  end
+  local function inlines(text) return pandoc.utils.blocks_to_inlines(read(text)) end
+
+  local out = pandoc.Blocks({})
+  if notice then out:insert(pandoc.Para({pandoc.Strong({pandoc.Str(notice)})})) end
+  if opts['caption'] then out:insert(pandoc.Para({pandoc.Strong(inlines(opts['caption']))})) end
+  local function withInputs(module, cell, printed)
+    if not module.present(question) then return false end
+    local text, specs = module.extract(question, cell)
+    if #specs == 0 then return false end
+    for before, index in (text .. module.MARK_OPEN .. "0" .. module.MARK_CLOSE):gmatch("(.-)" .. module.MARK_OPEN .. "(%d+)" .. module.MARK_CLOSE) do
+      out:extend(read(before))
+      if index ~= "0" then printed(specs[tonumber(index)]) end
+    end
+    return true
+  end
+  local parsons, equiv = dofile(quarto.utils.resolve_path('parsons.lua')), dofile(quarto.utils.resolve_path('equiv.lua'))
+  local cell = {answer = opts['answer'], depends = opts['depends'], compare = opts['compare']}
+  local done = withInputs(parsons, cell, function(spec)
+    local numbered = not spec.columns and not spec.clone
+    local items = {}
+    for _, item in ipairs(spec.items) do
+      local content = inlines(item.text)
+      if numbered then content = pandoc.Inlines({line(4), pandoc.Space()}) .. content end
+      items[#items + 1] = {pandoc.Plain(content)}
+    end
+    local function heading(text) if text then out:insert(pandoc.Para({pandoc.Strong(inlines(text))})) end end
+    if numbered then heading(spec.headers and spec.headers[1]) end
+    heading(spec["available-header"])
+    out:insert(pandoc.BulletList(items))
+    if spec.columns then
+      -- An empty table: a matching has its rows, a grouping one for each item.
+      local first = spec.index and 1 or 0
+      local headers, aligns, widths, rows = {}, {}, {}, {}
+      if spec.index then headers[1] = read(spec.index[1]) end
+      for column = 1, spec.columns do headers[first + column] = read(spec.headers and spec.headers[column] or tostring(column)) end
+      for column = 1, first + spec.columns do aligns[column], widths[column] = "AlignDefault", 1 / (first + spec.columns) end
+      for row = 1, spec.rows or #spec.items do
+        rows[row] = {}
+        if spec.index then rows[row][1] = read(spec.index[row + 1]) end
+        for column = 1, spec.columns do rows[row][first + column] = {pandoc.Plain({line(first + spec.columns > 5 and 4 or 10)})} end
+      end
+      out:insert(pandoc.utils.from_simple_table(pandoc.SimpleTable({}, aligns, widths, headers, rows)))
+    elseif spec.clone then
+      heading(spec.headers and spec.headers[1])
+      out:insert(writingLine())
+    end
+  end) or withInputs(equiv, cell, function(spec)
+    for _, given in ipairs(spec.initial) do out:insert(pandoc.Para({pandoc.Code(given)})) end
+    for _ = 1, 4 do out:insert(writingLine()) end
+  end)
+  if not done then out:extend(read(question)) end
+  if quarto.doc.is_format("latex") then
+    -- The web page's formulas may be bare environments. In LaTeX most of them are no part of a formula.
+    local own = {align = true, alignat = true, flalign = true, gather = true, multline = true, equation = true, eqnarray = true}
+    out = out:walk({Math = function(math)
+      if own[math.text:match("^%s*\\begin{(%a+)%*?}") or ""] then return pandoc.RawInline("latex", trimmed(math.text)) end
+      math.text = math.text:gsub("{split}", "{aligned}")
+      return math
+    end})
+  end
+  if quarto.doc.is_format("pptx") then return out end   -- Pandoc loses a table in a Div on a slide.
+  -- Quarto reads a Div with one of these ids as a theorem or a listing, and stops.
+  local function anchored(blocks, id)
+    if (" thm lem cor prp cnj def exm exr lst "):find(" " .. (id:match("^(%a+)%-") or "?") .. " ", 1, true) then id = "" end
+    return pandoc.Div(blocks, pandoc.Attr(id))
+  end
+  -- The id that the question has on the web page. In LaTeX the inner Div also keeps the paragraphs apart in a layout cell.
+  if opts['label'] or quarto.doc.is_format("latex") then out = pandoc.Blocks({anchored(out, opts['label'] and opts['label'] .. "-question" or "")}) end
+  return anchored(out, el.identifier)
+end
+
+-- An opening line with more than the older form allows, such as ```{math-exercise #first}, is no exercise for Quarto: the block would be shown with
+-- its answers. Quarto reads some of these as a code block with that text as its class, others as inline code.
+local function stopOnOpening(opening)
+  if opening ~= "{math-exercise}" and opening:match("^{%s*%.?math%-exercise%f[^%w%-]") then
+    fail("math-exercise: the opening line `" .. opening .. "` is not an exercise, and the block would be shown with its answers. "
+      .. "Write `{.math-exercise}`; an id, other classes and attributes go after it: `{.math-exercise #my-id .my-class key=\"value\"}`.")
+  end
+end
+local checkOpenings = {
+  CodeBlock = function(b) for _, class in ipairs(b.classes) do stopOnOpening(class) end end,
+  Code = function(code)
+    if code.text:match("^{[^}]*}.*[%[|]") then stopOnOpening(code.text:match("^{[^}]*}")) end
+  end,
+}
 
 local function buildExercise(el, state)
   ensureSetup()
@@ -1491,7 +1680,7 @@ end
 -- unsupported languages fall back to English instead of failing the render.
 ----
 local function Meta(meta)
-  if not quarto.doc.is_format("html") then return meta end
+  if not onPage() then return meta end
   lang = ctm.locale.resolve("math-exercise")
 
   -- math-exercise.js reads this to pick its language. stop-after:
@@ -1553,7 +1742,7 @@ end
 -- First pass: read the page's settings, stop if the page uses JSXGraph
 -- without the extension, and decide whether the page needs AI feedback.
 local function preparePage(doc)
-  if not quarto.doc.is_format("html") then return doc end
+  if not onPage() then return doc end
   local exercises = false
   doc.blocks:walk({ CodeBlock = function(b) if isExerciseBlock(b) then exercises = true end end })
   -- A partial/older API3 library must name the missing capability before a
@@ -1605,7 +1794,11 @@ local function equivFinish(doc)
 end
 
 local function Pandoc(doc)
-  if not quarto.doc.is_format("html") then return doc end
+  if not onPage() then
+    ctm.settings.load(doc.meta)
+    doc.blocks = doc.blocks:walk({CodeBlock = function(b) if isExerciseBlock(b) then return printExercise(b, doc.meta) end end})
+    return doc
+  end
   if feedbackForPage then doc = ctm.feedback.prepare(doc) end
   doc.meta = Meta(doc.meta)
   local ids = {}
@@ -1633,15 +1826,16 @@ local function Pandoc(doc)
 end
 
 return {
+  checkOpenings,
   { Pandoc = preparePage },
   { Pandoc = function(doc)
-      if quarto.doc.is_format("html") and ctm.progress and ctm.progress.prepare then
+      if onPage() and ctm.progress and ctm.progress.prepare then
         return ctm.progress.prepare(doc)
       end
       return doc
     end },
   { Callout = function(c)
-      if feedbackForPage and quarto.doc.is_format("html") then
+      if feedbackForPage and onPage() then
         return ctm.feedback.markCallout(c)
       end
       return c
@@ -1649,7 +1843,7 @@ return {
   { Pandoc = Pandoc },
   { Pandoc = equivFinish },
   { Pandoc = function(doc)
-      if quarto.doc.is_format("html") and ctm.ui and ctm.ui.finalize then
+      if onPage() and ctm.ui and ctm.ui.finalize then
         return ctm.ui.finalize(doc)
       end
       return doc
