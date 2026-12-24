@@ -1050,6 +1050,10 @@ local function printExercise(el, meta)
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
   local opts, question = parseOptions(el.text, native)
   local notice
+  -- The warnings about misspelt settings and options, as on a web page.
+  printSetting(meta, 'ctm-assessment', 'strict')
+  local unnamed = "an exercise without a label"
+  warnUnknownOptions(opts, unnamed)
   if opts['variables'] then
     opts, question = native.parseSource(el.text)
     local own = printSetting(meta, 'math-exercise', 'lang') or printSetting(meta, 'ctm-assessment', 'lang')
@@ -1073,8 +1077,6 @@ local function printExercise(el, meta)
   end
   if dropped then
     question = table.concat(kept, "\n")
-    printSetting(meta, 'ctm-assessment', 'strict')
-    local unnamed = "an exercise without a label"
     quarto.log.warning("math-exercise: " .. (opts['label'] or unnamed) .. ": a line that starts with `#|` is not an option and is not printed.")
   end
 

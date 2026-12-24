@@ -33,8 +33,8 @@ function project(run) {
   install(dir);
   return Promise.resolve(run(dir)).finally(() => rmSync(dir, { recursive: true, force: true }));
 }
-function render(dir, name, format, text, front = [], env = renderEnv) {
-  writeFileSync(join(dir, name + '.qmd'), ['---', 'title: Page', 'filters: [math-exercise]', ...front, '---', '', text, ''].join('\n'));
+function render(dir, name, format, text, front = [], env = renderEnv, filters = '[math-exercise]') {
+  writeFileSync(join(dir, name + '.qmd'), ['---', 'title: Page', 'filters: ' + filters, ...front, '---', '', text, ''].join('\n'));
   return new Promise(resolve => {
     const child = spawn(quarto, ['render', name + '.qmd', '--to', format], { cwd: dir, env, timeout: 120000 });
     let log = '';
@@ -132,4 +132,15 @@ test('a page that sets one key keeps the approval that the project sets', { skip
   const misspelt = await render(dir, 'key', 'gfm', generated, [], { ...renderEnv, CTM_VARIANTS: '' });
   assert.notEqual(misspelt.status, 0);
   assert.match(misspelt.log, /variants\.approval must be required, optional or agent/);
+}));
+
+test('a misspelt setting or option gives the warnings of a web page, and stops a strict render', { skip }, () => project(async dir => {
+  const text = cell(['#| label: one', '#| hnt: Think.', 'What is $6\\cdot7$? _[42]']);
+  const loose = await render(dir, 'loose', 'gfm', text, ['math-exercise:', '  feedbak: false']);
+  assert.equal(loose.status, 0, loose.log);
+  assert.match(loose.log, /unknown option feedbak/);
+  assert.match(loose.log, /math-exercise: one: `#\| hnt` is not an option of math-exercise/);
+  const strict = await render(dir, 'strict', 'gfm', text, ['ctm-assessment:', '  strict: true'], renderEnv, '[math-exercise, _extensions/ctm-libs/ctm-libs-end.lua]');
+  assert.notEqual(strict.status, 0, strict.log);
+  assert.match(strict.log, /strict: true stops the render/);
 }));
