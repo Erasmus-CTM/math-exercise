@@ -43,7 +43,9 @@ test('every Erasmus-CTM checkout follows main unless a review ref or an input na
 });
 
 test('JSXGraph stays pinned to a commit', () => {
-  assert.match(read('.github/actions/quarto-dependencies/action.yml'), /'5cd0d1eeb85817922a75155aef135bec4c243a55'/);
+  for (const path of ['.github/actions/quarto-dependencies/action.yml', '.github/workflows/parity.yml']) {
+    assert.match(read(path), /JSXGRAPH: .*\|\| '7a6cc3580b95a7bfc672ee87c03e98ff172a1c3a'/, path);
+  }
 });
 
 test('each run logs the dependency commits it resolved', () => {

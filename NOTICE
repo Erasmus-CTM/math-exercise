@@ -26,7 +26,7 @@ Derived files: none. The following name another project and take no file from it
   coatless-quarto/pyodide) and reuse its Pyodide instance when the page has one; they
   take no file from either.
 - The {jsxgraph} figures use jsxgraph/jsxgraph-quarto (installed by CI, commit
-  5cd0d1eeb85817922a75155aef135bec4c243a55 in .github/actions/quarto-dependencies);
+  7a6cc3580b95a7bfc672ee87c03e98ff172a1c3a in .github/actions/quarto-dependencies);
   it is not stored here and keeps its own licence.
 
 The examples (_includes/, *.qmd) are written by the CTM team under the project licence.
