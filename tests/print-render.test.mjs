@@ -33,8 +33,8 @@ function project(run) {
   install(dir);
   return Promise.resolve(run(dir)).finally(() => rmSync(dir, { recursive: true, force: true }));
 }
-function render(dir, name, format, text, front = [], env = renderEnv) {
-  writeFileSync(join(dir, name + '.qmd'), ['---', 'title: Page', 'filters: [math-exercise]', ...front, '---', '', text, ''].join('\n'));
+function render(dir, name, format, text, front = [], env = renderEnv, filters = '[math-exercise]') {
+  writeFileSync(join(dir, name + '.qmd'), ['---', 'title: Page', 'filters: ' + filters, ...front, '---', '', text, ''].join('\n'));
   return new Promise(resolve => {
     const child = spawn(quarto, ['render', name + '.qmd', '--to', format], { cwd: dir, env, timeout: 120000 });
     let log = '';
@@ -107,17 +107,40 @@ test('an opening line that is no exercise stops the render instead of showing th
   assert.equal(fine.status, 0, fine.log);
 }));
 
+const generated = cell(['#| label: generated', '#| variables: |', '#|   a = pick([2, 4])', '#| field-labels: Answer', '#| note: a={#a#}',
+  'Find $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET', '#| lang: nb', 'Finn $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET']);
 test('a generated exercise prints its first variant, in the language and with the approval of the page', { skip }, () => project(async dir => {
-  const text = cell(['#| label: generated', '#| variables: |', '#|   a = pick([2, 4])', '#| field-labels: Answer', '#| note: a={#a#}',
-    'Find $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET', '#| lang: nb', 'Finn $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET']);
   const front = approval => ['lang: nb', 'ctm-assessment: {variants: {approval: ' + approval + '}}'];
   const env = { ...renderEnv, CTM_VARIANTS: '' };
-  const printed = await render(dir, 'optional', 'gfm', text, front('optional'), env);
+  const printed = await render(dir, 'optional', 'gfm', generated, front('optional'), env);
   assert.equal(printed.status, 0, printed.log);
   const page = readFileSync(join(dir, 'optional.md'), 'utf8');
   assert.match(page, /\*\*[^*]+\*\*\s+Finn/);
   assert.match(page, /Finn \$1 \+ \{?[24]\}?\$: (\\_){10}/);
   assert.doesNotMatch(page, /SECRET|\{@|variables/);
-  const refused = await render(dir, 'required', 'gfm', text, front('required'), env);
+  const refused = await render(dir, 'required', 'gfm', generated, front('required'), env);
   assert.notEqual(refused.status, 0);
+}));
+
+test('a page that sets one key keeps the approval that the project sets', { skip }, () => project(async dir => {
+  // In Quarto's metadata the page's `ctm-assessment:` replaces the project's.
+  writeFileSync(join(dir, '_quarto.yml'), 'ctm-assessment: {variants: {approval: optional}}\n');
+  const result = await render(dir, 'key', 'gfm', generated, ['ctm-assessment: {lang: de}'], { ...renderEnv, CTM_VARIANTS: '' });
+  assert.equal(result.status, 0, result.log);
+  assert.match(readFileSync(join(dir, 'key.md'), 'utf8'), /Find|Finn/);
+  writeFileSync(join(dir, '_quarto.yml'), 'ctm-assessment: {variants: {approval: optionel}}\n');
+  const misspelt = await render(dir, 'key', 'gfm', generated, [], { ...renderEnv, CTM_VARIANTS: '' });
+  assert.notEqual(misspelt.status, 0);
+  assert.match(misspelt.log, /variants\.approval must be required, optional or agent/);
+}));
+
+test('a misspelt setting or option gives the warnings of a web page, and stops a strict render', { skip }, () => project(async dir => {
+  const text = cell(['#| label: one', '#| hnt: Think.', 'What is $6\\cdot7$? _[42]']);
+  const loose = await render(dir, 'loose', 'gfm', text, ['math-exercise:', '  feedbak: false']);
+  assert.equal(loose.status, 0, loose.log);
+  assert.match(loose.log, /unknown option feedbak/);
+  assert.match(loose.log, /math-exercise: one: `#\| hnt` is not an option of math-exercise/);
+  const strict = await render(dir, 'strict', 'gfm', text, ['ctm-assessment:', '  strict: true'], renderEnv, '[math-exercise, _extensions/ctm-libs/ctm-libs-end.lua]');
+  assert.notEqual(strict.status, 0, strict.log);
+  assert.match(strict.log, /strict: true stops the render/);
 }));

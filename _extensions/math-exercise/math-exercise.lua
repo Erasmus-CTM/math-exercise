@@ -1009,23 +1009,56 @@ local function isExerciseBlock(b)
   return b.classes:includes("math-exercise") or b.classes:includes("{math-exercise}")
 end
 
+-- ctm.settings reads the settings for web pages only. For the other formats its reader is run here: in the metadata, a page that sets one key of a
+-- section has lost the project's other keys.
+local printSettings
+local function printSetting(meta, section, key)
+  if not printSettings then
+    printSettings = {}
+    local sections = {'math-exercise', 'ctm-assessment'}
+    local function plain(value)
+      local kind = pandoc.utils.type(value)
+      if kind ~= 'table' and kind ~= 'List' then return kind == 'boolean' and value or pandoc.utils.stringify(value) end
+      local out = {}
+      for name, item in pairs(value) do out[name] = plain(item) end
+      return out
+    end
+    local own = {}
+    for _, name in ipairs(sections) do if meta[name] ~= nil then own[name] = plain(meta[name]) end end
+    if next(own) then
+      local cli = quarto.config and quarto.config.cli_path and quarto.config.cli_path() or 'quarto'
+      -- On stdin, as ctm-libs does it: other users can see a command line.
+      local read, output = pcall(pandoc.pipe, cli, {'run', ctm.path('read-settings.ts')}, quarto.json.encode({projectDirectory = quarto.project.directory,
+        inputFile = quarto.doc.input_file, profiles = quarto.project.profile, sections = sections, documentMeta = own, assetsMeta = {}}))
+      if not read then fail('the settings reader failed: ' .. tostring(output)) end
+      local result = quarto.json.decode((output:gsub('%s+$', '')))
+      printSettings = result.settings or {}
+      -- `strict: true` turns every warning into a stop, in these formats as on a web page.
+      local strict = printSettings['ctm-assessment'] and printSettings['ctm-assessment'].strict
+      if strict and tostring(strict.value) == 'true' then ctm.settings.enableStrict() end
+      for _, warning in ipairs(result.warnings or {}) do quarto.log.warning(warning) end
+      if result.errors and #result.errors > 0 then fail(table.concat(result.errors, '\n')) end
+    end
+  end
+  local entry = printSettings[section] and printSettings[section][key]
+  return entry and entry.value ~= nil and tostring(entry.value) or nil
+end
+
 -- PDF, Word, EPUB and other formats: the question with room to write. The options, the answers and the checker stay out.
 -- The page's own reader (processMarkers) reads the text, so both show the same words and formulas.
 local function printExercise(el, meta)
   local native = dofile(quarto.utils.resolve_path('native-variants.lua'))
   local opts, question = parseOptions(el.text, native)
   local notice
+  -- The warnings about misspelt settings and options, as on a web page.
+  printSetting(meta, 'ctm-assessment', 'strict')
+  local unnamed = "an exercise without a label"
+  warnUnknownOptions(opts, unnamed)
   if opts['variables'] then
     opts, question = native.parseSource(el.text)
-    -- ctm.settings reads the settings for web pages only.
-    local function setting(section, key)
-      local value = type(meta[section]) == 'table' and meta[section][key]
-      return value and (type(value) == 'boolean' and tostring(value) or pandoc.utils.type(value) == 'table' and value or pandoc.utils.stringify(value))
-    end
-    local own = setting('math-exercise', 'lang') or setting('ctm-assessment', 'lang')
+    local own = printSetting(meta, 'math-exercise', 'lang') or printSetting(meta, 'ctm-assessment', 'lang')
     local language = own and ctm.locale.language('math-exercise', own) or ctm.locale.resolve('math-exercise')
-    local variants = setting('ctm-assessment', 'variants')
-    local approval = type(variants) == 'table' and variants.approval and pandoc.utils.stringify(variants.approval)
+    local approval = printSetting(meta, 'ctm-assessment', 'variants.approval')
     local built, generated = pcall(native.generate, el.text, question, opts, ctm, language, approval)
     if not built then
       fail(tostring(generated) .. (meta.book and '\nIn a book, set `ctm-assessment: {variants: {approval: ...}}` in _quarto.yml: PDF, Word and EPUB files do not read it from a chapter.' or ''))
@@ -1044,7 +1077,6 @@ local function printExercise(el, meta)
   end
   if dropped then
     question = table.concat(kept, "\n")
-    local unnamed = "an exercise without a label"
     quarto.log.warning("math-exercise: " .. (opts['label'] or unnamed) .. ": a line that starts with `#|` is not an option and is not printed.")
   end
 
