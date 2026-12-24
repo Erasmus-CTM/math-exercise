@@ -73,5 +73,9 @@ test('a strict render at approval: optional still stops on unapproved variants',
     assert.match(log, /strict: true stops the render, because the CTM filters gave \d+ warnings?/);
     assert.match(log, /unapproved variants are visible/);
     assert.equal(existsSync(join(dir, 'lesson.html')), false);
+    // A file without scripts is as strict.
+    const printed = render(dir, '--to', 'gfm');
+    assert.notEqual(printed.status, 0, printed.stdout + printed.stderr);
+    assert.match(printed.stdout + printed.stderr, /strict: true stops the render, because the CTM filters gave \d+ warnings?/);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });

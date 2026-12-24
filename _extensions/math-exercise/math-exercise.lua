@@ -1032,8 +1032,12 @@ local function printSetting(meta, section, key)
         inputFile = quarto.doc.input_file, profiles = quarto.project.profile, sections = sections, documentMeta = own, assetsMeta = {}}))
       if not read then fail('the settings reader failed: ' .. tostring(output)) end
       local result = quarto.json.decode((output:gsub('%s+$', '')))
-      if result.errors and #result.errors > 0 then fail(table.concat(result.errors, '\n')) end
       printSettings = result.settings or {}
+      -- `strict: true` turns every warning into a stop, in these formats as on a web page.
+      local strict = printSettings['ctm-assessment'] and printSettings['ctm-assessment'].strict
+      if strict and tostring(strict.value) == 'true' then ctm.settings.enableStrict() end
+      for _, warning in ipairs(result.warnings or {}) do quarto.log.warning(warning) end
+      if result.errors and #result.errors > 0 then fail(table.concat(result.errors, '\n')) end
     end
   end
   local entry = printSettings[section] and printSettings[section][key]
@@ -1069,6 +1073,7 @@ local function printExercise(el, meta)
   end
   if dropped then
     question = table.concat(kept, "\n")
+    printSetting(meta, 'ctm-assessment', 'strict')
     local unnamed = "an exercise without a label"
     quarto.log.warning("math-exercise: " .. (opts['label'] or unnamed) .. ": a line that starts with `#|` is not an option and is not printed.")
   end
