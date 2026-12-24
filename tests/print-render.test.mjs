@@ -107,17 +107,29 @@ test('an opening line that is no exercise stops the render instead of showing th
   assert.equal(fine.status, 0, fine.log);
 }));
 
+const generated = cell(['#| label: generated', '#| variables: |', '#|   a = pick([2, 4])', '#| field-labels: Answer', '#| note: a={#a#}',
+  'Find $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET', '#| lang: nb', 'Finn $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET']);
 test('a generated exercise prints its first variant, in the language and with the approval of the page', { skip }, () => project(async dir => {
-  const text = cell(['#| label: generated', '#| variables: |', '#|   a = pick([2, 4])', '#| field-labels: Answer', '#| note: a={#a#}',
-    'Find $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET', '#| lang: nb', 'Finn $1 + {@a@}$: _[{@a+1@}]', '#| solution', 'SECRET']);
   const front = approval => ['lang: nb', 'ctm-assessment: {variants: {approval: ' + approval + '}}'];
   const env = { ...renderEnv, CTM_VARIANTS: '' };
-  const printed = await render(dir, 'optional', 'gfm', text, front('optional'), env);
+  const printed = await render(dir, 'optional', 'gfm', generated, front('optional'), env);
   assert.equal(printed.status, 0, printed.log);
   const page = readFileSync(join(dir, 'optional.md'), 'utf8');
   assert.match(page, /\*\*[^*]+\*\*\s+Finn/);
   assert.match(page, /Finn \$1 \+ \{?[24]\}?\$: (\\_){10}/);
   assert.doesNotMatch(page, /SECRET|\{@|variables/);
-  const refused = await render(dir, 'required', 'gfm', text, front('required'), env);
+  const refused = await render(dir, 'required', 'gfm', generated, front('required'), env);
   assert.notEqual(refused.status, 0);
+}));
+
+test('a page that sets one key keeps the approval that the project sets', { skip }, () => project(async dir => {
+  // In Quarto's metadata the page's `ctm-assessment:` replaces the project's.
+  writeFileSync(join(dir, '_quarto.yml'), 'ctm-assessment: {variants: {approval: optional}}\n');
+  const result = await render(dir, 'key', 'gfm', generated, ['ctm-assessment: {lang: de}'], { ...renderEnv, CTM_VARIANTS: '' });
+  assert.equal(result.status, 0, result.log);
+  assert.match(readFileSync(join(dir, 'key.md'), 'utf8'), /Find|Finn/);
+  writeFileSync(join(dir, '_quarto.yml'), 'ctm-assessment: {variants: {approval: optionel}}\n');
+  const misspelt = await render(dir, 'key', 'gfm', generated, [], { ...renderEnv, CTM_VARIANTS: '' });
+  assert.notEqual(misspelt.status, 0);
+  assert.match(misspelt.log, /variants\.approval must be required, optional or agent/);
 }));

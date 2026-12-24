@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **PDF, Word, EPUB and other files no longer show the answers.** They printed the source of an exercise, with its answers and its checker. Now they print the question, with lines to write on, an empty vector or matrix, the steps to put in order, or an empty table for a matching. A pool prints its first question, and a generated exercise its first variant. This needs the same approval as the web page. The link `#my-task-question` to the exercise with the label `my-task` works in these files too. A `.solution` block after an exercise is still printed.
+- **PDF, Word, EPUB and other files no longer show the answers.** They printed the source of an exercise, with its answers and its checker. Now they print the question, with lines to write on, an empty vector or matrix, the steps to put in order, or an empty table for a matching. A pool prints its first question, and a generated exercise its first variant. This needs the same approval as the web page. A page that sets one key under `ctm-assessment:`, such as `lang`, keeps the approval that the project sets. The link `#my-task-question` to the exercise with the label `my-task` works in these files too. A `.solution` block after an exercise is still printed.
 
 - **An opening line such as `{math-exercise #first}` stops the render.** Quarto does not read it as an exercise, and the page showed the source with the answers. The message says what to write.
 
