@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Check button regains keyboard focus after a check unless the student has moved on.
+
 - Checked list items inside math exercises stop the render and point to the multiple choice block. Inline code keeps its delimiters in worksheets, and ordinary question text can supply a Quarto listing teaser.
 - Drag-and-drop and reasoning exercises omit the similar problem button. A build warning explains when the setting asked for it. Generated problems use the same Check button colour as the original, and saved results use the page language for dates.
 

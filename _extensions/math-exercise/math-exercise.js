@@ -1851,7 +1851,7 @@
       line.textContent = symbol + text;
       return line;
     }
-    async function runEquivCheck() {
+    async function runEquivCheck(restoreCheckFocus) {
       feedbackHandle?.reset('run');
       if (feedbackHandle) feedbackHandle.cancel();
       checkedEvidence = null;
@@ -1947,6 +1947,7 @@
         clearTimeout(slowTimer);
         fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = false;
+        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus({preventScroll: true});
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }
@@ -1994,9 +1995,11 @@
     });
 
     // ---- Check ----
-    async function runCheck() {
+    async function runCheck(event) {
       if (checkBtn.disabled) return;
-      if (mode === 'equiv') return runEquivCheck();
+      // Disabling the button drops keyboard focus. Leave it wherever the student moves it during the check.
+      var restoreCheckFocus = event?.detail === 0 && document.activeElement === checkBtn;
+      if (mode === 'equiv') return runEquivCheck(restoreCheckFocus);
       feedbackHandle?.reset('run');
       refreshFields();
       if (feedbackHandle) feedbackHandle.cancel();
@@ -2011,7 +2014,6 @@
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
-      var restoreCheckFocus = false;
       var cancelSlow = function () {}, phase = null, stopNote = null;
       stopOnRemoval = function () {
         // Only an active calculation owns the shared worker. Removing a
@@ -2225,7 +2227,7 @@
         // A check abandoned after an edit returns early: its Stop note goes too.
         fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = outdated;
-        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus();
+        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus({preventScroll: true});
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }
