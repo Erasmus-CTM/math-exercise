@@ -262,8 +262,19 @@ test('teachers may reserve differentiation for students', async () => {
   assert.match(shown.text, /Carry out diff yourself/);
 });
 
+test('both spellings of Euler’s number work in answer fields without an obsolete hint', async () => {
+  for (const answer of ['e^x', 'E^x', 'exp(x)']) {
+    const key = 'exp(x)';
+    const reply = grade(await pageRequest({}, answer, key));
+    assert.equal(reply.status, 'correct');
+    const shown = {};
+    await pageRequest({}, answer, key, 'x', 'equivalent', reply, 'en', shown);
+    assert.doesNotMatch(shown.text, /Euler/);
+  }
+});
+
 test('a wrong answer shows the checker hint below the verdict', async () => {
-  for (const [answer, key, expected] of [['e^x', 'exp(x)', /Euler/], ['xsin(x)', 'x*sin(x)', /xsin is read/]]) {
+  for (const [answer, key, expected] of [['xsin(x)', 'x*sin(x)', /xsin is read/]]) {
     const reply = grade(await pageRequest({}, answer, key));
     assert.equal(reply.status, 'wrong');
     const shown = {};

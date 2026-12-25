@@ -277,16 +277,26 @@
 
   var LEGEND = L.legend;
 
-  async function buildLegend(container) {
+  async function buildLegend(container, variables) {
     try { await ensureKatex(); }
     catch (error) { console.warn('math-exercise: showing input help without mathematical formatting', error); }
+    var names = new Set(variables.split(/[,\s]+/));
     var rows = LEGEND.map(function (item) {
+      // A declared letter denotes the variable here, even in the input help.
+      var input = item[1];
+      if (item[0] === 'e' && (names.has('e') || names.has('E'))) {
+        input = names.has('e') ? (names.has('E') ? 'exp(1)' : 'E') : 'e';
+      }
+      if (item[0] === 'e^x' && names.has('e')) input = 'exp(x)';
+      if (item[0] === 'i' && (names.has('i') || names.has('I'))) {
+        input = names.has('i') ? (names.has('I') ? 'sqrt(-1)' : 'I') : 'i';
+      }
       var math;
       try { math = katexLib.renderToString(item[0], { throwOnError: false }); }
       catch (e) { math = escHtml(item[0]); }
       return '<tr>'
         + '<td class="math-legend-math">'  + math + '</td>'
-        + '<td><code class="math-legend-code">' + item[1] + '</code></td>'
+        + '<td><code class="math-legend-code">' + input + '</code></td>'
         + '<td class="math-legend-desc">'  + item[2] + '</td>'
         + '</tr>';
     }).join('');
@@ -1071,8 +1081,7 @@
     } catch (error) { return text; }
   }
   function answerHint(res) {
-    var text = res.hint === 'euler-e' ? L.hintEulerE :
-      res.hint === 'missing-times' && res.name ? L.hintMissingTimes(res.name) : '';
+    var text = res.hint === 'missing-times' && res.name ? L.hintMissingTimes(res.name) : '';
     return text ? '<br> <span class="math-fb-note">' + escHtml(text) + '</span>' : '';
   }
   function domainNote(res) {
@@ -1851,7 +1860,7 @@
       line.textContent = symbol + text;
       return line;
     }
-    async function runEquivCheck() {
+    async function runEquivCheck(restoreCheckFocus) {
       feedbackHandle?.reset('run');
       if (feedbackHandle) feedbackHandle.cancel();
       checkedEvidence = null;
@@ -1947,6 +1956,7 @@
         clearTimeout(slowTimer);
         fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = false;
+        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus({preventScroll: true});
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }
@@ -1984,7 +1994,7 @@
         legendBtn.classList.add('active');
         if (!legendBuilt) {
           legendPanel.innerHTML = '<div class="math-fb-checking">' + L.loadingHelp + '</div>';
-          await buildLegend(legendPanel);
+          await buildLegend(legendPanel, vars);
           legendBuilt = true;
         }
       } else {
@@ -1994,9 +2004,11 @@
     });
 
     // ---- Check ----
-    async function runCheck() {
+    async function runCheck(event) {
       if (checkBtn.disabled) return;
-      if (mode === 'equiv') return runEquivCheck();
+      // Disabling the button drops keyboard focus. Leave it wherever the student moves it during the check.
+      var restoreCheckFocus = event?.detail === 0 && document.activeElement === checkBtn;
+      if (mode === 'equiv') return runEquivCheck(restoreCheckFocus);
       feedbackHandle?.reset('run');
       refreshFields();
       if (feedbackHandle) feedbackHandle.cancel();
@@ -2011,7 +2023,6 @@
       checkBtn.disabled = true;
       if (feedbackBtn) feedbackBtn.disabled = true;
       fbDiv.innerHTML = '<div class="math-fb-checking">' + L.checking + '</div>';
-      var restoreCheckFocus = false;
       var cancelSlow = function () {}, phase = null, stopNote = null;
       stopOnRemoval = function () {
         // Only an active calculation owns the shared worker. Removing a
@@ -2225,7 +2236,7 @@
         // A check abandoned after an edit returns early: its Stop note goes too.
         fbDiv.querySelector('.math-fb-checking')?.remove();
         checkBtn.disabled = outdated;
-        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus();
+        if (restoreCheckFocus && document.activeElement === document.body) checkBtn.focus({preventScroll: true});
         if (feedbackBtn) feedbackBtn.disabled = !feedbackHandle;
       }
     }

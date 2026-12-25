@@ -711,6 +711,11 @@ Simplify $\sqrt{x^2}$ for real $x$: _[Abs(x)].
 The kinds are `real`, `positive`, `nonnegative` and `integer`. Each stands directly after its variable, and the entries are separated by commas or spaces: `vars: x positive, n integer, y`. Here `y` has no kind.
 With `x positive`, the answer `x` is accepted for `sqrt(x^2)`. This is different from the `assume_pos=true` setting of the step-by-step input (see [equiv.md](equiv.md)) and from Maxima's `assume(...)` in STACK question code; they work on other inputs.
 Only equivalence uses the kind. `reject`, `mode: exact` and `form` look at how the answer is written, with no kind, so the student's `sqrt(x^2)` is still caught by `reject: sqrt(x^2)` and still not an exact copy of `Abs(x)`.
+In mathematics fields, `e` and `E` stand for Euler's number, and `i`, `I` and `j` for the imaginary unit.
+Declare a letter in `vars` to use it as a variable. Declarations are case sensitive.
+For example, with `vars: x E`, `E` is a variable and `e^x` means `exp(x)`.
+Scientific notation such as `2e-3` remains a number.
+
 Only these four lowercase words are kinds; every other name is a variable, as before. A kind word with no variable before it, two kinds for one variable and a misspelt kind after a variable (`x reals`, `x Real`) stop the build and say what to write.
 
 **`check-domain: true`: the same real values.** An ordinary check accepts `(x^2-1)/(x-1)` for `x+1`, because they are equal wherever both are defined. That suits a task that asks the student to simplify.

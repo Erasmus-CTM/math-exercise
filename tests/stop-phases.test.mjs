@@ -19,6 +19,29 @@ async function until(fn, n = 400, ms = 5) { for (let i = 0; i < n && !fn(); i++)
 const area = cell => cell.querySelector('.math-feedback-area').textContent;
 
 for (const mode of ['equivalent', 'custom']) {
+  test(mode + ': Check restores keyboard focus unless the student moved on', async t => {
+    const p = loadPage(CELL('cell', mode, []), {lang: 'en'});
+    t.after(() => p.dom.window.close());
+    const cell = prep(p, 'cell', mode);
+    p.window.CTMWorker.start = async () => ({
+      loadPackage: async () => {}, globals: {set() {}},
+      runPythonAsync: async () => JSON.stringify({status: 'correct', score: 1}),
+      terminate() {}
+    });
+    p.api.setupCell(cell);
+    const input = cell.querySelector('.math-input'), check = cell.querySelector('.math-check-btn');
+    input.value = '2';
+    for (const move of [false, true]) {
+      check.focus();
+      check.click();
+      assert.ok(check.disabled);
+      p.document.body.tabIndex = -1;
+      (move ? input : p.document.body).focus(); // jsdom leaves a disabled button focused
+      assert.ok(await until(() => !check.disabled));
+      assert.equal(p.document.activeElement, move ? input : check);
+    }
+  });
+
   test(mode + ': removing a practice problem stops its own calculation', async t => {
     const p = loadPage(CELL('practice', mode, []), {lang: 'en'});
     t.after(() => p.dom.window.close());
