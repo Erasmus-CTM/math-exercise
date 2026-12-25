@@ -21,7 +21,7 @@ const math = new Proxy({legend: [], feedbackFieldSingle: 'Answer', feedbackField
 
 function page({meta = {state: 'empty'}, question = '<input class="math-input" id="e-f1" data-answer="42">',
   labels = [], variants = [], pool = null, mode = 'equivalent', partial = false, graphical = false, rootId = 'e',
-  automatic = false, rendererError = null, missing = [], status = true, generated = false, equiv = null} = {}) {
+  automatic = false, rendererError = null, missing = [], status = true, generated = false, equiv = null, lang = 'en'} = {}) {
   question = question.replaceAll('id="e-', 'id="' + rootId + '-');
   const html = '<div class="math-exercise-cell" id="' + rootId + '" data-label="task" data-ctm-id="task" data-ctm-source="0123456789abcdef"'
     + ' data-mode="' + mode + '" data-fields="[]" data-field-labels="' + esc(JSON.stringify(labels)) + '"'
@@ -37,6 +37,7 @@ function page({meta = {state: 'empty'}, question = '<input class="math-input" id
     + (status ? '<div class="math-exercise-status" role="status" aria-live="polite" aria-atomic="true"></div>' : '') + '<div class="math-feedback-area"></div></div>';
   const dom = new JSDOM(html, {url: 'https://example.invalid/tasks', runScripts: 'outside-only'});
   const w = dom.window;
+  w.__mathExerciseConfig = {lang};
   let domReady;
   w.document.addEventListener = (name, callback) => {
     if (name === 'DOMContentLoaded') domReady = callback;
@@ -111,6 +112,16 @@ test('matching saved fields restore without Python, checks or fresh result event
   assert.match(p.cell.querySelector('.math-saved-result').textContent, /Partial \(50%\).*Outdated/);
   assert.equal(p.runtimeCalls, 0);
   p.dom.window.close();
+});
+
+test('a saved date follows the Nynorsk page language', () => {
+  const at = '2026-03-04T12:00:00Z';
+  const p = page({lang: 'nn', meta: {state: 'restored', record: {
+    inputs: {fields: {x: '3'}, matrices: {}}, result: {at, status: 'correct', score: 1},
+  }}});
+  try {
+    assert.ok(p.cell.querySelector('.math-saved-result').textContent.includes(new Date(at).toLocaleDateString(['nn', 'nb'])));
+  } finally { p.dom.window.close(); }
 });
 
 test('changed and withdrawn answers stay read-only, with empty current fields', () => {

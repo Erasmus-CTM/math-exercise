@@ -239,7 +239,14 @@ The items of a `.parsons` input are printed in the order in which you wrote
 them, as on the web page. So do not write them in the right order.
 
 Quarto prints a `.solution` block as well. To keep it out of these files, put
-it in `::: {.content-visible when-format="html"}`.
+it in `::: {.content-visible when-format="html:js"}`. A page’s `\newcommand`
+does not reach exercise formulas in Word or Typst. Write out the formula in the exercise for those formats.
+
+A checked list item such as `- [x]` stops the build in a math exercise. Use a
+`{.choice-exercise}` block for multiple choice.
+
+For a page that opens with a pool or a question with a diagram or another block
+inside it, set `description:` in the page header to supply the teaser for a Quarto listing.
 
 ---
 
@@ -1201,6 +1208,7 @@ consumer parsing and grading remain outside the component.
 
 Authors opt in with `ai-feedback: similar: true` (course/page) or
 `#| similar: true`; an exercise's `#| similar: false` overrides course opt-in.
+Drag-and-drop and reasoning exercises do not offer similar problems. The build warns if you enable them for one of these exercises.
 AI-off/exam builds keep generation off. In Feedback settings choose Direct API
 and a reasoning generation model (`generator-model` supplies a course default).
 Copy mode shows disabled generation actions. Easier, Harder and Another one like
