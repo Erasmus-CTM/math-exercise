@@ -941,9 +941,9 @@
                       dataNames.map((name) => [
                         name,
                         dataKinds[name] === "number"
-                          ? "exact real number as SymPy text, for example 2, 1/2, E or log(3); Euler's number is E"
+                          ? "exact real number as SymPy text, for example 2, 1/2, exp(1) or log(3). Use exp(1) for Euler's number"
                           : "SymPy expression in " + (cell.dataset.vars || "the variables") +
-                            " as text, with explicit multiplication and functions such as log, exp, sqrt, sin; Euler's number is E",
+                            " as text, with explicit multiplication and functions such as log, exp, sqrt, sin. Use exp(1) for Euler's number",
                       ]),
                     )
                   : bindsA

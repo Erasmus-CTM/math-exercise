@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Input help follows declared variables and shows Euler’s number and the imaginary unit. Removed the obsolete Euler hint. Use the updated ctm-checkers and ctm-libs pins.
+
 - The Check button regains keyboard focus after a check unless the student has moved on.
 
 - Checked list items inside math exercises stop the render and point to the multiple choice block. Inline code keeps its delimiters in worksheets, and ordinary question text can supply a Quarto listing teaser.
