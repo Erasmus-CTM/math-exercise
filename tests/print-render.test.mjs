@@ -144,3 +144,39 @@ test('a misspelt setting or option gives the warnings of a web page, and stops a
   assert.notEqual(strict.status, 0, strict.log);
   assert.match(strict.log, /strict: true stops the render/);
 }));
+
+test('checked choice options stop both HTML and worksheet builds', {skip}, () => project(async dir => {
+  const text = cell(['#| label: mistake', 'Which is right?', '', '- [x] The answer']);
+  for (const format of ['html', 'gfm']) {
+    const result = await render(dir, 'choice-mistake', format, text);
+    assert.notEqual(result.status, 0, result.log);
+    assert.match(result.log, /- \[x\] The answer[^\n]+\{\.choice-exercise\}/);
+  }
+}));
+
+test('an inline code span with TeX delimiters stays code in print', {skip}, () => project(async dir => {
+  const result = await render(dir, 'literal', 'gfm', cell(['Enter _[2]. The code is `\\(x\\)`.']));
+  assert.equal(result.status, 0, result.log);
+  assert.match(readFileSync(join(dir, 'literal.md'), 'utf8'), /`\\\(x\\\)`/);
+}));
+
+test('a question paragraph supplies the listing teaser before a solution', {skip}, () => project(async dir => {
+  writeFileSync(join(dir, 'index.qmd'), '---\ntitle: Index\nlisting: {contents: exercise.qmd}\n---\n');
+  writeFileSync(join(dir, '_quarto.yml'), 'project: {type: website}\nfilters: [ctm-libs, math-exercise]\n');
+  writeFileSync(join(dir, 'exercise.qmd'), '---\ntitle: Lesson\n---\n\n' +
+    cell(['#| label: sums', 'Find the sum. _[5]']) + '\n\n::: {.solution}\nSOLUTION_MARKER\n:::\n');
+  const r = spawnSync(quarto, ['render'], {cwd: dir, env: renderEnv, encoding: 'utf8', timeout: 120000});
+  assert.equal(r.status, 0, r.stderr);
+  const index = readFileSync(join(dir, '_site/index.html'), 'utf8');
+  assert.match(index, /Find the sum\./);
+  assert.doesNotMatch(index, /SOLUTION_MARKER/);
+}));
+
+test('requesting similar problems for a drag-and-drop exercise warns and leaves the button out', {skip}, () => project(async dir => {
+  const body = cell(['#| label: order', '#| similar: true', '#| answer: [a, b]',
+    'Order these.', '::: {.parsons #steps}', '- a: A first step', '- b: A second step', ':::']);
+  const r = await render(dir, 'no-similar', 'html', body, ['math-exercise: {feedback: true}']);
+  assert.equal(r.status, 0, r.log);
+  assert.match(r.log, /order: similar problems are unavailable for drag-and-drop and reasoning exercises/);
+  assert.doesNotMatch(readFileSync(join(dir, 'no-similar.html'), 'utf8'), /data-similar="true"|math-similar-toggle/);
+}));

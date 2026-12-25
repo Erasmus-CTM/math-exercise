@@ -83,6 +83,7 @@
   line-height: 1.8;
   color: var(--bs-body-color, #212529);
 }
+.math-exercise-question > .math-question-prose { margin: 0; }
 
 .math-exercise-response-slot {
   margin: 0 0 1em;
@@ -311,7 +312,6 @@
 .math-generated-more button { display: block; max-width: 100%; white-space: normal; text-align: start; }
 .math-generated-notice { border-inline-start: .2rem solid currentColor; padding: .5rem .75rem; margin-block: .5rem; }
 .math-similar-copy-notice, .math-similar-heading { font-size: .9em; }
-.math-generated-problem .math-check-btn { background: var(--bs-primary, #0d6efd); color: white; }
 @media (max-width: 480px) {
  .math-similar-controls > button { flex: 1 1 8rem; }
  .math-generated-more { flex-basis: auto; }

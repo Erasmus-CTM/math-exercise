@@ -210,6 +210,7 @@ test("computed key, Check, score isolation, copy and restore without AI/Python",
   await original.getByRole("button", { name: "Harder", exact: true }).click();
   const child = original.locator(".math-generated-problem");
   await expect(child).toHaveCount(1);
+  await expect(child.locator(".math-check-btn")).toHaveClass(/\bbtn-primary\b/);
   await child.locator(".math-input").fill("3*x^2");
   await child.locator(".math-check-btn").click();
   await expect(child.locator(".math-feedback-area")).toContainText("Correct");

@@ -131,7 +131,8 @@
       var result = meta.record && meta.record.result;
       if (!result) return;
       var status = {correct: L.statusCorrect, partial: L.statusPartial, wrong: L.statusWrong, invalid: L.statusInvalid}[result.status];
-      last.textContent = L.lastChecked(new Date(result.at).toLocaleDateString(), status, Math.round(result.score * 100))
+      var lang = options.lang || 'en';
+      last.textContent = L.lastChecked(new Date(result.at).toLocaleDateString(lang === 'nn' ? ['nn', 'nb'] : lang), status, Math.round(result.score * 100))
         + (meta.outdated ? ' ' + L.outdated : '');
       last.dataset.outdated = String(!!meta.outdated);
     }

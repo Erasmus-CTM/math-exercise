@@ -1300,6 +1300,7 @@
           () => {},
         ),
       );
+      bar.firstChild.classList.replace("btn-light", "btn-primary");
       bar.firstChild.classList.add("math-check-btn");
       const legend = button(
         root.CTMLocales.table("math-exercise", o.language).legendButton,

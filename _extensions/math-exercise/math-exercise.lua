@@ -5,7 +5,7 @@
 -- checker library of CTM Assessment, which ctm-libs finds (ctm.checkers):
 -- in the browser (its page script) and at build time (its wheel, for the
 -- authored question tests and the variant generator).
-local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercise", {api = 5})
+local ctm = dofile(quarto.utils.resolve_path("ctm-bootstrap.lua"))("math-exercise", {api = 7})
 -- Quarto replaces the global error() with a logger that lets the render
 -- continue; authoring errors must stop the render, so fail through assert.
 local function fail(message) assert(false, message) end
@@ -1009,41 +1009,6 @@ local function isExerciseBlock(b)
   return b.classes:includes("math-exercise") or b.classes:includes("{math-exercise}")
 end
 
--- ctm.settings reads the settings for web pages only. For the other formats its reader is run here: in the metadata, a page that sets one key of a
--- section has lost the project's other keys.
-local printSettings
-local function printSetting(meta, section, key)
-  if not printSettings then
-    printSettings = {}
-    local sections = {'math-exercise', 'ctm-assessment'}
-    local function plain(value)
-      local kind = pandoc.utils.type(value)
-      if kind ~= 'table' and kind ~= 'List' then return kind == 'boolean' and value or pandoc.utils.stringify(value) end
-      local out = {}
-      for name, item in pairs(value) do out[name] = plain(item) end
-      return out
-    end
-    local own = {}
-    for _, name in ipairs(sections) do if meta[name] ~= nil then own[name] = plain(meta[name]) end end
-    if next(own) then
-      local cli = quarto.config and quarto.config.cli_path and quarto.config.cli_path() or 'quarto'
-      -- On stdin, as ctm-libs does it: other users can see a command line.
-      local read, output = pcall(pandoc.pipe, cli, {'run', ctm.path('read-settings.ts')}, quarto.json.encode({projectDirectory = quarto.project.directory,
-        inputFile = quarto.doc.input_file, profiles = quarto.project.profile, sections = sections, documentMeta = own, assetsMeta = {}}))
-      if not read then fail('the settings reader failed: ' .. tostring(output)) end
-      local result = quarto.json.decode((output:gsub('%s+$', '')))
-      printSettings = result.settings or {}
-      -- `strict: true` turns every warning into a stop, in these formats as on a web page.
-      local strict = printSettings['ctm-assessment'] and printSettings['ctm-assessment'].strict
-      if strict and tostring(strict.value) == 'true' then ctm.settings.enableStrict() end
-      for _, warning in ipairs(result.warnings or {}) do quarto.log.warning(warning) end
-      if result.errors and #result.errors > 0 then fail(table.concat(result.errors, '\n')) end
-    end
-  end
-  local entry = printSettings[section] and printSettings[section][key]
-  return entry and entry.value ~= nil and tostring(entry.value) or nil
-end
-
 -- PDF, Word, EPUB and other formats: the question with room to write. The options, the answers and the checker stay out.
 -- The page's own reader (processMarkers) reads the text, so both show the same words and formulas.
 local function printExercise(el, meta)
@@ -1051,15 +1016,13 @@ local function printExercise(el, meta)
   local opts, question = parseOptions(el.text, native)
   local notice
   -- The warnings about misspelt settings and options, as on a web page.
-  printSetting(meta, 'ctm-assessment', 'strict')
+  ctm.settings.entry('ctm-assessment', 'strict')
   local unnamed = "an exercise without a label"
   warnUnknownOptions(opts, unnamed)
   if opts['variables'] then
     opts, question = native.parseSource(el.text)
-    local own = printSetting(meta, 'math-exercise', 'lang') or printSetting(meta, 'ctm-assessment', 'lang')
-    local language = own and ctm.locale.language('math-exercise', own) or ctm.locale.resolve('math-exercise')
-    local approval = printSetting(meta, 'ctm-assessment', 'variants.approval')
-    local built, generated = pcall(native.generate, el.text, question, opts, ctm, language, approval)
+    local language = ctm.locale.resolve('math-exercise')
+    local built, generated = pcall(native.generate, el.text, question, opts, ctm, language)
     if not built then
       fail(tostring(generated) .. (meta.book and '\nIn a book, set `ctm-assessment: {variants: {approval: ...}}` in _quarto.yml: PDF, Word and EPUB files do not read it from a chapter.' or ''))
     end
@@ -1124,9 +1087,17 @@ local function printExercise(el, meta)
     if not text or text == "" then return pandoc.Blocks({}) end
     local html = processMarkers(text, "", "", "", "", blank)
       :gsub('(">%d+</span>)(<span class="math%-blank)', "%1 %2"):gsub("\n%s*\n", "</p><p>"):gsub("\n", "<br>")
+    -- The HTML reader recognises TeX delimiters even inside a code tag.
+    local code = {}
+    html = html:gsub("<code>(.-)</code>", function(contents)
+      local plain = pandoc.read("<p><code>" .. contents .. "</code></p>", "html-tex_math_single_backslash").blocks[1]
+      code[#code + 1] = plain.content[1]
+      return '<span class="math-literal-code">' .. #code .. '</span>'
+    end)
     return pandoc.read("<p>" .. html .. "</p>", "html+tex_math_single_backslash").blocks:walk({
       Span = function(span)
         if span.classes:includes("math-blank") then return blanks[tonumber(pandoc.utils.stringify(span))] end
+        if span.classes:includes("math-literal-code") then return code[tonumber(pandoc.utils.stringify(span))] end
         return span.content
       end,
       Inlines = function(inlines)
@@ -1221,7 +1192,15 @@ local function stopOnOpening(opening)
   end
 end
 local checkOpenings = {
-  CodeBlock = function(b) for _, class in ipairs(b.classes) do stopOnOpening(class) end end,
+  CodeBlock = function(b)
+    for _, class in ipairs(b.classes) do stopOnOpening(class) end
+    if not isExerciseBlock(b) then return end
+    for line in (b.text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+      if line:match("^%s*[-+*]%s+%[[xX]%]") then
+        fail("math-exercise: the checked option `" .. line .. "` would reveal the answer. Write `{.choice-exercise}` for multiple choice.")
+      end
+    end
+  end,
   Code = function(code)
     if code.text:match("^{[^}]*}.*[%[|]") then stopOnOpening(code.text:match("^{[^}]*}")) end
   end,
@@ -1486,11 +1465,16 @@ local function buildExercise(el, state)
   local fc = feedback.context(el, opts)
   local sectionText = ctm.feedback.context(el, opts).text
 
-  local similar = feedbackForExercises and ctm.settings.bool("ai-feedback", "similar", {default = false})
+  local wantsSimilar = ctm.settings.bool("ai-feedback", "similar", {default = false})
   if opts["similar"] ~= nil then
     if opts["similar"] ~= "true" and opts["similar"] ~= "false" then ctm.fail("math-exercise: similar must be true or false") end
-    similar = feedbackForExercises and opts["similar"] == "true"
+    wantsSimilar = opts["similar"] == "true"
   end
+  if wantsSimilar and (#parsonsSpecs > 0 or #equivSpecs > 0) then
+    quarto.log.warning("math-exercise: " .. label .. ": similar problems are unavailable for drag-and-drop and reasoning exercises.")
+    wantsSimilar = false
+  end
+  local similar = feedbackForExercises and wantsSimilar
   local generationPolicy = {exercise = label, name = ""}
   if feedbackForExercises then generationPolicy = ctm.feedback.selection(el, opts, "generation-policy") end
   -- Variables of the authored checker that generated problems may change
@@ -1663,6 +1647,9 @@ local function buildExercise(el, state)
     -- Retain the pre-typesetting HTML, but never copy answer keys into the
     -- AI source. Inputs keep their ids so JS can insert current field labels.
     local source = body:gsub(' data%-answer="[^"]*"', '')
+    if body:match("%S") and not body:find("<div", 1, true) and not body:find("<table", 1, true) then
+      body = '<p class="math-question-prose">' .. body .. '</p>'
+    end
     questionHtml = '<div' .. questionAttr .. ' data-math-exercise-source="'
       .. attrEsc(source) .. '">' .. body .. '</div>'
   end
